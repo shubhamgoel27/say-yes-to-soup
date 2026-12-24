@@ -421,12 +421,12 @@ const errandEl = $('errand');
 trackUiScale();
 const chipFold = new ChipFold(errandEl);
 // On glass the folded chip opens again under a tap (the fold mark says so),
-// and the tap stays on the chip instead of walking you toward it.
+// all of it, and the tap stays on the chip instead of walking you toward it.
 errandEl.addEventListener('pointerdown', (e) => {
   if (!isCoarseTouch()) return;
   e.preventDefault();
   e.stopPropagation();
-  chipFold.call();
+  chipFold.unfold();
 });
 const fadeEl = $('fade');
 /** The dialogue box itself, for the one dip (the vista) that must not dim it. */

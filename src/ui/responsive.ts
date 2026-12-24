@@ -123,6 +123,8 @@ export function trackUiScale(): void {
 
 /** How long a new thread reads in full on a phone before the chip folds. */
 export const CHIP_FRESH_MS = 8000;
+/** How long a chip opened by a tap stays open before it folds again. */
+export const CHIP_OPEN_MS = 6000;
 
 /**
  * The task chip on a phone: a new thread reads in full, then folds to one
@@ -136,6 +138,8 @@ export class ChipFold {
   private text = '';
   /** 0 while fresh but unseen; the fold time once the clock is running. */
   private foldAt = 0;
+  /** When a chip a thumb opened folds again; 0 while it is not open. */
+  private openUntil = 0;
 
   constructor(private el: HTMLElement) {}
 
@@ -160,8 +164,24 @@ export class ChipFold {
     this.el.classList.add('call');
   }
 
+  /**
+   * A thumb asked for the whole errand. Fresh alone still clamps a long
+   * thread at three lines ("...at the village's" hid "southeast corner"),
+   * so `open` lifts every clamp for a few seconds, then the chip folds.
+   */
+  unfold(now = performance.now()): void {
+    this.call();
+    this.el.classList.add('open');
+    this.openUntil = now + CHIP_OPEN_MS;
+  }
+
   /** Once per frame with whether the HUD is hushed. */
   tick(quiet: boolean, now = performance.now()): void {
+    if (this.openUntil && now >= this.openUntil) {
+      this.openUntil = 0;
+      this.el.classList.remove('open', 'fresh');
+      return;
+    }
     if (!this.el.classList.contains('fresh') || quiet) return;
     if (this.foldAt === 0) this.foldAt = now + CHIP_FRESH_MS;
     else if (now >= this.foldAt) this.el.classList.remove('fresh');

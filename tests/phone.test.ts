@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { JOURNAL } from '../src/content/world';
-import { CHIP_FRESH_MS, ChipFold, uiScaleFor } from '../src/ui/responsive';
+import { CHIP_FRESH_MS, CHIP_OPEN_MS, ChipFold, uiScaleFor } from '../src/ui/responsive';
 
 /**
  * The pocket edition's promises that a screenshot cannot keep by itself:
@@ -18,7 +18,7 @@ function fakeChip() {
     el: {
       classList: {
         add: (c: string) => void classes.add(c),
-        remove: (c: string) => void classes.delete(c),
+        remove: (...cs: string[]) => cs.forEach((c) => classes.delete(c)),
         contains: (c: string) => classes.has(c),
       },
     } as unknown as HTMLElement,
@@ -121,5 +121,34 @@ describe('the HUD grows on wide screens and only there', () => {
     assert.equal(uiScaleFor(2560, 1440), 1.7);
     assert.equal(uiScaleFor(3840, 2160), 1.7);
     assert.ok(uiScaleFor(1600, 1000) > 1 && uiScaleFor(1600, 1000) < 1.35);
+  });
+});
+
+/**
+ * On glass a tap on the chip is the only way to read a long errand without
+ * opening the journal, and fresh alone still clamped it at three lines.
+ */
+describe('a tapped chip opens in full, then folds again', () => {
+  it('unfold opens it, and it folds after CHIP_OPEN_MS even mid-thread', () => {
+    const { el, classes } = fakeChip();
+    const fold = new ChipFold(el);
+    fold.note('Rosa’s bundle goes to her sister Justina.');
+    fold.tick(false, 0);
+    fold.tick(false, CHIP_FRESH_MS);
+    assert.ok(!classes.has('fresh'), 'folded');
+    fold.unfold(20_000);
+    assert.ok(classes.has('open') && classes.has('fresh'));
+    fold.tick(false, 20_000 + CHIP_OPEN_MS - 1);
+    assert.ok(classes.has('open'));
+    fold.tick(false, 20_000 + CHIP_OPEN_MS);
+    assert.ok(!classes.has('open') && !classes.has('fresh'));
+  });
+
+  it('the open state owns its own clock, hushed HUD or not', () => {
+    const { el, classes } = fakeChip();
+    const fold = new ChipFold(el);
+    fold.unfold(0);
+    fold.tick(true, CHIP_OPEN_MS);
+    assert.ok(!classes.has('open'));
   });
 });

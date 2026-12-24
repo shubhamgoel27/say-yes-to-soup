@@ -3495,6 +3495,13 @@
           color: rgba(217, 164, 65, 0.85);
         }
         #errand:not(.fresh) .errand-nudge { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* A tap opened it (ChipFold.unfold): the whole errand, no clamp at
+         * all, fully inked even over a face, for a few seconds. */
+        #errand.open { -webkit-line-clamp: unset; display: block; max-height: none; }
+        #errand.open, #errand.open.over-face { opacity: 1; }
+        #errand.open { animation: chip-unfold 0.28s ease-out 1; transform-origin: top left; }
+        @keyframes chip-unfold { from { clip-path: inset(0 0 55% 0); } to { clip-path: inset(0 0 0 0); } }
+        body.reduce-motion #errand.open { animation: none; }
       }
       /* Lying down, a phone has one short top edge and the pad's button
        * column down the right (226px tall at most, plus the sideways pin
