@@ -2494,7 +2494,7 @@ export class CannoloPanel {
           sc.flash('#ffe9c0', 0.35);
           if (!calm()) sc.thump(4, 0.04);
           sc.burst(552, 250, { n: calm() ? 8 : 20, color: '#e8c86a', size: 2.6, speed: 130, life: 0.8, grav: 200 });
-          platePop(sc, { name: 'cannoli', dish: paintCannoli, from: [552, 250], petals: PETALS.sicily, onWrite: () => this.audio.pen() });
+          platePop(sc, { name: 'cannoli', dish: paintCannoli, from: [552, 250], steam: false, petals: PETALS.sicily, onWrite: () => this.audio.pen() });
         }
         this.hint = this.hard
           ? 'Five shells at feast pace, zero soggy lies. Alfio looks at the bag, then at you, and does not hold out his hand. Tonight you carry it home. Press Space.'

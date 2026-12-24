@@ -418,8 +418,8 @@ export class RowPanel {
             sc.burst(320, 180, { n: 22, color: '#f6e3b0', speed: 150, grav: 120, size: 3, life: 0.9, kind: 'spark' });
           }
           // The whole bank, roaring, where the text always said it was.
-          crowd(sc, { x0: 30, x1: 490, y: 126, n: 10, height: 22, delay: 0.1, inks: BANK_INKS });
-          crowd(sc, { x0: 515, x1: 630, y: 128, n: 3, height: 22, delay: 0.35, inks: BANK_INKS });
+          crowd(sc, { x0: 30, x1: 490, y: 126, n: 10, height: 26, delay: 0.1, inks: BANK_INKS });
+          crowd(sc, { x0: 515, x1: 630, y: 128, n: 3, height: 26, delay: 0.35, inks: BANK_INKS });
         }
       }
     } else {
