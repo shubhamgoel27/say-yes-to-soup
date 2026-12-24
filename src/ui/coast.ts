@@ -1900,7 +1900,7 @@ export class CevichePanel {
           ]);
         } else {
           const lines: [string, string][] = [
-            ['Through the middle. The fish does not object.', 'Down with the rock, and through. The knife likes you better today.'],
+            ['Through the middle. The fish does not object.', 'With the rock, and through. The knife likes you better today.'],
             ['Again. Even pieces; the lime treats them all the same.', 'Again, on the swing. Petro hums the rhythm without turning round.'],
           ];
           this.hint = this.say(lines[this.cuts - 1]!);
