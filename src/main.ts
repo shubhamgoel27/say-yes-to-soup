@@ -7280,6 +7280,26 @@ journalRoot.addEventListener('wheel', (e) => journalUI.onWheel(e), { passive: fa
 // Down and the loom was unplayable by pointer. Now the card is a compass:
 // whichever edge band the click lands in wins by depth, the middle acts.
 
+/** The action stays held (input.actionHeld) until this touch lifts. */
+function holdUntilLift(el: HTMLElement, e: PointerEvent) {
+  if (e.pointerType !== 'touch') return;
+  const id = e.pointerId;
+  input.holdAction(id, true);
+  try {
+    el.setPointerCapture(id);
+  } catch {
+    // Synthetic events carry no active pointer; the lift still finds us.
+  }
+  const lift = (ev: PointerEvent) => {
+    if (ev.pointerId !== id) return;
+    input.holdAction(id, false);
+    window.removeEventListener('pointerup', lift, true);
+    window.removeEventListener('pointercancel', lift, true);
+  };
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+}
+
 function attachPanelPointer(
   root: HTMLElement,
   panel: { readonly isOpen: boolean; onDir(d: Dir): void; onAction(): void } & Pointable,
@@ -7314,7 +7334,11 @@ function attachPanelPointer(
     const dy = fromTop - 0.5;
     const EDGE = 1 / 6; // beyond a third from center in either axis steers
     if (Math.abs(dx) < EDGE + 0.0 && Math.abs(dy) < EDGE) {
-      if (!panelResting(panel)) panel.onAction();
+      if (!panelResting(panel)) {
+        panel.onAction();
+        // On glass, a finger left on a lean game's art keeps leaning.
+        if (e.pointerType === 'touch' && 'hold' in panel) holdUntilLift(root, e);
+      }
       return;
     }
     if (Math.abs(dx) >= Math.abs(dy)) panel.onDir(dx < 0 ? 'left' : 'right');
@@ -7460,6 +7484,8 @@ for (const btn of vpad.querySelectorAll<HTMLElement>('.vp-b')) {
       input.holdDir(dir);
     } else if (act === 'action') {
       input.injectAction();
+      // A thumb resting on the star is a held Space (the hotteok press).
+      holdUntilLift(btn, e);
     } else if (act === 'journal') {
       input.injectJournal();
     } else if (act === 'pause') {

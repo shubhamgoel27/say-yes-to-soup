@@ -161,6 +161,7 @@ export class Input {
     this.onReleaseAll?.();
     this.dirStack = [];
     this.pressed.clear();
+    this.touchHolds.clear();
     this.tapDir = null;
     // The stick, if still held, is re-read on the next poll; kept, it was
     // ignored until it changed direction.
@@ -290,6 +291,19 @@ export class Input {
     this.actionEdge = true;
   }
 
+  /** Fingers resting on the action (the star, or a hold game's art), by pointer id. */
+  private touchHolds = new Set<number>();
+
+  /**
+   * A finger stays down on the action: what a held Space is on a desk, for
+   * the panels that read actionHeld (the hotteok press). Each touch is
+   * released by its own lift; a blur drops them all.
+   */
+  holdAction(pointerId: number, down: boolean) {
+    if (down) this.touchHolds.add(pointerId);
+    else this.touchHolds.delete(pointerId);
+  }
+
   /** One journal press (touch button, same as J). */
   injectJournal() {
     this.journalEdge = true;
@@ -370,6 +384,7 @@ export class Input {
   /** True while an action key is down: the panels that know a held press
    * (the hotteok press, flattening for as long as you lean on it) read it. */
   actionHeld(): boolean {
+    if (this.touchHolds.size > 0) return true;
     for (const code of this.pressed) if (ACTION_KEYS.has(code)) return true;
     return false;
   }
