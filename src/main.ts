@@ -84,6 +84,9 @@ const $ = (id: string) => {
 // The Canvas2D composer now paints into an offscreen buffer; PixiJS presents
 // it with lighting, bloom, and shimmer-free zoom on top.
 const worldCanvas = $('game') as HTMLCanvasElement;
+// The loader's thread spools to real milestones, never ahead of them.
+const bootStep = (f: number) => (window as BootWindow).__soupStep?.(f);
+bootStep(0.55); // every module has arrived and run
 console.info('[soup] boot: world composer');
 const renderer = new Renderer(worldCanvas, REGION_MAPS);
 console.info('[soup] boot: gpu stage');
@@ -91,6 +94,7 @@ const stage = PixiStage.create(worldCanvas, $('frame'));
 // The frame turns with the screen (an upright phone gets an upright frame).
 stage.onViewChange(() => renderer.resizeView());
 console.info('[soup] boot: stage ready');
+bootStep(0.8);
 const debugEl = $('debug') as HTMLPreElement;
 const input = new Input();
 input.attach();
@@ -7548,7 +7552,7 @@ dev.attachCommands((frames) => {
   render();
 });
 
-type BootWindow = Window & { __soupBooted?: boolean; __soupFail?: (why: string) => void };
+type BootWindow = Window & { __soupBooted?: boolean; __soupFail?: (why: string) => void; __soupStep?: (f: number) => void };
 stage.onGiveUp = () => {
   const w = window as BootWindow;
   if (!w.__soupBooted) w.__soupFail?.('the graphics would not start');
