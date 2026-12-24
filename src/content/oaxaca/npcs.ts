@@ -1049,7 +1049,7 @@ export const OAXACA_NODES: NodeMap = {
   'c9.vigil.stories': {
     lines: [
       { text: 'Elías, Chela and Melitón come down the rows with a blanket between them and sit by the two lights.' },
-      { who: 'Elías', text: 'She borrowed my father’s horse to see the Tlacolula market. The horse came home alone at noon, proud. She walked in at dark, prouder.' },
+      { who: 'Elías', text: 'She borrowed my father’s horse for the Tlacolula market. It came home alone at noon, proud; she walked in at dark, prouder.' },
       { who: 'Abuela Chela', text: 'I sent her to the river for water. We have one river. She came back from a different one.' },
       { who: 'Don Melitón', text: 'It rained the day she came, and she refused to dry off. She said the rain was paying her a visit, and it would be rude.' },
     ],

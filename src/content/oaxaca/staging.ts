@@ -22,6 +22,7 @@ export const STAGING: Staging = {
     { id: 'elias', when: TOLD, map: 'camposanto', at: [15, 11], dir: 'left', sit: true, busy: false },
     { id: 'meliton', when: TOLD, map: 'camposanto', at: [16, 10], dir: 'left', sit: true, busy: false },
   ],
-  // You sit with Refugio for the stories, and stay sitting to the low candles.
-  seats: [{ nodes: ['c9.vigil.stories', 'c9.vigil.kites', 'c9.vigil3'], map: 'camposanto', at: [12, 11], dir: 'right' }],
+  // You sit with Refugio for the stories, on her west side (Chuy keeps the
+  // east, with his little planets), and stay sitting to the low candles.
+  seats: [{ nodes: ['c9.vigil.stories', 'c9.vigil.kites', 'c9.vigil3'], map: 'camposanto', at: [10, 11], dir: 'right' }],
 };
