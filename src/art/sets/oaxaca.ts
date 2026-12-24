@@ -222,6 +222,19 @@ export const ART: ChapterArt = {
       }
     });
 
+    // The place kept on the south wall for your candle: swept earth in a
+    // ring of petals, empty in the middle, waiting.
+    make('velaspot', 1, (g, r) => {
+      oval(g, 32, 50, 15, 6, 'rgba(120,84,52,0.22)');
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2 + r.next() * 0.2;
+        const x = 32 + Math.cos(a) * 14;
+        const y = 50 + Math.sin(a) * 6;
+        oval(g, x, y, 2.2, 1.3, r.chance(0.55) ? MARIGOLD : MARIGOLD_HI, a);
+      }
+      dot(g, 32, 49, 1.4, 'rgba(255,233,173,0.7)');
+    });
+
     // An alebrije table: dream animals in fresh paint, none of them ancient.
     make('alebrije', 2, (g, r) => {
       softShadow(g, 32, 52, 22, 6, 0.18);

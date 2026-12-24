@@ -310,7 +310,18 @@ export const OAXACA_TASKS: TaskDef[] = [
     who: 'refugio',
   },
   {
-    when: { has: ['c9.debt.paid', 'c9.ofrenda.done'], not: ['c9.vigil.done'] },
+    // The vigil's two errands, ahead of the night's own: the candle, then the stories.
+    when: { has: ['c9.candle'], not: ['c9.candle.set'] },
+    text: 'Refugio’s candle burns alone at the south wall, facing the road. Carry yours there and set it down beside hers.',
+    at: ['camposanto', 13, 12],
+  },
+  {
+    when: { has: ['c9.candle.set'], not: ['c9.vigil.done'] },
+    text: 'Two lights on the wall now. Sit with Refugio by them; the village has started telling stories, and they are about your grandmother.',
+    who: 'refugioVigil',
+  },
+  {
+    when: { has: ['c9.debt.paid', 'c9.ofrenda.done'], not: ['c9.vigil.done', 'c9.candle'] },
     text: 'Tonight the camposanto is lit. Follow your own petals through the marigold arch. Don Melitón says the night knows its business.',
     // The vigil begins with Melitón himself; the arch is only the way in.
     who: 'meliton',

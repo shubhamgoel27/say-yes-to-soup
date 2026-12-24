@@ -6,6 +6,7 @@ export const RECALL: RecallManifest = {
     'keepsake.band', // Elías recognizes the cochineal at your wrist
     'riddle.cho', // Old Man Cho's question is answered at the ledger
     'c11.seva.langar', // the ledger washed with the dishes, set beside the one written down
+    'c11.complete', // you flew her fifth kite: at the vigil you can tell them about her four
     'omiyage.petro', // an unposted gift becomes an ofrenda item
     'omiyage.pilar',
     'omiyage.aurelio',

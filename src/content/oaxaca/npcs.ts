@@ -232,7 +232,13 @@ export const OAXACA_NPCS: NpcDef[] = [
       hatStyle: 'none',
       skirt: '#4a3a4e',
     },
-    entry: [{ node: 'c9.refugio.tonight' }],
+    entry: [
+      // The candle in your hands is for the wall: she points you to it.
+      { when: { has: ['c9.candle'], not: ['c9.candle.set'] }, node: 'c9.vigil.carry' },
+      // Set: sit with her, and the village tells you about your grandmother.
+      { when: { has: ['c9.candle.set'], not: ['c9.vigil.done'] }, node: 'c9.vigil.stories' },
+      { node: 'c9.refugio.tonight' },
+    ],
   },
   // ---- first light at the colectivo corner: the two who fed you see you
   // off. Nobody arranged it; everybody knew. ----
@@ -1025,11 +1031,44 @@ export const OAXACA_NODES: NodeMap = {
       { text: 'On the south wall, apart from her family’s row, one candle faces out toward the road. Refugio lights a second from it and hands it to you.' },
       { who: 'Doña Refugio', text: 'For Zoila, called Nani by exactly one person. Set it next to mine. Your petals will show her the turn.' },
     ],
+    // The candle is yours to carry: the words close, and the wall is a walk.
+    effects: ['set:c9.candle'],
+  },
+  'c9.vigil.carry': {
+    lines: [{ who: 'Doña Refugio', text: 'Not in my hands, joven. On the wall, beside mine, facing the road.' }],
+  },
+  // Space at the marked place on the south wall (the velaspot examine).
+  'c9.vigil.set': {
+    lines: [
+      { text: 'You set it down beside hers. Two small lights, facing the road.' },
+      { text: 'Behind you the families go quiet for a moment, the way a room does when someone new comes in.' },
+    ],
+    effects: ['set:c9.candle.set'],
+  },
+  // Then the village comes and sits, and each of them has a different her.
+  'c9.vigil.stories': {
+    lines: [
+      { text: 'Elías, Chela and Melitón come down the rows with a blanket between them and sit by the two lights.' },
+      { who: 'Elías', text: 'She borrowed my father’s horse to see the Tlacolula market. The horse came home alone at noon, proud. She walked in at dark, prouder.' },
+      { who: 'Abuela Chela', text: 'I sent her to the river for water. We have one river. She came back from a different one.' },
+      { who: 'Don Melitón', text: 'It rained the day she came, and she refused to dry off. She said the rain was paying her a visit, and it would be rude.' },
+    ],
+    effects: ['set:c9.vigil.told'],
+    choices: [
+      { text: 'Tell them about the kites in Delhi', goto: 'c9.vigil.kites', when: { has: ['c11.complete'] } },
+      { text: 'Listen until the candles are low', goto: 'c9.vigil3' },
+    ],
+  },
+  'c9.vigil.kites': {
+    lines: [
+      { text: 'You tell them about a roof in Delhi: four kites down the wind, and a laugh so loud the neighbors came up to see who was winning.' },
+      { who: 'Doña Refugio', text: 'It was never her. Good. We were afraid she only laughed like that here.' },
+    ],
     next: 'c9.vigil3',
   },
   'c9.vigil3': {
     lines: [
-      { text: 'You set it down. Two small lights, facing the road. Someone starts on your grandmother: a borrowed horse, the wrong river, her refusing to dry off.' },
+      { text: 'Somebody starts another one, and somebody else corrects it, and both versions are kept. The two lights burn down together.' },
       { text: 'You stay until the candles are low. You will never hear it the same twice.' },
     ],
     // The night ends where the chapter does: at first light, at the
@@ -1176,6 +1215,9 @@ export const OAXACA_NODES: NodeMap = {
   },
   'c9.ex.petals1': {
     lines: [{ text: 'A thin line of last year’s petals pressed into the earth. The path remembers being lit.' }],
+  },
+  'c9.ex.velaspot': {
+    lines: [{ text: 'A swept place on the wall’s foot, beside Refugio’s candle, with a ring of petals round it. Kept for a second light.' }],
   },
   'c9.ex.petals.yours': {
     lines: [{ text: 'Your petals, where your hand let them go. Some have already been stepped on; that is what they are for.' }],
@@ -1463,6 +1505,12 @@ export const OAXACA_EXAMINES: Record<string, ExamineArm[]> = {
     { node: 'c9.ex.petals1' },
   ],
   // The petals you let go, lying on the lane (walked over, and still there).
+  // The place on the south wall beside Refugio's candle, while yours is in
+  // your hands; once set, it is a veladora like the others.
+  velaspot: [
+    { when: { has: ['c9.candle'], not: ['c9.candle.set'] }, node: 'c9.vigil.set', cue: true },
+    { node: 'c9.ex.velaspot' },
+  ],
   petalheap: [
     { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
     { node: 'c9.ex.petals.yours' },

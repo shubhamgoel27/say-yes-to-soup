@@ -2,7 +2,7 @@ import type { ChapterDef } from '../schema';
 import type { AudioBus } from '../../engine/audio';
 import { OAXACA_EVENTS, OAXACA_EXAMINES, OAXACA_NODES, OAXACA_NPCS } from './npcs';
 import { OAXACA_JOURNAL, OAXACA_TASKS } from './journal';
-import { CAMPOSANTO_MAP, CAMPO_VIGIL_CELLS, COCINA_MAP, OAXACA_MAP, PETAL_LANE } from './map';
+import { CAMPOSANTO_MAP, CAMPO_VIGIL_CELLS, COCINA_MAP, OAXACA_MAP, PETAL_LANE, VIGIL_SPOT } from './map';
 import { RECALL } from './recall';
 import { MolePanel, OfrendaPanel } from '../../ui/games/oaxaca';
 import { handWords } from '../../ui/games/scene';
@@ -215,6 +215,12 @@ export const CHAPTER: ChapterDef = {
       cells: PETAL_LANE.filter(({ at }) => !OAXACA_MAP.triggers?.some((t) => t.at[0] === at[0] && t.at[1] === at[1])).map(
         ({ at, bend }): [number, number, { t: string }] => [at[0], at[1], { t: bend ? 'petalbend' : 'petalheap' }],
       ),
+    },
+    {
+      // Your candle, set in the place kept for it beside Refugio's.
+      map: 'camposanto',
+      when: { has: ['c9.candle.set'] },
+      cells: [[VIGIL_SPOT[0], VIGIL_SPOT[1], { t: 'veladora', solid: true }]],
     },
     {
       map: 'oaxaca',

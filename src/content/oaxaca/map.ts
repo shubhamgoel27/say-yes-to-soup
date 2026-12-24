@@ -429,6 +429,7 @@ const CAMPO_FIXED = new Map<string, string>([
   ['7,5', 'v'],
   ['16,7', 'v'],
   ['14,12', 'v'],
+  ['13,12', 'W'], // swept and ringed with petals: kept beside her candle for a second light
   ['2,10', 't'],
   ['18,8', 't'],
   ['4,12', 'n'], // benches carried in for the vigil, facing their own rows
@@ -471,6 +472,7 @@ export const CAMPOSANTO_MAP: MapData = {
     Q: { t: 'escoba', solid: true },
     K: { t: 'cempacut', solid: true },
     H: { t: 'capilla', solid: true, tall: true },
+    W: { t: 'velaspot', solid: true },
     ' ': { t: 'void' },
   },
   ground: campo.ground,
@@ -520,3 +522,9 @@ export const PETAL_LANE: { at: [number, number]; bend: boolean }[] = (() => {
   }
   return out;
 })();
+
+/**
+ * Where your candle goes at the vigil: on the south wall's foot, the cell
+ * west of Refugio's own candle (14,12), facing the road out of the gate.
+ */
+export const VIGIL_SPOT: [number, number] = [13, 12];

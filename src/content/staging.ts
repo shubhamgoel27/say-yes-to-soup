@@ -9,6 +9,7 @@ import { STAGING as BUSAN } from './busan/staging';
 import { STAGING as SICILY } from './sicily/staging';
 import { STAGING as KERALA } from './kerala/staging';
 import { STAGING as DELHI } from './delhi/staging';
+import { STAGING as OAXACA } from './oaxaca/staging';
 
 /**
  * Stage directions: where people stand when a scene has something to say,
@@ -139,6 +140,7 @@ const CHAPTERS: Staging[] = [
   KERALA,
   DELHI,
   SICILY,
+  OAXACA,
 ];
 
 export const BLOCKING: Blocking[] = CHAPTERS.flatMap((c) => c.blocking ?? []);

@@ -6183,6 +6183,11 @@ function renderFrame() {
       flicker: 0.1,
     });
   }
+  // The vigil candle Refugio lit for you, in your hands until it is set.
+  if (vm.id === 'camposanto' && state.has('c9.candle') && !state.has('c9.candle.set') && !vistaOn) {
+    const [rx, ry] = player.renderPos();
+    specs.push({ x: rx + TILE / 2 + 3 - cam.x, y: ry + 2 - cam.y, r: 30, color: 0xffc070, flicker: 0.35 });
+  }
   // And after the book, wherever you wander in the village, a little of it goes with you.
   // (At the well itself its own pool already holds you.)
   if (afterglow && !vistaOn) {
