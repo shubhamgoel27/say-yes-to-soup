@@ -496,7 +496,10 @@ export class JournalUI {
     if (!book?.getBoundingClientRect) return;
     // Laid over the book, outside it: the page under it re-renders on every
     // key, and a cover inside it was wiped off mid-swing.
-    const r = book.getBoundingClientRect();
+    // Measured from layout, not the box on screen: the book is mid-swing
+    // itself, and a perspective turn makes its near edge read taller.
+    const o = this.root.getBoundingClientRect();
+    const r = { left: o.left + book.offsetLeft, top: o.top + book.offsetTop, width: book.offsetWidth, height: book.offsetHeight };
     const found = this.entries.filter((e) => this.state.hasPage(e.id)).length;
     const cover = document.createElement('div');
     cover.className = 'j-cover';
