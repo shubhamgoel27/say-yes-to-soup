@@ -38,8 +38,9 @@ const WALKING: Cond = { has: ['c8.walking'], not: ['c8.walk.done'] };
  * lanes and takes the benches either side, so every course is said to a
  * full table. You take the foot, opposite her. After it, the table goes.
  */
-const SUNDAY: Cond = { has: ['c8.pranzo.invite'], not: ['c8.pranzo'] };
-const AT_TABLE: Cond = { has: ['c8.pranzo.table'], not: ['c8.pranzo'] };
+const SUNDAY: Cond = { has: ['c8.pranzo.invite'], not: ['c8.pranzo', 'c8.walking'] };
+// Never during the passeggiata, which comes after Sunday and uses the same piazza.
+const AT_TABLE: Cond = { has: ['c8.pranzo.table'], not: ['c8.pranzo', 'c8.walking'] };
 const TABLE_CELLS: [number, number][] = [18, 19, 20, 21, 22].map((x) => [x, 12]);
 export const PRANZO_DRESSINGS = [
   {
@@ -86,8 +87,8 @@ export const STAGING: Staging = {
     { id: 'nino', when: AT_TABLE, map: 'sicily', at: [18, 11], dir: 'down', sit: true, busy: false },
     { id: 'alfio', when: AT_TABLE, map: 'sicily', at: [20, 11], dir: 'down', sit: true, busy: false },
     { id: 'rosaria', when: AT_TABLE, map: 'sicily', at: [22, 11], dir: 'down', sit: true, busy: false },
-    { id: 'turi', when: AT_TABLE, map: 'sicily', at: [18, 13], dir: 'up', sit: true, busy: false },
-    { id: 'donsaro', when: AT_TABLE, map: 'sicily', at: [21, 13], dir: 'up', sit: true, busy: false },
+    { id: 'turi', when: AT_TABLE, map: 'sicily', at: [22, 13], dir: 'up', sit: true, busy: false },
+    { id: 'donsaro', when: AT_TABLE, map: 'sicily', at: [20, 13], dir: 'up', sit: true, busy: false },
     // Out in the piazza for the walk, between Concetta's door and the chair
     // she takes at golden hour, so they are round her wherever she is.
     // A row up from the house front, which at 24,13 was drawn across him.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { MAP_META, NODES, NPCS, REGION_MAPS, sitKindsOn } from '../src/content/world';
+import { DRESSINGS, MAP_META, NODES, NPCS, REGION_MAPS, sitKindsOn } from '../src/content/world';
 import { BLOCKING } from '../src/content/staging';
 import { LAST_PAGE_SEAT, MEETING } from '../src/content/return/staging';
 import { claimPerches } from '../src/engine/perch';
@@ -170,6 +170,12 @@ describe('talk settling', () => {
       const data = REGION_MAPS[b.map];
       if (!data) continue;
       const m = new TileMap(data);
+      // The props a scene lays out while this body is posted (the Sunday
+      // table in the piazza) are there for its talks too.
+      for (const d of DRESSINGS) {
+        if (d.map !== b.map || !together(d.when, b.when)) continue;
+        for (const [x, y, def] of d.cells ?? []) if (def) m.setObject(x, y, def);
+      }
       const art = artFor(b.map);
       const others = bodies.filter(
         (o) => o.map === b.map && o.who !== b.who && !o.dog && together(o.when, b.when) && !same(o.at, b.at),
