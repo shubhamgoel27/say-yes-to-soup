@@ -61,6 +61,7 @@ import { atFor, doorsFrom, nextMapToward, npcMap, threadWho } from './content/gu
 import { cheapestPath } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
 import { aimedAt } from './engine/aim';
+import { PETAL_LANE } from './content/oaxaca/map';
 import { slideAround } from './engine/slide';
 import { claimPerches } from './engine/perch';
 import { ROUTE } from './content/route';
@@ -2815,6 +2816,10 @@ function petalStep(x: number, y: number) {
   if (!PETAL_SOWN.has(k)) {
     PETAL_SOWN.add(k);
     renderer.burst(x * TILE + TILE / 2, y * TILE + TILE / 2, 'petal', PETALS['oaxaca'] ?? ['#e8862f']);
+    // They stay where they fall, heaped at the bends, with a dry rustle.
+    const cell = PETAL_LANE.find((c) => c.at[0] === x && c.at[1] === y);
+    if (cell && !map.object(x, y) && !map.triggerAt(x, y)) map.setObject(x, y, { t: cell.bend ? 'petalbend' : 'petalheap' });
+    audio.rustle(PETAL_SOWN.size / PETAL_ENOUGH);
     if (!state.has('c9.path.sown')) state.set('c9.path.sown');
   }
   const done = PETAL_SOWN.size >= PETAL_ENOUGH || (PETAL_SOWN.size >= PETAL_ENOUGH / 2 && y >= PETAL_BEND_Y);

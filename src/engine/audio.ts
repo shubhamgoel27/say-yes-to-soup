@@ -766,6 +766,13 @@ export class AudioBus {
     src.start(t, Math.random() * 1.2, d + 0.05);
   }
 
+  /** A handful of dry petals let go; `spent` (0..1) thins it as the sack empties. */
+  rustle(spent = 0) {
+    const k = Math.max(0.35, 1 - spent * 0.6);
+    this.thud(3200, 0.12, 0.03 * k, 'highpass');
+    this.thud(1700, 0.08, 0.02 * k, 'bandpass');
+  }
+
   /** A sheet of paper turned on a desk: the errand rewritten. */
   paper() {
     this.thud(2600, 0.09, 0.035, 'highpass');

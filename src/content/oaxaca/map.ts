@@ -499,3 +499,24 @@ export const CAMPO_VIGIL_CELLS: [number, number][] = (() => {
   }
   return out;
 })();
+
+/**
+ * The marigold lane, cell by cell, from the map's own petalpath ground:
+ * where the costal's petals go down as you walk it, and where they lie once
+ * the path is laid. A cell where the lane turns is a bend, and gets the
+ * thicker heap ("thick where it bends").
+ */
+export const PETAL_LANE: { at: [number, number]; bend: boolean }[] = (() => {
+  const m = OAXACA_MAP;
+  const lane = (x: number, y: number) => m.legend[m.ground[y]?.[x] ?? '']?.t === 'petalpath';
+  const out: { at: [number, number]; bend: boolean }[] = [];
+  for (let y = 0; y < m.ground.length; y++) {
+    for (let x = 0; x < (m.ground[y]?.length ?? 0); x++) {
+      if (!lane(x, y)) continue;
+      const v = lane(x, y - 1) || lane(x, y + 1);
+      const h = lane(x - 1, y) || lane(x + 1, y);
+      out.push({ at: [x, y], bend: v && h });
+    }
+  }
+  return out;
+})();
