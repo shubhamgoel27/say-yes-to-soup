@@ -25,7 +25,7 @@ import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
 import { AlbumUI, PHOTOS } from './ui/album';
 import { RUN, everyStar, freshRun, takeCoach, tickPanels, verdictFor } from './ui/games/run';
-import { capUnder } from './ui/games/scene';
+import { type KeyGlyph, capUnder } from './ui/games/scene';
 import { type Pointable, routePoint } from './ui/games/point';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
@@ -7042,8 +7042,11 @@ function attachPanelPointer(
     // the gold (or play a card behind "Keep at it"). Only the card answers.
     if (uiCardOpen()) return;
     // A painted key cap is a button: it presses its own key, whatever
-    // third of the card it sits in.
-    const cap = capUnder(root, e.clientX, e.clientY);
+    // third of the card it sits in. So is a cap in the legend row, under
+    // a finger (a desk's mouse keeps the compass there, as it always had).
+    const keyEl =
+      e.pointerType === 'touch' ? ((e.target as Element | null)?.closest?.('[data-key]') as HTMLElement | null) : null;
+    const cap = (keyEl?.dataset.key as KeyGlyph | undefined) ?? capUnder(root, e.clientX, e.clientY);
     if (cap) {
       if (cap !== 'space') panel.onDir(cap);
       else if (!panelResting(panel)) panel.onAction();

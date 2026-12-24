@@ -436,8 +436,8 @@ type ScopaPhase = 'play' | 'wait' | 'between' | 'lost' | 'done';
  * afternoon, which is what the afternoon is for.
  */
 const SCOPA_LEGEND = [
-  { keys: ['left', 'right'], does: 'choose a card from your hand' },
-  { keys: ['space'], does: 'play it' },
+  { keys: ['left', 'right'], does: 'choose a card from your hand', touch: 'tap a card in your hand to raise it' },
+  { keys: ['space'], does: 'play it', touch: 'tap it again, or a ringed card on the table, to play it' },
 ] as const;
 
 const CONSOLATIONS = [

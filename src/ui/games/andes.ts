@@ -417,15 +417,15 @@ function meterCv(): Surface {
 }
 
 const WATIA_LEGEND = [
-  { keys: ['left', 'right'], does: 'choose a gap in the dome' },
-  { keys: ['space'], does: 'set the clod in it' },
+  { keys: ['left', 'right'], does: 'choose a gap in the dome', touch: 'touch a gap in the dome to set a clod in it' },
+  { keys: ['space'], does: 'set the clod in it', touch: null },
 ] as const;
 /** The verbs change as the oven does; the legend follows them. */
-const FIRE_LEGEND = [{ keys: ['space'], does: 'feed the fire, one press a heartbeat' }] as const;
-const COLLAPSE_LEGEND = [{ keys: ['space'], does: 'bring the dome down on the papas' }] as const;
+const FIRE_LEGEND = [{ keys: ['space'], does: 'feed the fire, one press a heartbeat', touch: 'tap the oven to feed the fire, one tap a heartbeat' }] as const;
+const COLLAPSE_LEGEND = [{ keys: ['space'], does: 'bring the dome down on the papas', touch: 'tap to bring the dome down on the papas' }] as const;
 const DIG_LEGEND = [
-  { keys: ['left', 'right'], does: 'choose a spot in the heap' },
-  { keys: ['space'], does: 'dig where the steam leaks' },
+  { keys: ['left', 'right'], does: 'choose a spot in the heap', touch: 'touch the heap where the steam leaks to dig' },
+  { keys: ['space'], does: 'dig where the steam leaks', touch: null },
 ] as const;
 const DONE_LEGEND = [{ keys: ['space'], does: 'go on' }] as const;
 

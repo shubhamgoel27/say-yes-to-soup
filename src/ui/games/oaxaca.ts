@@ -245,9 +245,9 @@ function bakeCocina(): Surface {
 }
 
 const MOLE_LEGEND = [
-  { keys: ['left', 'up', 'right', 'down'], does: 'stir, going the way the circle goes' },
+  { keys: ['left', 'up', 'right', 'down'], does: 'stir, going the way the circle goes', touch: 'circle the pot with a finger, the way the circle goes' },
   // Space's live purpose is the rescue, not the dismissal at the end.
-  { keys: ['space'], does: 'sweep the chiles off when the comal smokes' },
+  { keys: ['space'], does: 'sweep the chiles off when the comal smokes', touch: 'tap the comal when it smokes' },
 ] as const;
 
 export class MolePanel {

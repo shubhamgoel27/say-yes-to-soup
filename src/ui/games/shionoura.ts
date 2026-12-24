@@ -58,8 +58,8 @@ const REACH_DASH = [5, 5];
 const EMPTY_DASH: number[] = [];
 
 const KINGYO_LEGEND = [
-  { keys: ['left', 'right'], does: 'drift the poi' },
-  { keys: ['space'], does: 'dip it under a shallow fish' },
+  { keys: ['left', 'right'], does: 'drift the poi', touch: 'drag the poi along the tub' },
+  { keys: ['space'], does: 'dip it under a shallow fish', touch: 'lift your finger to dip, under a shallow fish' },
 ] as const;
 
 export class KingyoPanel {

@@ -1883,9 +1883,9 @@ const FLOCK: [number, number, number][] = [
 ];
 
 const KITE_LEGEND = [
-  { keys: ['up'], does: 'kheench, pull, when the line is taut' },
-  { keys: ['down'], does: 'dheel, slack, for gusts and birds' },
-  { keys: ['space'], does: 'launch, and go again' },
+  { keys: ['up'], does: 'kheench, pull, when the line is taut', touch: 'draw a finger down the sky: kheench, when the line is taut' },
+  { keys: ['down'], does: 'dheel, slack, for gusts and birds', touch: 'push up, or touch and let go: dheel, for gusts and birds' },
+  { keys: ['space'], does: 'launch, and go again', touch: 'tap the sky to launch, and to go again' },
 ] as const;
 
 export class PatangPanel {

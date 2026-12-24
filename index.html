@@ -2323,6 +2323,22 @@
         color: var(--ink);
       }
       .w-key i + i { margin-left: 3px; }
+      /* The finger's row (scene.ts legendHtml): a fingertip in place of the
+       * keycaps, for panels that answer where you touch. */
+      .w-key i.w-finger {
+        min-width: 0;
+        width: 14px;
+        height: 14px;
+        padding: 0;
+        border-radius: 50%;
+        background: radial-gradient(circle, #4a3a28 0 3.5px, rgba(255, 252, 244, 0.62) 4px);
+        box-shadow: 0 0 0 3px rgba(43, 33, 24, 0.12);
+      }
+      /* Under a finger the legend's caps are buttons; give them a thumb's room. */
+      @media (pointer: coarse) {
+        .w-key i[data-key] { min-width: 34px; height: 30px; cursor: pointer; }
+        .w-key i[data-key]:active { background: rgba(217, 164, 65, 0.4); }
+      }
 
       /* ---- pause: a rest, on paper ---- */
       #pause {
