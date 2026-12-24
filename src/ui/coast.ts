@@ -628,12 +628,17 @@ export class WavePanel {
           this.stage = 'ride';
           this.hint = this.hard
             ? 'Past the break. The chop wants a rail; hold the middle with the arrows, and never let a lean grow old.'
-            : 'Past the break. Now the wave home: hold the middle with the arrows.';
+            : this.set === 2
+              ? 'Out past the big ones. This wave home is taller; the arrows keep the horse in its middle.'
+              : 'Past the break. Now the wave home: hold the middle with the arrows.';
           this.hx = 320;
         } else {
           this.x = 1;
           this.speed += this.speedUp;
-          this.hint = `Through! ${3 - this.waves} more between you and open water.`;
+          this.hint =
+            this.set === 2 && !this.hard
+              ? (['Over the top of it, and spray in your teeth. Two more.', 'Through, higher than the first set. One more, the big one.'][this.waves - 1] ?? `Through! ${3 - this.waves} more.`)
+              : `Through! ${3 - this.waves} more between you and open water.`;
         }
       } else {
         // A mistimed stroke; remember which way it missed, and on which swell.
