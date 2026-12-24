@@ -179,3 +179,12 @@ describe('the traveler stands clear of the home indicator', () => {
     assert.equal(homeBarLift(340, 342, 0), 0, 'a desk has no home bar');
   });
 });
+
+/** Upright, the tap on "Begin the journey" echoed as a click on "write it down". */
+describe('the flyleaf ignores the echo of the tap that opened it', () => {
+  it('a click within the echo window is dropped; a real tap after it is not', async () => {
+    const { CLICK_ECHO_MS, clickEchoes } = await import('../src/ui/title');
+    assert.equal(clickEchoes(1000, 1000 + 120), true);
+    assert.equal(clickEchoes(1000, 1000 + CLICK_ECHO_MS), false);
+  });
+});
