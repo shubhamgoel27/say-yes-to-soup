@@ -218,6 +218,16 @@ export type GamePanel = {
   open(onDone: () => void): void;
   onDir(dir: 'up' | 'down' | 'left' | 'right'): void;
   onAction(): void;
+  /**
+   * Optional: told every frame whether the action key is held down, for a
+   * panel whose verb is a lean rather than a tap. A press still arrives as
+   * onAction first; a panel that never hears hold() (a tap screen, a test
+   * rig) must still finish on presses alone.
+   */
+  hold?(down: boolean): void;
+  /** Optional: told every frame which arrow is held (null for none), for a
+   * panel that moves while an arrow is held. Presses still arrive as onDir. */
+  steer?(dir: 'up' | 'down' | 'left' | 'right' | null): void;
   tick?(dt: number): void;
 };
 
@@ -241,6 +251,11 @@ export type GameDef = {
    * and celebrates quietly instead.
    */
   replayable?: boolean;
+  /**
+   * A panel that asks nothing of the hands (a goodbye that plays itself)
+   * opens without its how-to card. Space still skips it.
+   */
+  cardless?: boolean;
   /** One line for the hard telling's how-to card; its presence declares the
    * game HAS a hard telling. Panels read RUN.hard and tighten accordingly. */
   hardHow?: string;

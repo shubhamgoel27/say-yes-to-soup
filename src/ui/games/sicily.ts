@@ -85,6 +85,26 @@ const COACH = [
   '"If you cannot capture, feed the table something small. Never leave a seven lying in the sun."',
 ] as const;
 
+/**
+ * The story sits for one short deal: the table's four and three hands each,
+ * twenty-two cards, with the settebello always among them. Long enough to
+ * learn the sum and the sweep, short enough to end before the espresso does.
+ */
+const STORY_DEAL = 22;
+
+/** The story deck: a fresh shuffle cut to one short deal, the bride always in it. */
+function storyDeck(): Card[] {
+  const d = deckOf().slice(0, 40);
+  const at = d.findIndex((c) => c.v === 7 && c.s === 0);
+  if (at >= STORY_DEAL) {
+    const j = 4 + Math.floor(Math.random() * (STORY_DEAL - 4));
+    const a = d[at]!;
+    d[at] = d[j]!;
+    d[j] = a;
+  }
+  return d.slice(0, STORY_DEAL);
+}
+
 function deckOf(): Card[] {
   const d: Card[] = [];
   for (let s = 0; s < 4; s++) {
@@ -535,13 +555,13 @@ export class ScopaPanel {
     this.startRound();
     this.hint = this.hard
       ? 'Tonight he plays to eight, and he plays properly: sevens guarded, nothing light left lying. Lose the match and the evening is his. Left and right pick, Space plays.'
-      : 'Left and right pick a card, Space plays it. Match a table card, or sum several. Sweep the table for a scopa.';
+      : 'One short deal tonight. Left and right pick a card, Space plays it. Match a table card, or sum several. Sweep the table for a scopa.';
     this.root.hidden = false;
     this.setHint(this.hint);
   }
 
   private startRound() {
-    this.deck = deckOf();
+    this.deck = this.hard ? deckOf() : storyDeck();
     this.table = this.deck.splice(0, 4);
     this.hand = this.deck.splice(0, 3);
     this.opp = this.deck.splice(0, 3);
@@ -690,9 +710,10 @@ export class ScopaPanel {
     const sc = this.scene;
     if (!sc) return;
     this.later(0.36, () => {
-      sc.flash(mine ? '#ffe9b0' : '#e8dcc4', mine ? 0.3 : 0.18);
+      sc.flash(mine ? '#ffe9b0' : '#e8dcc4', mine ? 0.42 : 0.18);
+      if (mine) sc.wobble(6); // the whole table rattles under the slap
       if (!calm()) {
-        sc.thump(mine ? 5 : 3, 0.05);
+        sc.thump(mine ? 8 : 3, 0.07);
         sc.burst(320, 168, { n: mine ? 16 : 8, kind: 'streak', color: '#e8c86a', speed: 240, life: 0.55, grav: 40, size: 7 });
       }
       // Your sweep scatters a few denari-gold petals over the cleared wood.
@@ -811,6 +832,7 @@ export class ScopaPanel {
         this.myScope++;
         this.flourish = 'SCOPA!';
         this.audio.chime();
+        this.audio.jingle();
         msg = 'SCOPA! The table is swept clean. A card goes face up, sideways, for the score.';
       } else {
         this.oppScope++;
@@ -962,7 +984,7 @@ export class ScopaPanel {
         this.myPts += mine;
         this.oppPts += theirs;
         this.phase = 'between';
-        this.hint = `The deal is done: ${notes.join('; ')}. Space to count on.`;
+        this.hint = this.hard ? `The deal is done: ${notes.join('; ')}. Space to count on.` : `The deal is done: ${notes.join('; ')}. Space, and the elders count.`;
         return;
       }
     }
@@ -1044,7 +1066,28 @@ export class ScopaPanel {
       this.hint = this.resolve(played, true);
       this.cursor = 0;
       this.phase = 'wait';
-      this.waitT = 0.8;
+      // A sweep holds the table still a beat longer, so SCOPA! can land.
+      this.waitT = this.flourish ? 1.6 : 0.8;
+    } else if (this.phase === 'between' && !this.hard) {
+      // The story's one deal is counted, and the evening closes on it either
+      // way: a match you were losing never deals again until you are bored.
+      this.phase = 'done';
+      this.flourish = '';
+      if (this.missedSette + this.missedCap + this.gifts > 0) this.coachRun(false);
+      const mine = this.myPts;
+      const theirs = this.oppPts;
+      if (mine <= theirs) this.myPts = theirs + 1; // the chair's point: house rule
+      const count = mine === theirs ? `Level at ${mine}` : `${theirs} to ${mine}, his,`;
+      this.hint = mine > theirs
+        ? `${mine} to ${theirs}. The table thumps; the chair is yours now, officially. Press Space.`
+        : `${count} until Peppino slaps the table: "The chair's point! House rule since 1962." Nobody has ever seen the house rule written down. Press Space.`;
+      this.audio.weaveDone();
+      const sc = this.scene;
+      if (sc) {
+        sc.flash('#ffe1a0', 0.4);
+        if (!calm()) sc.thump(5, 0.05);
+        sc.burst(320, 150, { n: calm() ? 8 : 24, color: '#e8c86a', speed: 160, life: 0.9, size: 3, grav: 160 });
+      }
     } else if (this.phase === 'between') {
       const over = this.myPts >= this.target || this.oppPts >= this.target;
       if (over && this.myPts > this.oppPts) {
@@ -1238,13 +1281,15 @@ export class ScopaPanel {
       }
     }
     if (this.flourish && this.flourishAt >= 0) {
-      const t = Math.min(1, (sc.time - this.flourishAt) / 0.35);
-      const k = easeOutBack(t);
+      // Slapped down from above like the card itself: big, then home.
+      const t = Math.min(1, (sc.time - this.flourishAt) / 0.3);
+      const k = t < 1 ? 2.2 - 1.2 * easeInCubic(t) : 1 + 0.03 * Math.sin((sc.time - this.flourishAt) * 9) * Math.max(0, 1 - (sc.time - this.flourishAt - 0.3) * 2);
       g.save();
       g.translate(320, 160);
       g.scale(k, k);
-      g.rotate(-0.04);
-      g.font = "700 42px Georgia, 'Times New Roman', serif";
+      g.rotate(-0.06 + 0.02 * (1 - t));
+      g.globalAlpha = Math.min(1, t * 3);
+      g.font = "700 50px Georgia, 'Times New Roman', serif";
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineWidth = 7;

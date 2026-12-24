@@ -770,6 +770,15 @@ function openPanel(g: GameEntry) {
   });
 }
 
+/** A raised game's way in: its how-to card, or straight in when it has none to show. */
+function offerGame(g: GameEntry) {
+  if (g.def.cardless) {
+    RUN.hard = false;
+    openPanel(g);
+  }
+  else showHowto(g);
+}
+
 function renderHowto() {
   const g = howtoFor;
   if (!g) return;
@@ -4042,7 +4051,7 @@ function endDialogue() {
     // examine back at the spot where it was set aside (a station).
     const g = pendingGame() ?? (speaker ? null : declinedNearHere());
     if (g) {
-      showHowto(g);
+      offerGame(g);
       return;
     }
   }
@@ -5724,6 +5733,8 @@ function update(dt: number) {
       } else {
         if (menuDir) g.panel.onDir(menuDir);
         if (act && !resting) g.panel.onAction();
+        g.panel.hold?.(!resting && input.actionHeld());
+        g.panel.steer?.(resting ? null : input.heldDir());
       }
     }
   } else if (textbox.isOpen) {
@@ -5792,7 +5803,7 @@ function update(dt: number) {
         // card offers itself again. Declined lessons are only postponed,
         // and only re-offered back where they were declined.
         const g = pendingGame() ?? declinedNearHere();
-        if (g) showHowto(g);
+        if (g) offerGame(g);
       }
     } else {
       const manual = dev.heldOverride() ?? input.intent();

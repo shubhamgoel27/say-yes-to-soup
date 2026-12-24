@@ -362,6 +362,17 @@ export class Input {
     this.muteEdge = false;
     return v;
   }
+  /** The direction held down right now, without consuming any tap. */
+  heldDir(): Dir | null {
+    return this.dirStack.at(-1) ?? null;
+  }
+
+  /** True while an action key is down: the panels that know a held press
+   * (the hotteok press, flattening for as long as you lean on it) read it. */
+  actionHeld(): boolean {
+    for (const code of this.pressed) if (ACTION_KEYS.has(code)) return true;
+    return false;
+  }
   /** True while any key is currently held; used to detect a first user gesture. */
   anyPressed(): boolean {
     return this.pressed.size > 0;

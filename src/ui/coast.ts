@@ -912,8 +912,30 @@ function bakeNeedle(): Surface {
 }
 
 const NET_LEGEND = [
-  { keys: ['left', 'right', 'up', 'down'], does: 'walk the needle' },
-  { keys: ['space'], does: 'tie the hole under it' },
+  { keys: ['left', 'right', 'up', 'down'], does: 'walk the needle, or pull the knot round' },
+  { keys: ['space'], does: 'start a knot on the gap' },
+] as const;
+
+/**
+ * A knot is two moves: Space throws the twine round the mesh, then the arrow
+ * the loop is pointing along pulls it tight. The loops go clockwise round the
+ * circle, so the arrow is always the next way "around". A wrong arrow only
+ * slips the twine; leaning on Space instead gets Don Simón's hand, after
+ * KNOT_NUDGES presses, so no hand is ever stuck holding a loose loop.
+ */
+const AROUND: Dir[] = ['right', 'down', 'left', 'up'];
+const KNOT_NUDGES = 3;
+
+/** The circle's talk, one line per knot, never the instruction. */
+const NET_GOSSIP = [
+  'Don Simón: “A cousin in Lima sends money and opinions. Mostly opinions.”',
+  'Tío Lucho: “Bonito is up two soles. The fish did nothing different.”',
+  'Don Simón: “Fog tomorrow. My knee says so, and my knee is a fisherman.”',
+  'Tío Lucho: “That pelican again. He has a name now. We do not say it.”',
+  'Don Simón: “The bishop came in 1971 and ate four plates. Nobody forgets.”',
+  'Tío Lucho: “My daughter says nets are plastic now. I say she is plastic now.”',
+  'Don Simón: “Knot by knot. That is the whole sermon.”',
+  'Tío Lucho: “Marisol will marry the baker. Or the baker’s brother. A baker.”',
 ] as const;
 
 export class NetPanel {
@@ -945,8 +967,18 @@ export class NetPanel {
   private vy = 0;
   private tieT = 0; // knot-tying loop animation
   private tieCell = -1;
+  private cinchT = 0; // the mesh squaring up as a knot pulls tight
   private sagK = 1; // net slack; tweens toward taut at the end
   private mistT = 0;
+  /** The knot in hand: the cell the loop is round, and the way to pull it. */
+  private knot = -1;
+  private knotDir: Dir = 'right';
+  private nudges = 0;
+  private knots = 0; // knots tied this run, for the loop's direction
+  private helped = 0; // knots Don Simón pulled tight for you
+  private blind = 0; // story: knots in a row thrown at whole mesh without moving
+  private gossip = '';
+  private gossipT = 0; // seconds the current line has been up
 
   constructor(
     private root: HTMLElement,
@@ -983,9 +1015,16 @@ export class NetPanel {
       this.holes.add(Math.floor(Math.random() * NET_W * NET_H));
     }
     this.cur = Math.floor(NET_H / 2) * NET_W;
+    this.knot = -1;
+    this.nudges = 0;
+    this.knots = 0;
+    this.helped = 0;
+    this.blind = 0;
+    this.gossip = '';
+    this.gossipT = 0;
     this.hint = this.hard
-      ? 'Eight gaps and the light is going. Arrows walk, Space ties; a knot wasted on whole mesh spends the dusk faster.'
-      : 'Walk the shuttle with the arrows. Space ties a hole shut.';
+      ? 'Eight gaps and the light is going. Arrows walk, Space loops the twine, the arrow pulls it tight; a knot wasted on whole mesh spends the dusk faster.'
+      : 'Walk the shuttle to a dark gap with the arrows. Space loops the twine round, and the arrow it points along pulls the knot tight.';
     this.root.hidden = false;
     this.scene ??= new Scene();
     this.ui = mountScene(this.root, 'The Net Circle', this.scene, NET_LEGEND);
@@ -1024,6 +1063,8 @@ export class NetPanel {
       }
     }
     this.tieT = Math.max(0, this.tieT - dt);
+    this.cinchT = Math.max(0, this.cinchT - dt);
+    this.gossipT += dt;
     this.mistT += dt;
     if (this.mistT > 0.8 && !calm()) {
       this.mistT = 0;
@@ -1033,13 +1074,31 @@ export class NetPanel {
     this.ui?.setHint(hintHtml(this.hint));
   }
 
+  /** Whether a loop is round a mesh, waiting for its pull. */
+  get knotting(): boolean {
+    return this.knot >= 0;
+  }
+
   onDir(dir: Dir) {
     if (this.done || this.lost || this.between) return;
+    if (this.knot >= 0) {
+      if (dir === this.knotDir) this.cinch(false);
+      else {
+        // The twine slips; the loop is still round the mesh, waiting.
+        this.audio.blip();
+        this.scene?.wobble(1.5);
+        this.hint = `The twine slips. The loop points ${this.knotDir}: pull it round that way.`;
+      }
+      return;
+    }
     const x = this.cur % NET_W;
     const y = Math.floor(this.cur / NET_W);
     const nx = Math.max(0, Math.min(NET_W - 1, x + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0)));
     const ny = Math.max(0, Math.min(NET_H - 1, y + (dir === 'up' ? -1 : dir === 'down' ? 1 : 0)));
-    if (ny * NET_W + nx !== this.cur) this.steps++;
+    if (ny * NET_W + nx !== this.cur) {
+      this.steps++;
+      this.blind = 0;
+    }
     this.cur = ny * NET_W + nx;
   }
 
@@ -1066,20 +1125,86 @@ export class NetPanel {
       this.hint = 'Here: the pelican came through, and it did not knock. Three meshes wide, and a few small gaps keeping it company.';
       return;
     }
+    if (this.knot >= 0) {
+      // Space again on a loose loop: Don Simón watches, then reaches over.
+      this.nudges++;
+      if (this.nudges >= KNOT_NUDGES) this.cinch(true);
+      else this.hint = `The loop is round; Space will not tighten it. Pull it ${this.knotDir} with the arrow.`;
+      return;
+    }
     if (this.holes.has(this.cur)) {
-      this.holes.delete(this.cur);
-      this.audio.weaveNote(this.holes.size % 7);
-      const sc = this.scene!;
+      this.blind = 0;
+      // The twine goes round the mesh: half a knot, waiting for its pull.
+      this.knot = this.cur;
+      this.knotDir = AROUND[this.knots % AROUND.length] as Dir;
+      this.nudges = 0;
       this.tieT = 0.55;
       this.tieCell = this.cur;
-      sc.thump(calm() ? 0 : 2, 0.02);
-      if (!calm()) {
-        const c = this.cellCenter(this.cur);
-        sc.burst(c[0], c[1], { n: 7, color: 'rgba(230,214,178,0.9)', speed: 55, grav: 90, size: 2, life: 0.5 });
+      this.audio.blip();
+      this.hint = `Round it goes. Now pull it ${this.knotDir}.`;
+    } else {
+      this.misties++;
+      this.blind++;
+      if (this.hard) this.light = Math.max(0, this.light - 2);
+      this.audio.blip();
+      this.scene?.thump(calm() ? 0 : 1.5, 0);
+      this.hint = this.hard ? 'That mesh holds, and the knot cost you dusk. Find the gaps.' : 'That mesh holds. Find the gaps.';
+      if (!this.hard && this.blind >= 2) {
+        // Story: a hand tying whole mesh over and over gets steered, one mesh
+        // at a time, toward the nearest gap. Slower than looking, never stuck.
+        this.stepToward(this.nearestHole());
+        this.hint = 'That mesh holds. Don Simón nudges your shuttle along without looking up: “Closer. There.”';
       }
-      this.hint = ['A cousin in Lima...', 'Prices, weather...', 'That pelican again...', 'Knot by knot.'][
-        this.holes.size % 4
-      ] as string;
+    }
+  }
+
+  private nearestHole(): number {
+    let best = -1;
+    let bestD = Infinity;
+    for (const h of this.holes) {
+      const d = Math.abs((h % NET_W) - (this.cur % NET_W)) + Math.abs(Math.floor(h / NET_W) - Math.floor(this.cur / NET_W));
+      if (d < bestD) {
+        bestD = d;
+        best = h;
+      }
+    }
+    return best;
+  }
+
+  private stepToward(cell: number) {
+    if (cell < 0) return;
+    const dx = (cell % NET_W) - (this.cur % NET_W);
+    const dy = Math.floor(cell / NET_W) - Math.floor(this.cur / NET_W);
+    if (dx) this.cur += Math.sign(dx);
+    else if (dy) this.cur += Math.sign(dy) * NET_W;
+  }
+
+  /** The pull: the knot cinches, the mesh squares up, the circle talks on. */
+  private cinch(helped: boolean) {
+    const cell = this.knot;
+    this.knot = -1;
+    this.knots++;
+    if (helped) this.helped++;
+    {
+      this.holes.delete(cell);
+      this.audio.weaveNote(this.holes.size % 7);
+      const sc = this.scene!;
+      this.tieT = 0.35;
+      this.tieCell = cell;
+      this.cinchT = 0.3;
+      sc.thump(calm() ? 0 : 2.5, 0.02);
+      if (!calm()) {
+        const c = this.cellCenter(cell);
+        sc.burst(c[0], c[1], { n: 9, color: 'rgba(230,214,178,0.9)', speed: 65, grav: 90, size: 2, life: 0.5 });
+      }
+      this.gossip = NET_GOSSIP[(this.knots - 1) % NET_GOSSIP.length] as string;
+      this.gossipT = 0;
+      const left = this.holes.size;
+      this.hint = helped
+        ? `Don Simón reaches over and pulls it tight for you. “Around, mija. Always around.” ${left} to go.`
+        : left === 1
+          ? 'Cinched. One gap left in this stretch.'
+          : `Cinched, square and snug. ${left} to go.`;
       if (this.holes.size === 0 && !this.hard && this.stretch === 1) {
         // Whole, for now. The story circle hands you the next stretch.
         this.between = true;
@@ -1089,7 +1214,10 @@ export class NetPanel {
       } else if (this.holes.size === 0) {
         this.done = true;
         this.audio.weaveDone();
-        this.hint = 'The net is whole. So, somehow, is the evening. Press Space.';
+        this.hint =
+          this.helped * 2 >= this.knots
+            ? 'The net is whole. Don Simón pulled most of the knots round himself and says nothing about it, which is a kindness. Press Space.'
+            : 'The net is whole. So, somehow, is the evening. Press Space.';
         // Whole, but the hands fumbled along the way: owe the honest tip.
         if (this.misties >= 3) tip('net.start', this.netAdvice());
         // The whole net pulls taut.
@@ -1097,12 +1225,6 @@ export class NetPanel {
         sc.flash('#ffe6b8', 0.3);
         sc.thump(calm() ? 0 : 3, 0.03);
       }
-    } else {
-      this.misties++;
-      if (this.hard) this.light = Math.max(0, this.light - 2);
-      this.audio.blip();
-      this.scene?.thump(calm() ? 0 : 1.5, 0);
-      this.hint = this.hard ? 'That mesh holds, and the knot cost you dusk. Find the gaps.' : 'That mesh holds. Find the gaps.';
     }
   }
 
@@ -1297,6 +1419,35 @@ export class NetPanel {
     g.rotate(rot);
     g.drawImage(bakeNeedle().cv, -10, -29);
     g.restore();
+
+    // A loop waiting for its pull: the twine round the mesh, and the arrow.
+    if (this.knot >= 0) {
+      const c = this.cellCenter(this.knot, t);
+      g.strokeStyle = 'rgba(237,220,178,0.95)';
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.arc(c[0], c[1], 12 + wobble(t, 3) * 0.8, 0, Math.PI * 2);
+      g.stroke();
+      const v: Record<Dir, [number, number]> = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
+      const [vx, vy] = v[this.knotDir];
+      keyCap(g, c[0] + vx * 34, c[1] + vy * 30, this.knotDir, 0.95, 0.9 + 0.06 * wobble(t, 5));
+    }
+    // A knot just pulled: the mesh squares up, squash and back.
+    if (this.cinchT > 0 && this.tieCell >= 0) {
+      const c = this.cellCenter(this.tieCell, t);
+      const k = this.cinchT / 0.3;
+      const r = 14 * (1 - 0.35 * Math.sin(k * Math.PI));
+      g.strokeStyle = `rgba(255,236,186,${(0.9 * k).toFixed(3)})`;
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.rect(c[0] - r, c[1] - r * 0.8, r * 2, r * 1.6);
+      g.stroke();
+    }
+    // The circle's talk, on its own slip of paper, never over the cue.
+    if (this.gossip && this.gossipT < 4.5) {
+      const a = Math.min(1, this.gossipT / 0.25, (4.5 - this.gossipT) / 0.8);
+      paperTag(g, 320, 22, this.gossip, 11, a);
+    }
 
     // Holes left, painted small in the corner.
     g.fillStyle = 'rgba(255,240,214,0.8)';
@@ -1496,6 +1647,15 @@ const CEVICHE_LEGEND = [
   { keys: ['space'], does: 'the next move, on the lit thing' },
 ] as const;
 
+/**
+ * The knife rocks on its own, slow as a hammock: up, down onto the board, up.
+ * A cut lands while the blade is down (within ROCK_WIN of the bottom, as a
+ * fraction of the swing); a press on the way up skids off the skin and cuts
+ * nothing, which costs a breath and never the fish.
+ */
+const ROCK_PERIOD = 1.3;
+const ROCK_WIN = 0.17;
+
 /** Where the cut cubes settle inside the bowl, seeded so nothing crawls. */
 const CUBE_SPOTS: [number, number, number][] = (() => {
   const rng = new Rng(88);
@@ -1546,6 +1706,8 @@ export class CevichePanel {
   private scene: Scene | null = null;
   private ui: { setHint: (h: string) => void } | null = null;
   private chopT = 1; // knife stroke, 0 at the cut
+  private rockT = 0; // the knife's rocking clock, while there is fish to cut
+  private skids = 0; // presses that met the knife on its way up, this plate
   private dropAt = -1; // scene.time when cubes tumbled in
   private saltAt = -1;
   private onionAt = -1;
@@ -1597,16 +1759,33 @@ export class CevichePanel {
     this.recut = 0;
     this.plate = 1;
     this.marks.clear();
-    this.hint = 'The dawn lisa, the board, the knife. Space to cut: even pieces, no ceremony.';
+    this.hint = 'The dawn lisa, the board, the knife rocking in your hand. Space as it rocks down: even pieces, no ceremony.';
     this.root.hidden = false;
     this.scene ??= new Scene();
     this.ui = mountScene(this.root, 'Behind the Pots', this.scene, CEVICHE_LEGEND);
     this.scene.restart();
     this.chopT = 1;
+    this.rockT = 0;
+    this.skids = 0;
     this.dropAt = this.saltAt = this.onionAt = this.ajiAt = this.pourAt = -1;
     this.sideAt = [-1, -1];
     this.milk = 0;
     this.lastSqueeze = -1;
+  }
+
+  /** Where the rocking knife is: 0 up, 0.5 down on the board, back to 1. */
+  private get rock(): number {
+    return (this.rockT % ROCK_PERIOD) / ROCK_PERIOD;
+  }
+
+  /** Whether the blade is down on the board right now. */
+  get knifeDown(): boolean {
+    return Math.abs(this.rock - 0.5) < ROCK_WIN;
+  }
+
+  /** The same step said fresh on the second plate: index 0 is the first plate's line. */
+  private say(lines: readonly [string, string]): string {
+    return lines[this.plate === 1 ? 0 : 1];
   }
 
   tick(dt: number) {
@@ -1614,6 +1793,7 @@ export class CevichePanel {
     const sc = this.scene;
     if (!sc) return;
     this.marks.tick(dt);
+    if (this.step === 'cut') this.rockT += dt;
     if (this.step === 'lime' && !this.lost && this.recut > 0) {
       // Petro's knife, not yours: the lime waits until the fresh fish is in.
       this.recut = Math.max(0, this.recut - dt);
@@ -1691,6 +1871,16 @@ export class CevichePanel {
     }
     switch (this.step) {
       case 'cut': {
+        if (!this.knifeDown) {
+          // On its way up, the blade only skids along the skin.
+          this.skids++;
+          sc?.wobble(1.5);
+          this.hint = this.say([
+            'The knife skids off the skin. Let it rock down, then press with it.',
+            'Skids again. The knife has a rhythm; ride it down.',
+          ]);
+          break;
+        }
         this.cuts++;
         this.audio.blip();
         this.chopT = 0;
@@ -1699,16 +1889,22 @@ export class CevichePanel {
         if (this.cuts >= 3) {
           this.advance();
           if (sc) this.dropAt = sc.time; // and the cubes tumble into the bowl
-          this.hint = 'Cut. Now salt, first and alone. Space to scatter it like you mean it.';
+          this.hint = this.say([
+            'Cut. Now salt, first and alone. Space to scatter it like you mean it.',
+            'Three even pieces, and nobody counted them for you. Salt, alone, the way she taught you.',
+          ]);
         } else {
-          this.hint = ['Through the middle. The fish does not object.', 'Again. Even pieces; the lime treats them all the same.'][
-            this.cuts - 1
-          ] as string;
+          const lines: [string, string][] = [
+            ['Through the middle. The fish does not object.', 'Down with the rock, and through. The knife likes you better today.'],
+            ['Again. Even pieces; the lime treats them all the same.', 'Again, on the swing. Petro hums the rhythm without turning round.'],
+          ];
+          this.hint = this.say(lines[this.cuts - 1]!);
         }
         break;
       }
       case 'salt': {
         this.audio.slosh();
+        const second = this.plate > 1;
         this.advance();
         if (sc) {
           this.saltAt = sc.time;
@@ -1716,7 +1912,9 @@ export class CevichePanel {
         }
         this.hint = this.hard
           ? 'Now the lime, and it works fast today. The bright bar is a sliver and Petro has TWO lisas, no third. Space in the sliver, exactly.'
-          : 'Now the lime. The fish goes IN, and comes OUT while the bar is bright. A kiss, not a marriage. Space when it burns.';
+          : second
+            ? 'Into the lime, with nobody steadying the bowl. Out while the bar burns bright; you know the kiss now.'
+            : 'Now the lime. The fish goes IN, and comes OUT while the bar is bright. A kiss, not a marriage. Space when it burns.';
         this.kiss = 0;
         break;
       }
@@ -1738,7 +1936,10 @@ export class CevichePanel {
           this.advance();
           sc?.flash('rgba(214,255,140,0.5)', 0.25);
           if (sc && !calm()) sc.burst(BOWL_X, BOWL_Y - 24, { n: 10, color: 'rgba(230,242,176,0.9)', speed: 70, grav: 200, size: 2.4 });
-          this.hint = 'OUT, at the exact bright second. The flesh has turned white at the edges only. Petro says nothing, loudly. Now the onion.';
+          this.hint = this.say([
+            'OUT, at the exact bright second. The flesh has turned white at the edges only. Petro taps the board twice with her knife, her applause. Now the onion.',
+            'OUT on the bright. White at the edges, glassy at the heart. From the rice pot: "I heard that." Now the onion.',
+          ]);
         } else if (this.kiss < this.zoneLo) {
           this.earlies++;
           this.lastEarlyKiss = this.kiss;
@@ -1768,14 +1969,20 @@ export class CevichePanel {
         this.audio.blip();
         this.advance();
         if (sc) this.onionAt = sc.time;
-        this.hint = 'Red onion, sliced to feathers. Now the ají, and less than your pride wants.';
+        this.hint = this.say([
+          'Red onion, sliced to feathers. Now the ají, and less than your pride wants.',
+          'The onion, in feathers again. The ají next; the fishermen say "more" and mean "less".',
+        ]);
         break;
       }
       case 'aji': {
         this.audio.blip();
         this.advance();
         if (sc) this.ajiAt = sc.time;
-        this.hint = 'A whisper of ají. Now the rim: cancha on one side, camote on the other. Space for each.';
+        this.hint = this.say([
+          'A whisper of ají. Now the rim: cancha on one side, camote on the other. Space for each.',
+          'Ají, a whisper. Now the rim for the fishermen: cancha, then camote.',
+        ]);
         break;
       }
       case 'sides': {
@@ -1787,9 +1994,15 @@ export class CevichePanel {
         }
         if (this.sides >= 2) {
           this.advance();
-          this.hint = 'Crunch and sweetness seated at the rim. Last: the leche de tigre, poured into its own glass. Space to pour.';
+          this.hint = this.say([
+            'Crunch and sweetness seated at the rim. Last: the leche de tigre, poured into its own glass. Space to pour.',
+            'The rim is dressed. One more glass of the tiger, and the front table can stop drumming. Space to pour.',
+          ]);
         } else {
-          this.hint = 'Cancha down, toasted and rattling. Now the camote, orange as a good sunset.';
+          this.hint = this.say([
+            'Cancha down, toasted and rattling. Now the camote, orange as a good sunset.',
+            'Cancha, rattling. A fisherman steals one before it lands. Now the camote.',
+          ]);
         }
         break;
       }
@@ -1836,10 +2049,12 @@ export class CevichePanel {
           this.recut = 0;
           this.petro.reset();
           this.chopT = 1;
+          this.rockT = 0;
+          this.skids = 0;
           this.dropAt = this.saltAt = this.onionAt = this.ajiAt = this.pourAt = -1;
           this.sideAt = [-1, -1];
           this.milk = 0;
-          this.hint = 'A fresh lisa on the board, and Petro\'s back turned on purpose. The same order: cut, salt, the lime kiss, the rest. Space to cut.';
+          this.hint = 'A fresh lisa on the board, and Petro\'s back turned on purpose. The same order: cut on the rock, salt, the lime kiss, the rest.';
           break;
         }
         this.root.hidden = true;
@@ -2053,12 +2268,20 @@ export class CevichePanel {
       g.beginPath();
       g.arc(fx - 50, fy, 9, -0.9, 0.9);
       g.stroke();
-      // The knife falls with each press.
+      // The knife rocks on its own beat, and falls through with each cut.
       const k = this.chopT;
-      const lift = Math.sin(Math.min(1, k) * Math.PI) * 26;
+      const chop = Math.sin(Math.min(1, k) * Math.PI) * 26;
+      const up = (1 + Math.cos(this.rock * Math.PI * 2)) / 2; // 1 up, 0 on the board
+      const lift = k < 1 ? chop : up * 22;
+      if (this.knifeDown && k >= 1) {
+        // The beat itself: a glint on the board where the blade meets it.
+        g.globalAlpha = 0.5 * (1 - Math.abs(this.rock - 0.5) / ROCK_WIN);
+        oval(g, fx + 46, 84, 16, 4, '#fff6dc');
+        g.globalAlpha = 1;
+      }
       g.save();
       g.translate(fx + 20, 60 - lift);
-      g.rotate(-0.12 + k * 0.12);
+      g.rotate(k < 1 ? -0.12 + k * 0.12 : -0.22 * up);
       rr(g, -6, -6, 44, 9, 3, '#d6dade');
       g.fillStyle = '#d6dade';
       g.beginPath();

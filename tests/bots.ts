@@ -29,10 +29,13 @@ const watia: () => Bot = () => {
   const beat = paced(0.5);
   return (p, t) => {
     if (p.phase === 'stack') {
-      if (p.placed[p.cursor]) p.onDir('right');
+      // Story: the gaps fill footings first, so the biggest clod left goes next.
+      if (!p.hard && p.pile.length && p.held !== Math.min(...p.pile)) p.onDir('down');
+      else if (p.placed[p.cursor]) p.onDir('right');
       else {
         p.onAction();
-        if (!p.placed[p.cursor]) p.onDir('right');
+        // The hard hand walks on itself; the story's moves on by itself.
+        if (p.hard && !p.placed[p.cursor]) p.onDir('right');
       }
     } else if (p.phase === 'fire') {
       if (beat(t)) p.onAction();
@@ -64,6 +67,7 @@ const net: () => Bot = () => {
   const step = paced(0.1);
   return (p, t) => {
     if (p.done || p.between) return p.onAction();
+    if (p.knotting) return p.onDir(p.knotDir); // pull the loop round
     if (p.holes.has(p.cur)) return p.onAction();
     if (!step(t)) return;
     let best = -1;
@@ -86,7 +90,8 @@ const ceviche: () => Bot = () => {
   return (p, t) => {
     if (p.step === 'lime') {
       if (p.kiss >= p.zoneLo + 0.02 && p.kiss < p.zoneHi) p.onAction();
-    } else if (tap(t)) p.onAction();
+    } else if (p.step === 'cut' && !p.knifeDown) return; // ride the rock down
+    else if (tap(t)) p.onAction();
   };
 };
 
@@ -170,8 +175,19 @@ const dashi: () => Bot = () => {
   };
 };
 
+/** Lean on the press until the dough fills the ring, then let go. */
+function flatten(p: Any): boolean {
+  if (!(p.anim < 0 && p.hasBall && !p.flattened)) return false;
+  if (!p.pressing) {
+    p.onAction();
+    p.hold(true);
+  } else p.hold(p.flat < 1);
+  return true;
+}
+
 const hotteok: () => Bot = () => (p) => {
   if (p.phase === 'done' || p.phase === 'burnt') return p.onAction();
+  if (flatten(p)) return;
   if (p.anim < 0 && p.hasBall && p.t >= p.lo + 0.01 && p.t <= p.hi - 0.01) p.onAction();
 };
 
@@ -387,6 +403,10 @@ export const STORY_BOTS: Record<string, () => Bot> = {
       else p.onDir('right');
     };
   },
+  // The fifth kite asks only to be watched: Space once it has gone west.
+  'c11.letgo.start': () => (p) => {
+    if (p.phase === 'done') p.onAction();
+  },
   'c9.ofrenda.start': () => {
     // A patient hand watches each thing land (and its line be said) before
     // reaching for the next; the panel now slows anyone who does not.
@@ -432,6 +452,7 @@ export const BOTS: Record<string, () => Bot> = {
  */
 export const SABOTEURS: Record<string, () => Bot> = {
   'c5.hotteok.start': () => (p) => {
+    if (flatten(p)) return;
     if (p.anim < 0 && p.hasBall && p.t > p.hi + 0.12) p.onAction();
   },
   'c6.row.start': () => {

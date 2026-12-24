@@ -85,7 +85,7 @@ export const CHAPTER: ChapterDef = {
       title: 'Scopa at the circolo',
       howTo: [
         handWords('Left and right choose a card, Space plays it. Take a table card of the same number, or several that sum to yours.'),
-        'Sweep the table clean and shout scopa. You are allowed to lose; he shows you the hand you missed, then deals again.',
+        'One short deal. Sweep the table clean and shout scopa. Lose the count and the elders have a house rule for that.',
       ],
       hardHow: 'The hard telling: he plays to eight and plays properly, sevens guarded, nothing light left on the wood. Lose the match and the evening is his.',
       make: (root, audio) => new ScopaPanel(root, audio as AudioBus),
