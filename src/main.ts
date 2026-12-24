@@ -27,6 +27,7 @@ import { AlbumUI, PHOTOS } from './ui/album';
 import { RUN, everyStar, freshRun, takeCoach, tickPanels, verdictFor } from './ui/games/run';
 import { type KeyGlyph, capUnder } from './ui/games/scene';
 import { type Pointable, routePoint } from './ui/games/point';
+import { attachHaptics } from './ui/haptic';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
 import { chipHolds } from './ui/taskpage';
@@ -95,6 +96,7 @@ const input = new Input();
 input.attach();
 const dev = new DevBridge();
 const audio = new AudioBus();
+attachHaptics(audio); // a dig, a page, a finished game: felt as well as heard
 
 // Browsers require a user gesture before audio. Every gesture, not only the
 // first: iOS parks the context ("interrupted") when the tab goes to the

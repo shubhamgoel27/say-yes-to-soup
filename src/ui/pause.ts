@@ -3,6 +3,7 @@ import type { AudioBus } from '../engine/audio';
 import { CHAPTERS, NODES } from '../content/world';
 import { ROUTE } from '../content/route';
 import { goSideways, isCoarseTouch, isPhone, keysOrTaps, lastDevice, looksFullscreen } from './responsive';
+import { buzz, canBuzz } from './haptic';
 
 /**
  * The pause menu: a page torn from the journal, because every surface here is.
@@ -84,6 +85,8 @@ type Prefs = {
   textSize: 'normal' | 'large';
   /** Touch walking: the floating stick, or the four-button cluster. */
   walkControl: 'stick' | 'buttons';
+  /** A tiny buzz for the small joys, where the phone can (haptic.ts). */
+  buzz: boolean;
 };
 const PREFS_KEY = 'soup.prefs';
 
@@ -92,7 +95,7 @@ function loadPrefs(): Prefs {
   // once anything has been saved, the player's explicit choice wins.
   const osCalm =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const defaults: Prefs = { textSpeed: 'cozy', reduceMotion: osCalm, textSize: 'normal', walkControl: 'stick' };
+  const defaults: Prefs = { textSpeed: 'cozy', reduceMotion: osCalm, textSize: 'normal', walkControl: 'stick', buzz: true };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (raw) return { ...defaults, reduceMotion: false, ...JSON.parse(raw) };
@@ -220,6 +223,7 @@ export class PauseMenu {
     document.body.classList.toggle('reduce-motion', this.prefs.reduceMotion);
     document.body.classList.toggle('text-large', this.prefs.textSize === 'large');
     document.body.classList.toggle('walk-buttons', this.prefs.walkControl === 'buttons');
+    document.body.classList.toggle('buzz-off', !this.prefs.buzz);
   }
 
   // ---------------------------------------------------------------- items
@@ -351,6 +355,21 @@ export class PauseMenu {
               adjust: () => {
                 this.prefs.walkControl = this.prefs.walkControl === 'buttons' ? 'stick' : 'buttons';
                 this.savePrefs();
+              },
+            },
+          ]
+        : []),
+      // Only where a phone can buzz at all (not iOS Safari): a row that does
+      // nothing when tapped is a broken promise. Reduce motion quiets it too.
+      ...(isCoarseTouch() && canBuzz()
+        ? [
+            {
+              label: 'Gentle buzz',
+              value: () => (!this.prefs.buzz ? 'off' : this.prefs.reduceMotion ? 'resting' : 'on'),
+              adjust: () => {
+                this.prefs.buzz = !this.prefs.buzz;
+                this.savePrefs();
+                buzz('tick');
               },
             },
           ]
