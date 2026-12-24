@@ -3,6 +3,8 @@ import type { RecallManifest } from '../schema';
 /** Busan's side of the cross-chapter ledger. */
 export const RECALL: RecallManifest = {
   consumes: [
+    'c4.reply.scale', // Marisol answers the postcard you sent her from Shionoura
+    'c4.reply.yapa',
     'joseph.letter', // the berth to Kochi runs through Joseph's cousin; the letter is referenced, never spent
     'page.words.yapa', // the deom scene lets you name the rhyme yourself
     'page.customs.ayni', // Cho's riddle brightens if you carry the mountain word

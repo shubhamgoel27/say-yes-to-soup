@@ -100,6 +100,33 @@ export const ART: ChapterArt = {
       if (r.chance(0.4)) dot(g, r.int(S), r.int(S), 1.2, '#ffe9ad');
     });
 
+    // The lane once you have walked it: the costal's petals lying where
+    // they fell, a carpet with the earth showing through. Flat and walkable.
+    make('petalheap', 4, (g, r) => {
+      for (let i = 0; i < 70; i++) {
+        const x = 3 + r.int(S - 6);
+        const y = 3 + r.int(S - 6);
+        const mid = 1 - Math.abs(x - S / 2) / (S / 2);
+        if (r.next() > mid * 0.7 + 0.3) continue;
+        const c = r.chance(0.5) ? MARIGOLD : r.chance(0.6) ? MARIGOLD_HI : '#c9581f';
+        oval(g, x, y, 2.4 + r.next() * 1.8, 1.5 + r.next() * 1.1, c, r.next() * 3);
+      }
+      for (let i = 0; i < 5; i++) dot(g, 6 + r.int(S - 12), 6 + r.int(S - 12), 1.1, '#ffe9ad');
+    });
+    // ...and thick where it bends: where the lane turns the hand lets more go.
+    make('petalbend', 3, (g, r) => {
+      oval(g, S / 2, S / 2 + 2, 24, 18, 'rgba(201,88,31,0.35)');
+      for (let i = 0; i < 120; i++) {
+        const a = r.next() * Math.PI * 2;
+        const d = Math.sqrt(r.next()) * 26;
+        const x = S / 2 + Math.cos(a) * d;
+        const y = S / 2 + 2 + Math.sin(a) * d * 0.8;
+        const c = r.chance(0.45) ? MARIGOLD : r.chance(0.6) ? MARIGOLD_HI : '#c9581f';
+        oval(g, x, y, 2.6 + r.next() * 1.8, 1.6 + r.next() * 1.2, c, r.next() * 3);
+      }
+      for (let i = 0; i < 8; i++) dot(g, 10 + r.int(S - 20), 10 + r.int(S - 20), 1.2, '#ffe9ad');
+    });
+
     // ------------------------------------------------------------ props
 
     // Papel picado, strung overhead: two strings of pierced tissue high
@@ -193,6 +220,19 @@ export const ART: ChapterArt = {
       for (let i = 0; i < 4; i++) {
         oval(g, 14 + r.int(38), 56 + r.int(5), 2, 1.2, r.chance(0.6) ? MARIGOLD : '#c9581f', r.next() * 3);
       }
+    });
+
+    // The place kept on the south wall for your candle: swept earth in a
+    // ring of petals, empty in the middle, waiting.
+    make('velaspot', 1, (g, r) => {
+      oval(g, 32, 50, 15, 6, 'rgba(120,84,52,0.22)');
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2 + r.next() * 0.2;
+        const x = 32 + Math.cos(a) * 14;
+        const y = 50 + Math.sin(a) * 6;
+        oval(g, x, y, 2.2, 1.3, r.chance(0.55) ? MARIGOLD : MARIGOLD_HI, a);
+      }
+      dot(g, 32, 49, 1.4, 'rgba(255,233,173,0.7)');
     });
 
     // An alebrije table: dream animals in fresh paint, none of them ancient.

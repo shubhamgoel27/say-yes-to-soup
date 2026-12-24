@@ -24,7 +24,7 @@ describe('the gentle buzz', () => {
     const bus = {
       dig: () => void heard.push('dig'),
       chime: () => void heard.push('chime'),
-      weaveDone: () => void heard.push('done'),
+      served: () => void heard.push('done'),
       bump: () => void heard.push('bump'),
       self() {
         return this;
@@ -34,10 +34,10 @@ describe('the gentle buzz', () => {
     attachHaptics(bus);
     bus.dig();
     bus.chime();
-    bus.weaveDone();
+    bus.served();
     assert.deepEqual(heard, ['dig', 'chime', 'done']);
     assert.equal(bus.bump, bump, 'a miss is not a joy');
-    assert.deepEqual(Object.keys(BUZZ_ON).sort(), ['chime', 'dig', 'weaveDone']);
+    assert.deepEqual(Object.keys(BUZZ_ON).sort(), ['chime', 'dig', 'served']);
   });
 
   it('every sound it rides on is a real AudioBus method', () => {

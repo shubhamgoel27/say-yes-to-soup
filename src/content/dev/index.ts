@@ -84,7 +84,7 @@ export const CHAPTER: ChapterDef = {
     'la-bajada': { scene: 'road', mood: 'dusty' },
   },
   // Sitting: the chichería stools count, so Teófilo's room can be sat in.
-  sitKinds: ['stool', 'wellseat'],
+  sitKinds: ['stool', 'wellseat', 'miradorseat'],
   sitLines: {
     village: [
       "The well rope creaks its one note. Rosa's flag decides, slowly, which way the wind is.",
@@ -100,6 +100,12 @@ export const CHAPTER: ChapterDef = {
       'A cuy crosses the floor unhurried, close along the wall.',
       'Someone pours; the first splash finds the packed earth. Nobody looks down. Everybody noticed.',
       'The room laughs a beat before the joke lands. They have heard it for fifty years. That is why.',
+    ],
+    // Halfway down La Bajada, on the stone seat.
+    'la-bajada': [
+      'The air has changed its mind on the way down. It is wetter, and it tastes faintly of something you cannot name yet.',
+      'Far below, a strip of grey sits on the edge of the world and does not move. Then it does.',
+      'A lizard takes the warm stone beside you and the two of you watch the same thing.',
     ],
     'east-road': [
       "Faustino's fire burns exactly as much as it should. The wind keeps trying to make it a debate.",

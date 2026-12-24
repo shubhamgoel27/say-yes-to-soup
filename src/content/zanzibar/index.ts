@@ -200,5 +200,8 @@ export const CHAPTER: ChapterDef = {
   completion: {
     flag: 'c7.complete',
     toasts: ['✦ the coast lets you go at its own pace', 'a freighter turns north on the dawn tide'],
+    // The kanga on the bench completes the chapter, but the lane still has
+    // its waving girl and the jetty: the card waits for the launch.
+    closeOn: 'c7.seenoff',
   },
 };

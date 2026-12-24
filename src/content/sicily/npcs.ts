@@ -316,6 +316,8 @@ export const SICILY_NODES: NodeMap = {
       { text: 'Sunday. The table has grown two leaves and a church bench. Cousins appear like weather.' },
       { who: 'Nonna Concetta', text: 'Sit. You are new, so you are family. That is the arithmetic.' },
     ],
+    // The cousins come out of the lanes and take the benches (./staging.ts).
+    effects: ['set:c8.pranzo.table'],
     next: 'c8.pranzo.antipasti',
   },
   'c8.pranzo.antipasti': {
@@ -414,7 +416,7 @@ export const SICILY_NODES: NodeMap = {
     effects: ['set:c8.walking'],
     choices: [
       {
-        text: '"In Zanzibar they taught me this pace. Pole pole."',
+        text: 'Walk the way the Zanzibar coast taught you, and let her notice',
         goto: 'c8.walk.polepole',
         when: { has: ['page.words.polepole'] },
       },
@@ -423,7 +425,8 @@ export const SICILY_NODES: NodeMap = {
   },
   'c8.walk.polepole': {
     lines: [
-      { who: 'Nonna Concetta', text: 'Pole pole. Ha! A whole coast on the far side of the world, walking correctly.' },
+      { who: 'Nonna Concetta', text: 'Look at you, walking like a saint in procession. Pòli pòli, the cloth on your shoulder says? Ha!' },
+      { who: 'Nonna Concetta', text: 'A whole coast on the far side of the world, walking correctly.' },
       { who: 'Nonna Concetta', text: 'Everywhere worth living, gioia, somebody invented this exact walk.' },
     ],
     next: 'c8.walk.end',

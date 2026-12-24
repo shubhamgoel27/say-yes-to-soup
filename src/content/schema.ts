@@ -48,9 +48,11 @@ export type NpcDef = {
   /**
    * What they say while away from home on a scheduled custom, by map: a lane
    * walker seated in the langar at mealtime speaks from the row, not the lane.
-   * Live talk only; the thread and its walkers keep to `entry`.
+   * Live talk only; the thread and its walkers keep to `entry`. A list is
+   * read like `entry` (first matching arm wins; end on an unconditional one),
+   * for a row that has something more to say once the story moves on.
    */
-  visiting?: Record<string, string>;
+  visiting?: Record<string, string | { when?: Cond; node: string }[]>;
 };
 
 /**
@@ -133,6 +135,12 @@ export type LetterDef = {
   /** Struck on a machine, not written by hand (a telegram): the body is set
    * in a typed face, and only the signature keeps the hand. */
   typed?: boolean;
+  /** The telegram itself: a Telégrafos form, struck strips revealed one at a
+   * time, the music cut, and a seated breath after (src/ui/telegram.ts). */
+  telegram?: boolean;
+  /** A node opened once the letter is put down: one line written back,
+   * chosen from two, which the sender can quote in a later letter. */
+  reply?: string;
 };
 
 /**

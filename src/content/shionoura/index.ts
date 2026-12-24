@@ -48,6 +48,7 @@ export const CHAPTER: ChapterDef = {
       id: 'c4.marisol',
       from: 'Marisol, the stall on the malecón',
       when: { has: ['c2.casero'] },
+      reply: 'c4.reply.marisol',
       body: [
         'Hola from the stall, which misses you. The bonito came in the week you left, of course. La mar has a sense of humor, pe.',
         'If Japan has a fish person, give them my respects and study their scale. A fishmonger can be judged entirely by the state of her scale.',

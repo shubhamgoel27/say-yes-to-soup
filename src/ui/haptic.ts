@@ -37,7 +37,7 @@ export function buzz(kind: BuzzKind): void {
 }
 
 /** The sounds that carry a buzz, and which. */
-export const BUZZ_ON = { dig: 'tick', chime: 'tick', weaveDone: 'joy' } as const satisfies Record<string, BuzzKind>;
+export const BUZZ_ON = { dig: 'tick', chime: 'tick', served: 'joy' } as const satisfies Record<string, BuzzKind>;
 
 /**
  * Wrap the audio bus's joy sounds so each also buzzes. Called once at boot

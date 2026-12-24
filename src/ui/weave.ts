@@ -509,7 +509,7 @@ export class WeavePanel {
         this.animLock();
         if (this.row >= (this.hard ? HARD_ROWS : ROWS).length) {
           this.phase = 'done';
-          this.audio.weaveDone();
+          this.audio.served();
           this.animWin();
           this.hint = 'The row holds. Carmen nods. Press Space.';
         } else {

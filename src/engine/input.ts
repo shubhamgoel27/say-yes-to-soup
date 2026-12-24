@@ -50,6 +50,8 @@ export class Input {
   private actionEdge = false;
   private backEdge = false;
   private journalEdge = false;
+  /** ?: the how-to card for the game on screen, any time. */
+  private helpEdge = false;
   /** N: ask the band's red thread which way the story continues. */
   private threadEdge = false;
   private debugEdge = false;
@@ -126,6 +128,9 @@ export class Input {
     } else if (JOURNAL_KEYS.has(e.code)) {
       e.preventDefault();
       this.journalEdge = true;
+    } else if (e.code === 'Slash') {
+      e.preventDefault();
+      this.helpEdge = true;
     } else if (e.code === 'KeyN') {
       e.preventDefault();
       this.threadEdge = true;
@@ -359,6 +364,11 @@ export class Input {
   takeJournal(): boolean {
     const v = this.journalEdge;
     this.journalEdge = false;
+    return v;
+  }
+  takeHelp(): boolean {
+    const v = this.helpEdge;
+    this.helpEdge = false;
     return v;
   }
   takeThread(): boolean {

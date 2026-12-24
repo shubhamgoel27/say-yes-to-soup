@@ -167,9 +167,9 @@ try {
   }
   await waitFor(async () => (await wf(page)).dialogue === 'carmen.weaveStart', 'sat at the loom');
   await closeDialogue(page);
-  await waitFor(async () => (await wf(page)).howtoOpen, 'how-to card offers');
-  await page.keyboard.press('Space'); // Begin
+  // A first meeting opens straight into the loom; the card is for coming back.
   await waitFor(async () => (await wf(page)).weaveOpen, 'the loom opens');
+  check(!(await wf(page)).howtoOpen, 'A: no how-to card stands in front of the first loom');
   await winWeave(page);
 
   // carmen.woven plays; when her words close, the thread must spool unasked.

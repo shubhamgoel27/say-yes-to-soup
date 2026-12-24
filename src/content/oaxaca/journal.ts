@@ -216,12 +216,32 @@ export const OAXACA_TASKS: TaskDef[] = [
     at: ['oaxaca', 23, 28],
   },
   {
+    when: { has: ['errand.chela-market'], not: ['c9.chiles'] },
+    text: 'Chela’s mole wants two things off the market lane: the chiles at Eugenia’s stall, then Tacho’s good chocolate disc. Bring both; do not shake the bag.',
+    who: 'eugenia',
+  },
+  {
+    when: { has: ['errand.chela-market', 'c9.chiles'], not: ['c9.choco'] },
+    text: 'The chiles ride in your bag. Now Tacho at the panadería: the good disc, not the tourist disc. Then both back to Chela.',
+    who: 'tacho',
+  },
+  {
+    when: { has: ['errand.chela-market', 'c9.choco'], not: ['c9.chiles'] },
+    text: 'The chocolate is warm in your pocket, which feels backwards. Eugenia still holds Chela’s chiles on the market lane.',
+    who: 'eugenia',
+  },
+  {
+    when: { has: ['errand.chela-market', 'c9.chiles', 'c9.choco'], not: ['c9.choco.done'] },
+    text: 'Chiles and chocolate, both. Back to Chela at the comal patio, west of the plaza. The pot has been asking.',
+    who: 'chela',
+  },
+  {
     when: { has: ['errand.chela-chiles'], not: ['c9.chiles'] },
     text: 'Chela’s chiles wait at Eugenia’s stall on the market lane: chilhuacle, mulato, pasilla. Say it is for the fiesta mole, and do not shake the bag.',
     who: 'eugenia',
   },
   {
-    when: { has: ['c9.chiles'], not: ['c9.chiles.done'] },
+    when: { has: ['c9.chiles', 'errand.chela-chiles'], not: ['c9.chiles.done'] },
     text: 'The chiles ride in your bag, bruising like opinions. Back to Chela at the comal patio, west of the plaza.',
     who: 'chela',
   },
@@ -231,7 +251,7 @@ export const OAXACA_TASKS: TaskDef[] = [
     who: 'tacho',
   },
   {
-    when: { has: ['c9.choco'], not: ['c9.choco.done'] },
+    when: { has: ['c9.choco', 'errand.chela-choco'], not: ['c9.choco.done'] },
     text: 'The chocolate disc is warm in your pocket, which feels backwards. Chela is waiting at the comal.',
     who: 'chela',
   },
@@ -290,7 +310,18 @@ export const OAXACA_TASKS: TaskDef[] = [
     who: 'refugio',
   },
   {
-    when: { has: ['c9.debt.paid', 'c9.ofrenda.done'], not: ['c9.vigil.done'] },
+    // The vigil's two errands, ahead of the night's own: the candle, then the stories.
+    when: { has: ['c9.candle'], not: ['c9.candle.set'] },
+    text: 'Refugio’s candle burns alone at the south wall, facing the road. Carry yours there and set it down beside hers.',
+    at: ['camposanto', 13, 12],
+  },
+  {
+    when: { has: ['c9.candle.set'], not: ['c9.vigil.done'] },
+    text: 'Two lights on the wall now. Sit with Refugio by them; the village has started telling stories, and they are about your grandmother.',
+    who: 'refugioVigil',
+  },
+  {
+    when: { has: ['c9.debt.paid', 'c9.ofrenda.done'], not: ['c9.vigil.done', 'c9.candle'] },
     text: 'Tonight the camposanto is lit. Follow your own petals through the marigold arch. Don Melitón says the night knows its business.',
     // The vigil begins with Melitón himself; the arch is only the way in.
     who: 'meliton',

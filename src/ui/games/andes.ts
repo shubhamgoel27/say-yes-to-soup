@@ -804,7 +804,7 @@ export class WatiaPanel {
       this.fallen = true;
       this.stage = 'done';
       this.graceUntil = this.pulse + DIG_WAIT;
-      this.audio.weaveDone();
+      this.audio.stinger();
       this.animCollapse();
       if (!this.hard && this.trueStack) this.scene.flash('#ffc46a', 0.45); // the warmer glow, earned
       const wait = ' Justina makes you wait the length of a long song, then hands you a stick. Space, and dig.';
@@ -843,7 +843,7 @@ export class WatiaPanel {
         if (this.found >= DIG_PAPAS) {
           this.stage = 'done';
           this.popTithe();
-          this.audio.weaveDone();
+          this.audio.served();
           this.scene.flash('#ffd98a', 0.3);
           this.hint =
             this.chokes >= 6

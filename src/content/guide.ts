@@ -240,6 +240,9 @@ export const GAME_HOSTS: Map<string, string> = (() => {
   return hosts;
 })();
 
+/** Raised when a game is set aside, and put down when it opens again. */
+export const asideFlag = (startFlag: string) => `aside.${startFlag}`;
+
 /**
  * One task per game that has a host: while its start flag stands (armed and
  * not played), the chip and the thread lead back to the person who offered
@@ -254,7 +257,10 @@ export const ARMED_TASKS: WorldTask[] = CHAPTERS.flatMap((c, chapter) =>
     const who = npc.name.replace(/^The /, 'the ');
     return [
       {
-        when: { has: [g.flag], not: ['replay.mode'] },
+        // Only once it has been set aside ("Not yet", "Step away"): a first
+        // meeting opens straight into the scene, and a chip saying the game
+        // is waiting read as if the player had already said no.
+        when: { has: [g.flag, asideFlag(g.flag)], not: ['replay.mode'] },
         text: `Waiting for you with ${who}: ${g.title ?? 'what you started'}. Go back and begin when you are ready.`,
         who: host,
         supersededBy: [],

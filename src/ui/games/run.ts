@@ -26,8 +26,12 @@
  * frame. tickPanels() records it, so it needs no other wiring; a panel with
  * an input path of its own (the loom's yarn balls take taps) reads it and
  * stays still while the strip is up, as its clock does.
+ *
+ * RUN.who: the name on the journal's flyleaf, or null when it was left
+ * blank, set before a panel opens. A finish that writes the player's name
+ * (Zuberi's slate) reads it here.
  */
-export const RUN = { hard: false, held: false };
+export const RUN = { hard: false, held: false, who: null as string | null };
 
 const faults = new Map<string, string>();
 const tips = new Map<string, string>();
@@ -62,6 +66,11 @@ export function freshRun(startFlag: string): void {
  */
 export function peekCoach(startFlag: string): boolean {
   return faults.has(startFlag);
+}
+
+/** Whether the next card has advice to give, without spending it. */
+export function owed(startFlag: string): boolean {
+  return faults.has(startFlag) || tips.has(startFlag);
 }
 
 /** The advice owed to the next attempt (a fault first, else a tip), consumed on read. */
