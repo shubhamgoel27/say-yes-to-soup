@@ -195,3 +195,21 @@ describe('the telegram has its own paper', () => {
     assert.equal(both.next, 'c9.chela.stir');
   });
 });
+
+describe('the "In [earlier place] they call it" callback, once a chapter', () => {
+  // By Sicily the same recital shape read as a mechanic, not a memory. One
+  // spoken one is kept per chapter; elsewhere the villager notices for you.
+  // The middle chapters' two Busan echoes in Kerala are protected (deom at
+  // Shaji's stall, the hand under the bag); the back half is what wore thin.
+  const BACK_HALF = new Set(['delhi', 'zanzibar', 'sicily', 'oaxaca', 'return']);
+  it('no back-half chapter offers the player more than one place-name recital', async () => {
+    const { CHAPTERS } = await import('../src/content/world');
+    const PLACES = /\b(Peru|Kerala|Zanzibar|Delhi|Japan|Busan|Korea|Shionoura|Sicily|La Caleta)\b/;
+    for (const c of CHAPTERS.filter((x) => BACK_HALF.has(x.id))) {
+      const recitals = Object.values(c.nodes).flatMap((n) =>
+        (n.choices ?? []).filter((ch) => ch.when && /^["“]In /.test(ch.text) && PLACES.test(ch.text)),
+      );
+      assert.ok(recitals.length <= 1, `${c.id}: ${recitals.map((r) => r.text).join(' | ')}`);
+    }
+  });
+});

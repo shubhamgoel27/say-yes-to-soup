@@ -654,7 +654,7 @@ export const ZANZIBAR_NODES: NodeMap = {
     effects: ['set:c7.juma.cardamom'],
     choices: [
       {
-        text: '"Cardamom. These pods were in every glass of chaya in Kerala."',
+        text: 'Crush a pod between your fingers, the way the chaya stall did',
         goto: 'c7.juma.kerala',
         when: { has: ['page.words.chaya'] },
       },
@@ -663,7 +663,8 @@ export const ZANZIBAR_NODES: NodeMap = {
   },
   'c7.juma.kerala': {
     lines: [
-      { who: 'Juma', text: 'You drank it in the hills it comes from! Kerala, Oman, here: one kitchen, three coastlines.' },
+      { who: 'Juma', text: 'You crush it like a Kerala tea-wallah! You drank it in the hills it comes from.' },
+      { who: 'Juma', text: 'Kerala, Oman, here: one kitchen, three coastlines.' },
     ],
   },
   'c7.juma.pods': {
