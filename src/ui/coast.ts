@@ -536,7 +536,9 @@ export class WavePanel {
       }
       if (this.rideT >= this.rideNeed) {
         this.stage = 'done';
-        this.audio.served(!this.hard && this.set === 1 ? 'plain' : 'crowd');
+        // The first set only sets you down; the village's roar waits for the last.
+        if (!this.hard && this.set === 1) this.audio.stinger();
+        else this.audio.served('crowd');
         // "The village whoops": the village, on the sand behind the horse.
         if (this.scene && (this.hard || this.set !== 1)) {
           crowd(this.scene, { x0: 558, x1: 638, y: 250, n: 5, height: 30, delay: 0.3 });
@@ -1810,7 +1812,9 @@ export class CevichePanel {
       }
       case 'pour': {
         this.pour = 1;
-        this.audio.served('clink');
+        // The first glass is a clink; the last is the dish served.
+        if (!this.hard && this.plate === 1) this.audio.clink();
+        else this.audio.served('clink');
         this.advance();
         // Done with a wobble: Petro's second lisa was promised, so a spoiled
         // fish leaves the win (and the hard star) standing; the next card

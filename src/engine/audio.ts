@@ -877,14 +877,28 @@ export class AudioBus {
     if (kind === 'hush') {
       this.hush(0.6);
       this.mm(0.68);
-      this.stinger(1.2, 0.13);
+      this.cadence(1.2);
       return;
     }
-    this.stinger(kind === 'crowd' ? 0.18 : 0.06, 0.15);
+    this.cadence(kind === 'crowd' ? 0.18 : 0.06);
     if (kind === 'crowd') this.cheer();
     else if (kind === 'sizzle') this.sizzle();
     else if (kind === 'bell') this.ring();
     else if (kind === 'clink') this.clink();
+  }
+
+  /**
+   * The stinger, landing: its four rising notes, and on the last one the
+   * home note and its fifth an octave up struck together, so the finish
+   * arrives as a chord rather than one more note than the game played.
+   */
+  private cadence(when: number) {
+    const sc = this.style.scale;
+    this.stinger(when, 0.15);
+    const land = when + 0.39;
+    this.pluck((sc[0] ?? 220) * 2, land, 0.13, 1.1);
+    this.pluck((sc[Math.min(3, sc.length - 1)] ?? 330) * 2, land + 0.012, 0.11, 1.0);
+    this.pluck(sc[0] ?? 220, land + 0.02, 0.12, 1.2);
   }
 
   /**
@@ -906,7 +920,7 @@ export class AudioBus {
     bp.Q.value = 0.8;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.16 * size, t + 0.8);
+    g.gain.exponentialRampToValueAtTime(0.22 * size, t + 0.8);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
     src.connect(bp).connect(g).connect(out);
     src.start(t, Math.random() * 0.7, 2.3);
@@ -928,7 +942,7 @@ export class AudioBus {
       lp.frequency.value = 1800;
       const vg = ctx.createGain();
       vg.gain.setValueAtTime(0.0001, at);
-      vg.gain.exponentialRampToValueAtTime((v.wave === 'sawtooth' ? 0.05 : 0.08) * size, at + 0.03);
+      vg.gain.exponentialRampToValueAtTime((v.wave === 'sawtooth' ? 0.07 : 0.11) * size, at + 0.03);
       vg.gain.exponentialRampToValueAtTime(0.0001, at + 0.26);
       osc.connect(lp).connect(vg).connect(out);
       osc.start(at);
