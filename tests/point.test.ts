@@ -271,3 +271,20 @@ describe('a drag on the art is the game\'s, not the page\'s', () => {
     assert.match(readFileSync('index.html', 'utf8'), /\.mg-overlay \.g-stage canvas \{ touch-action: none; \}/);
   });
 });
+
+describe('one-button games take a tap anywhere on glass', () => {
+  for (const flag of ['c3.sing.start', 'c11.letgo.start']) {
+    it(`${flag}: a touch on the far corner of the scene is Space`, () => {
+      const p = open(flag);
+      let pressed = 0;
+      const real = p.onAction.bind(p);
+      p.onAction = () => {
+        pressed++;
+        real();
+      };
+      assert.equal(at(p, 20, 20, 'down'), true);
+      at(p, 20, 20, 'up');
+      assert.equal(pressed, 1, 'once, on the touch');
+    });
+  }
+});

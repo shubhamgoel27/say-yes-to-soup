@@ -208,6 +208,15 @@ export class SingPanel {
     // The microphone has one button, and it is your mouth.
   }
 
+  /** On glass the whole screen is the microphone: a touch anywhere on the
+   * scene sings, on the touch, as Space would. The won card answers the
+   * compass, which rests the press that won. */
+  onPoint(_u: number, _v: number, phase: 'down' | 'move' | 'up'): boolean {
+    if (this.phase === 'done') return false;
+    if (phase === 'down') this.onAction();
+    return true;
+  }
+
   onAction() {
     if (this.phase === 'done') {
       this.root.hidden = true;

@@ -3164,6 +3164,13 @@ export class LetGoPanel {
     // Nothing to steer: this one is only watched.
   }
 
+  /** On glass a touch anywhere on the sky is Space; the end answers the compass. */
+  onPoint(_u: number, _v: number, phase: 'down' | 'move' | 'up'): boolean {
+    if (this.phase === 'done') return false;
+    if (phase === 'down') this.onAction();
+    return true;
+  }
+
   onAction() {
     if (this.phase === 'done') {
       this.root.hidden = true;
