@@ -3,10 +3,10 @@ import { describe, it } from 'node:test';
 
 import { GameState } from '../src/engine/state';
 import { GAMES, NPCS, TASKS } from '../src/content/world';
-import { ARMED_TASKS, GAME_HOSTS, openTasks, threadWho } from '../src/content/guide';
+import { ARMED_TASKS, GAME_HOSTS, asideFlag, openTasks, threadWho } from '../src/content/guide';
 
 /**
- * A game armed and set aside ("Not yet", "Step away", a journey) waits with
+ * A game armed and set aside ("Not yet", "Step away", a reload) waits with
  * whoever offered it. The chip and the thread must lead back there, first,
  * even when that person has nothing new to say: g1 038 had Carmen's loom
  * waiting while the chip sent the player to the chicheria.
@@ -26,6 +26,9 @@ describe('an armed game is the first thread', () => {
       const host = NPCS.find((n) => n.id === t.who)!;
       for (const f of host.when?.has ?? []) s.set(f);
       s.set(flag);
+      // Armed but not yet set aside: the scene is opening, nothing waits.
+      assert.ok(!openTasks(TASKS, s, host.map).some((x) => x.armed), 'a first meeting says nothing is waiting');
+      s.set(asideFlag(flag));
       const open = openTasks(TASKS, s, host.map);
       assert.equal(open[0]?.text, t.text);
       assert.deepEqual(threadWho(open[0]!, s), [t.who]);
@@ -40,7 +43,7 @@ describe('an armed game is the first thread', () => {
 
   it('the loom waits ahead of the chicheria (g1 038)', () => {
     const s = new GameState();
-    for (const f of ['intro.done', 'met.rosa', 'bundle.delivered', 'challar.done', 'keepsake.band', 'weave.start']) s.set(f);
+    for (const f of ['intro.done', 'met.rosa', 'bundle.delivered', 'challar.done', 'keepsake.band', 'weave.start', asideFlag('weave.start')]) s.set(f);
     const first = openTasks(TASKS, s, 'village')[0];
     assert.equal(first?.who, 'carmen');
     assert.match(first!.text, /Carmen/);

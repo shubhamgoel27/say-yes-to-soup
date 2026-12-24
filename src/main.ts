@@ -24,7 +24,7 @@ import { NamingCard, TitleScreen } from './ui/title';
 import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
 import { AlbumUI, PHOTOS } from './ui/album';
-import { RUN, everyStar, freshRun, takeCoach, tickPanels, verdictFor } from './ui/games/run';
+import { RUN, everyStar, freshRun, owed, takeCoach, tickPanels, verdictFor } from './ui/games/run';
 import { capUnder } from './ui/games/scene';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
@@ -57,6 +57,7 @@ import {
 import { pickLetter } from './content/letters';
 import { WHISPERS } from './content/threadwhispers';
 import { atFor, doorsFrom, nextMapToward, npcMap, threadWho } from './content/guide';
+import { asideFlag } from './content/guide';
 import { cheapestPath } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
 import { aimedAt } from './engine/aim';
@@ -607,6 +608,8 @@ let howtoFor: GameEntry | null = null;
 let howtoSel = 0;
 /** The card's rows; grows a middle row when a hard telling is on offer. */
 let howtoOpts: string[] = ['Begin', 'Not yet'];
+/** The card was asked for with ? over a running panel: read it, then back to it. */
+let howtoRef = false;
 /** Coach's advice, drawn once per card: takeCoach consumes, render repeats. */
 let howtoCoach: string | null = null;
 /**
@@ -692,6 +695,11 @@ function dropOrphanedReplays() {
     // The next real save carries it.
     if (state.has(start) && state.has(done) && !panelOpen(start)) state.unmarkQuietly([start]);
   }
+  // A story game armed when the journal was closed was set aside by the
+  // closing: it waits with its host, and comes back with its card.
+  for (const g of GAMES) {
+    if (state.has(g.flag) && !panelOpen(g.flag) && !state.has('replay.mode')) state.markQuietly([asideFlag(g.flag)]);
+  }
 }
 dropOrphanedReplays();
 
@@ -725,6 +733,8 @@ function openPanel(g: GameEntry) {
   // Every open is a fresh run, "Start over" included: advice filed by a run
   // the player already put behind them must not cost this one its star.
   freshRun(g.def.flag);
+  RUN.who = state.playerName;
+  if (state.has(asideFlag(g.def.flag))) state.clearFlag(asideFlag(g.def.flag));
   g.panel.open(() => {
     player.frozen = false;
     const wasHard = RUN.hard;
@@ -809,7 +819,7 @@ function renderHowto() {
       </div>
       <div class="ht-foot">
         <div class="ht-more" aria-hidden="true">more below &#9662;</div>
-        <div class="ht-keys">${keysOrTaps('Space to begin &middot; Esc, not yet', 'tap a line to choose')}</div>
+        <div class="ht-keys">${howtoRef ? keysOrTaps('Space or Esc, back to it', 'tap to go back to it') : keysOrTaps('Space to begin &middot; Esc, not yet', 'tap a line to choose')}</div>
       </div>
     </div>`;
   const body = howtoEl.querySelector<HTMLElement>('.ht-body');
@@ -817,21 +827,30 @@ function renderHowto() {
   watchScrollCue(body, howtoEl.querySelector<HTMLElement>('.ht-more'));
 }
 
-function showHowto(g: GameEntry) {
+function showHowto(g: GameEntry, ref = false) {
   howtoFor = g;
   howtoSel = 0;
+  howtoRef = ref;
   // Drawn once here, not in renderHowto: takeCoach consumes on read, and
   // the render re-runs on every cursor move.
-  howtoCoach = takeCoach(g.def.flag);
+  howtoCoach = ref ? null : takeCoach(g.def.flag);
   // The hard telling is a return visit's offer only: the first, story-side
   // meeting with any game stays gentle.
-  howtoOpts =
-    state.has('replay.mode') && g.def.hardHow ? ['Begin', HARD_OPT, 'Not yet'] : ['Begin', 'Not yet'];
+  howtoOpts = ref
+    ? ['Back to it']
+    : state.has('replay.mode') && g.def.hardHow
+      ? ['Begin', HARD_OPT, 'Not yet']
+      : ['Begin', 'Not yet'];
   player.frozen = true;
   howtoEl.hidden = false;
   howtoEl.innerHTML = ''; // a new card starts at its top
   renderHowto();
   audio.pageFlip();
+}
+
+/** A story game offered for the first time, with no advice waiting for it. */
+function firstMeeting(g: GameEntry): boolean {
+  return !state.has('replay.mode') && !state.has(asideFlag(g.def.flag)) && !owed(g.def.flag);
 }
 
 /** Close the card: into the panel, or back to the world with the flag kept. */
@@ -841,6 +860,11 @@ function closeHowto(pick: string | null) {
   howtoFor = null;
   howtoCoach = null;
   if (!g) return;
+  if (howtoRef) {
+    // Read over the running panel; the panel was only waiting.
+    howtoRef = false;
+    return;
+  }
   if (pick === 'Begin' || pick === HARD_OPT) {
     RUN.hard = pick === HARD_OPT;
     openPanel(g);
@@ -855,6 +879,7 @@ function closeHowto(pick: string | null) {
     player.frozen = false; // the story's start flag stays; the offer keeps
     // ...but it waits where it was made, instead of following the player.
     armed.setAside(g.def.flag, hereSpot(howtoOfferedBy));
+    state.set(asideFlag(g.def.flag));
   }
 }
 
@@ -907,6 +932,7 @@ function stripActivate() {
       // villager speaks again. (It used to pop after the next conversation
       // with anyone, and a journey taken in that conversation was lost.)
       armed.setAside(g.def.flag, hereSpot(howtoOfferedBy));
+      state.set(asideFlag(g.def.flag));
     }
   }
   // "Keep at it": the panel is still there, exactly as it was.
@@ -4040,7 +4066,16 @@ function endDialogue() {
     // so the hands know what they are about to do (and may decline, kindly).
     // A declined card returns only after its own villager, or after an
     // examine back at the spot where it was set aside (a station).
-    const g = pendingGame() ?? (speaker ? null : declinedNearHere());
+    const fresh = pendingGame();
+    const g = fresh ?? (speaker ? null : declinedNearHere());
+    if (g && fresh && firstMeeting(g)) {
+      // A first meeting goes straight into the scene: the person's last line
+      // was the instruction, and the keys sit under the painting. The card
+      // is for coming back to it (and for ?).
+      openPanel(g);
+      audio.pageFlip();
+      return;
+    }
     if (g) {
       showHowto(g);
       return;
@@ -5578,6 +5613,7 @@ function update(dt: number) {
   const pauseKey = input.takePause();
   const journalKey = input.takeJournal() || dev.takeJournal();
   const threadKey = input.takeThread();
+  const helpKey = input.takeHelp();
   maybeGlint(dt);
   tickWhisper(dt);
 
@@ -5721,6 +5757,8 @@ function update(dt: number) {
       } else if (back || pauseKey) {
         showStrip(g);
         audio.pageFlip();
+      } else if (helpKey && !panelDone(g.panel)) {
+        showHowto(g, true);
       } else {
         if (menuDir) g.panel.onDir(menuDir);
         if (act && !resting) g.panel.onAction();
