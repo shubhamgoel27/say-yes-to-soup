@@ -6391,6 +6391,9 @@ function fitCameraToCrop(tx: number, ty: number) {
       }
       .vp-act { width: 60px; height: 60px; }
       .vp-small { width: 44px; height: 44px; }
+      /* Half of a short room is a strip: the hint ring sat above it, and a
+       * thumb resting in the ring landed outside the corner it teaches. */
+      .vp-stick { height: min(85vh, 300px); }
     }
   `;
   document.head.appendChild(style);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { STICK_DEAD, STICK_GRIP, STICK_TAP_MS, quantizeStick, stickTapped } from '../src/ui/stick';
+import { STICK_DEAD, STICK_GRIP, STICK_TAP_MS, STICK_THROW, anchorStick, quantizeStick, stickTapped } from '../src/ui/stick';
 
 describe('the floating stick speaks crisp directions', () => {
   it('rests inside the dead zone', () => {
@@ -63,5 +63,29 @@ describe('a tap in the stick corner reaches the world', () => {
     assert.equal(stickTapped(true, 2, 90), false, 'it chose a direction');
     assert.equal(stickTapped(false, STICK_DEAD, 90), false, 'it left the dead zone');
     assert.equal(stickTapped(false, 0, STICK_TAP_MS), false, 'a resting thumb');
+  });
+});
+
+/**
+ * A phone lying down (iPhone 13, 750x342) drew the hint ring at about
+ * (111, 173) while the stick's origin was clamped to y 212 or lower: a thumb
+ * resting in the ring and sliding down walked north. The origin is now the
+ * thumb, wherever it lands; only the drawn ring is kept on the glass.
+ */
+describe('the stick anchors where the thumb lands', () => {
+  it('a thumb in the hint ring, slid 30 px down, walks down', () => {
+    const [x, y] = [111, 173];
+    const { origin } = anchorStick(x, y, 750, 342);
+    assert.deepEqual(origin, [x, y]);
+    assert.equal(quantizeStick(x - origin[0], y + 30 - origin[1], null), 'down');
+    assert.equal(quantizeStick(x + 30 - origin[0], y - origin[1], null), 'right');
+  });
+
+  it('a thumb at the very edge still reads from the thumb, not the ring', () => {
+    const { origin, ring } = anchorStick(6, 338, 750, 342);
+    assert.deepEqual(origin, [6, 338]);
+    assert.deepEqual(ring, [STICK_THROW, 342 - STICK_THROW]);
+    // Resting still at the edge is still a rest, not a slide toward the ring.
+    assert.equal(quantizeStick(0, 0, null), null);
   });
 });

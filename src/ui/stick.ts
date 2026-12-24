@@ -55,6 +55,27 @@ export function quantizeStick(dx: number, dy: number, held: Dir | null): Dir | n
   return candAxis > heldAxis * STICK_GRIP ? candidate : held;
 }
 
+/**
+ * Where a fresh touch anchors the stick. The origin is the thumb itself,
+ * always: directions are read from where the finger landed, so the first
+ * slide goes where it slid. Only the drawing is nudged, so the ring stays
+ * whole on the glass; the pebble then starts off-centre under the thumb.
+ * The origin used to be clamped into the stick's own corner, and on a phone
+ * lying down that corner is short: a thumb resting in the hint ring landed
+ * 40 px above the clamped origin, and every slide, down or right, walked
+ * north to the wall. Pure, for the tests.
+ */
+export function anchorStick(
+  x: number,
+  y: number,
+  vw: number,
+  vh: number,
+): { origin: [number, number]; ring: [number, number] } {
+  const keep = (v: number, max: number) =>
+    max <= 2 * STICK_THROW ? max / 2 : Math.min(Math.max(v, STICK_THROW), max - STICK_THROW);
+  return { origin: [x, y], ring: [keep(x, vw), keep(y, vh)] };
+}
+
 export type Stick = {
   /** Let go of everything: hides the ring and releases any held walk. */
   calm: () => void;
@@ -130,6 +151,9 @@ export function makeStick(
   let pointer: number | null = null;
   let ox = 0;
   let oy = 0;
+  // The drawn ring's centre, which can sit off the origin near an edge.
+  let rx = 0;
+  let ry = 0;
   let held: Dir | null = null;
   // This touch's own record, for telling a tap from a steer at the lift.
   let downX = 0;
@@ -176,15 +200,25 @@ export function makeStick(
     } catch {
       // Synthetic events carry no active pointer; the drag still works.
     }
-    // The ring blooms under the thumb, nudged inward so it stays whole.
+    // The ring blooms under the thumb, nudged inward only to stay whole.
     const r = root.getBoundingClientRect();
-    ox = Math.min(Math.max(e.clientX, r.left + STICK_THROW), r.right - STICK_THROW);
-    oy = Math.min(Math.max(e.clientY, r.top + STICK_THROW), r.bottom - STICK_THROW);
-    ring.style.left = `${ox - r.left}px`;
-    ring.style.top = `${oy - r.top}px`;
+    const at = anchorStick(e.clientX, e.clientY, window.innerWidth, window.innerHeight);
+    [ox, oy] = at.origin;
+    [rx, ry] = at.ring;
+    ring.style.left = `${rx - r.left}px`;
+    ring.style.top = `${ry - r.top}px`;
     ring.hidden = false;
-    pebble.style.transform = 'translate(-50%, -50%)';
+    placePebble(0, 0);
   });
+
+  /** The pebble sits under the thumb: origin offset plus the leashed slide. */
+  const placePebble = (dx: number, dy: number) => {
+    const len = Math.hypot(dx, dy) || 1;
+    const leash = Math.min(len, STICK_THROW);
+    const px = ox - rx + (dx / len) * leash;
+    const py = oy - ry + (dy / len) * leash;
+    pebble.style.transform = `translate(-50%, -50%) translate(${px}px, ${py}px)`;
+  };
 
   root.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pointer) return;
@@ -192,10 +226,7 @@ export function makeStick(
     const dx = e.clientX - ox;
     const dy = e.clientY - oy;
     setHeld(quantizeStick(dx, dy, held));
-    const len = Math.hypot(dx, dy) || 1;
-    const leash = Math.min(len, STICK_THROW);
-    pebble.style.transform =
-      `translate(-50%, -50%) translate(${(dx / len) * leash}px, ${(dy / len) * leash}px)`;
+    placePebble(dx, dy);
   });
 
   const lift = (e: PointerEvent) => {
