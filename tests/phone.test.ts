@@ -152,3 +152,20 @@ describe('a tapped chip opens in full, then folds again', () => {
     assert.ok(!classes.has('open'));
   });
 });
+
+/**
+ * The flyleaf on a phone lying down (phone lens r1, #8): the keyboard takes
+ * the lower half of a 342px screen, and the name field sat at y 175.
+ */
+describe('the line to sign rises above the keyboard', () => {
+  it('slides the page up until the field sits in the top fifth', async () => {
+    const { liftFor } = await import('../src/ui/title');
+    assert.equal(liftFor(175, 342), Math.round(342 * 0.2 - 175));
+    assert.ok(175 + liftFor(175, 342) <= 342 * 0.45, 'clear of a landscape keyboard');
+  });
+
+  it('never pushes a field that is already high enough down', async () => {
+    const { liftFor } = await import('../src/ui/title');
+    assert.equal(liftFor(40, 342), 0);
+  });
+});

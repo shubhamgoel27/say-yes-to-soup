@@ -892,6 +892,31 @@ const CC_HAIR_ROW = 2;
 /** The flyleaf's name filter; see cleanName. */
 export const ccClean = cleanName;
 
+/**
+ * A phone lying down is about 340px tall and its keyboard takes the lower
+ * half: the name field and "write it down" sat under the keys. While the
+ * pen is in hand on a short touch screen, the page slides up until the
+ * line to sign sits in the top fifth (the question above it has been read),
+ * and settles back when the keyboard goes. `translate`, not `transform`, so
+ * the page's own opening animation composes with it.
+ */
+export function liftFor(fieldTop: number, roomH: number): number {
+  return Math.min(0, Math.round(roomH * 0.2 - fieldTop));
+}
+
+function liftOverKeyboard(input: HTMLInputElement, paper: HTMLElement | null): void {
+  if (!paper || !COARSE || window.innerHeight >= 500) return;
+  paper.style.transition = 'translate 0.25s ease';
+  input.addEventListener('focus', () => {
+    paper.style.translate = '';
+    const lift = liftFor(input.getBoundingClientRect().top, window.innerHeight);
+    paper.style.translate = lift ? `0 ${lift}px` : '';
+  });
+  input.addEventListener('blur', () => {
+    paper.style.translate = '';
+  });
+}
+
 export class NamingCard {
   private step: 1 | 2 = 1;
   private row = 0;
@@ -1109,7 +1134,8 @@ export class NamingCard {
           <p class="cc-copy">Nani left the flyleaf blank for you. What do the villages call you?</p>
           <div class="cc-belongs">this journal belongs to</div>
           <input class="cc-input" type="text" maxlength="${NAME_MAX}" spellcheck="false"
-            autocomplete="off" placeholder="traveler" aria-label="your name" />
+            autocomplete="off" autocapitalize="words" autocorrect="off" enterkeyhint="done"
+            placeholder="traveler" aria-label="your name" />
           <div class="cc-actions"><button class="cc-btn" type="button">write it down</button></div>
           <div class="cc-hint">${keysOrTaps(
             'leave it blank and you are &ldquo;traveler&rdquo; &middot; Enter writes it in &middot; Esc back',
@@ -1133,6 +1159,7 @@ export class NamingCard {
           tidy();
         });
         input.addEventListener('compositionend', tidy);
+        liftOverKeyboard(input, this.root.querySelector<HTMLElement>('.cc-paper'));
         input.focus();
       }
       return;

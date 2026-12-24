@@ -3320,7 +3320,10 @@
         /* A swatch is a finger target too: big enough to land on, with the
          * row itself tall enough to hold a whole fingertip. */
         .cc-dots { gap: 10px; }
-        .cc-dot { width: 24px; height: 24px; }
+        .cc-dot { width: 24px; height: 24px; position: relative; }
+        /* Each swatch answers across half of each gap and the row's whole
+         * height: a fingertip between two colors used to land on nothing. */
+        .cc-dot::before { content: ''; position: absolute; inset: -10px -5px; }
         .cc-mid { min-height: 44px; }
         /* The chip's quiet last line is small print under small print;
          * held in a hand it keeps a legible floor. */
@@ -3521,19 +3524,26 @@
           /* The hint sits under the traveler, level with "set out": stacked
            * below the button it ran 30px past a 340px-tall iPhone and the
            * page bottom fell off the screen. */
+          /* "set out" stands under the traveler, beside the last row: under
+           * the rows it fell 30px past a 342px-tall iPhone and only its top
+           * edge showed, with nothing to say the page scrolled. */
           grid-template-areas:
             'kicker kicker'
             'fig copy'
             'fig rows'
-            'hint actions';
+            'actions rows'
+            'hint rows';
+          grid-template-rows: auto auto 1fr auto auto;
           column-gap: 18px;
+          /* The kicker sat on the frame's double rule (inset 19px). */
+          padding-top: 24px;
         }
         .cc-paper:has(.cc-fig) .cc-kicker { grid-area: kicker; margin-bottom: 4px; }
         .cc-paper:has(.cc-fig) .cc-copy { grid-area: copy; margin: 0 auto 4px; }
         .cc-paper:has(.cc-fig) .cc-fig { grid-area: fig; align-self: center; margin: 0; }
         .cc-paper:has(.cc-fig) .cc-rows { grid-area: rows; width: 100%; margin: 0 auto 2px; }
-        .cc-paper:has(.cc-fig) .cc-actions { grid-area: actions; }
-        .cc-paper:has(.cc-fig) .cc-hint { grid-area: hint; align-self: center; padding-top: 0; }
+        .cc-paper:has(.cc-fig) .cc-actions { grid-area: actions; align-self: end; margin-top: 4px; }
+        .cc-paper:has(.cc-fig) .cc-hint { grid-area: hint; align-self: start; padding-top: 2px; }
       }
 
       /* ---- the HUD in the hand ----
