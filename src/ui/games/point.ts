@@ -152,11 +152,24 @@ export function pointOnArt(root: HTMLElement, clientX: number, clientY: number, 
  * (moves outside the art still count, clamped to its edge); anything else
  * returns false and the compass handles it exactly as before.
  */
-export function routePoint(root: HTMLElement, panel: Pointable & { readonly isOpen: boolean }, e: PointerEvent): boolean {
+export function routePoint(
+  root: HTMLElement,
+  panel: Pointable & { readonly isOpen: boolean },
+  e: PointerEvent,
+  late = false,
+): boolean {
   if (e.pointerType !== 'touch' || !panel.onPoint || !panel.isOpen) return false;
   const at = pointOnArt(root, e.clientX, e.clientY);
-  if (!at || !panel.onPoint(at[0], at[1], 'down')) return false;
+  if (!at) return false;
+  // `late`: the touch began on a painted key cap, which has already pressed
+  // its key. A tap stays exactly that; only a finger that then travels
+  // becomes a gesture, starting where it has got to (the stir's next-stroke
+  // cap sits on the pot's rim, right where a circling finger sets out).
+  let live = !late && panel.onPoint(at[0], at[1], 'down');
+  if (!late && !live) return false;
   const id = e.pointerId;
+  const x0 = e.clientX;
+  const y0 = e.clientY;
   try {
     root.setPointerCapture(id);
   } catch {
@@ -166,7 +179,13 @@ export function routePoint(root: HTMLElement, panel: Pointable & { readonly isOp
     // A panel the touch just finished (a won run, a step away) hears no more of it.
     if (ev.pointerId !== id || !panel.isOpen) return;
     const p = pointOnArt(root, ev.clientX, ev.clientY, true);
-    if (p) panel.onPoint?.(p[0], p[1], phase);
+    if (!p) return;
+    if (!live) {
+      if (phase !== 'move' || Math.hypot(ev.clientX - x0, ev.clientY - y0) < TAP_SLOP) return;
+      live = !!panel.onPoint?.(p[0], p[1], 'down');
+      return;
+    }
+    panel.onPoint?.(p[0], p[1], phase);
   };
   const onMove = (ev: PointerEvent) => follow(ev, 'move');
   const onEnd = (ev: PointerEvent) => {

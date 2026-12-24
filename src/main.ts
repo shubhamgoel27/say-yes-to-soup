@@ -7068,6 +7068,8 @@ function attachPanelPointer(
     if (cap) {
       if (cap !== 'space') panel.onDir(cap);
       else if (!panelResting(panel)) panel.onAction();
+      // A finger that sets out from a cap and keeps going is a gesture.
+      routePoint(root, panel, e, true);
       return;
     }
     // A finger on the art goes where it touched, when the panel listens.
