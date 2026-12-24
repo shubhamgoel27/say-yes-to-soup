@@ -1,6 +1,6 @@
 import type { Cond } from './schema';
 import { CHAPTERS, DIG_SPOTS, LETTERS, MAP_CHAPTER, NODES, NPCS, REGION_MAPS, type WorldTask } from './world';
-import type { NodeMap } from './schema';
+import type { NodeMap, TaskDef } from './schema';
 
 /**
  * What Nani's red thread is allowed to point at, as pure functions of the
@@ -323,6 +323,13 @@ export function openTasks(tasks: WorldTask[], state: GuideState, hereMap?: strin
         (t.who === undefined || liveWho(t, state).length > 0),
     ),
   ];
+}
+
+/** A thread's words as the player reads them: its `{tally}` counted. */
+export function taskText(t: TaskDef, state: Pick<GuideState, 'has'>): string {
+  if (!t.tally || !t.text.includes('{tally}')) return t.text;
+  const n = t.tally.filter((f) => state.has(f)).length;
+  return t.text.replace('{tally}', `${n} of ${t.tally.length}`);
 }
 
 // ------------------------------------------------------------------ doors

@@ -760,3 +760,16 @@ Brief: ../wayfare-review/pass4/BRIEF.md
   freeze wanderers, wait out the textbox grace, and map clicks through the live zoom.
 - Gate: tsc clean, npm test 491/491, thread-e2e 176 states (Delhi + pointer rerun after the last fix), attend-e2e
   ALL GREEN, warmth all pass. Lesson: a forgotten driver poisoned the first gates (tasks/lessons.md).
+
+## 2026-12-24: fun pass (toward "more fun, catchy, pleasant"). Plan: ../soup-review/FUNPASS.md
+Round 1: six critics (first hour, middle, back half, feel, catchy, phone), reports in ../soup-review/r1/.
+Scores across critics: hook 6-8, pace 5.5-7, feel 5-7, delight 8-9, clarity 6-7.5, memorability 6-8.5, would-finish 5-8.
+Diagnosis: the big moments are narrated instead of done, finishes don't celebrate, nothing collected is visible,
+and the thread, errand box and phone input wear the player down.
+- [ ] sayyes: the bowl lands (say-yes gesture, first bowl per chapter), Rosa seated, word ceremony, sitting, Zoila seed
+- [ ] served: regional served sounds + foley, plate hero shot, crowds drawn, hint split, how-to cards out of the way
+- [ ] games: thicken thin games, watia choice + fire song, star deck, repeats pruned, fifth kite, karaoke
+- [ ] keepsakes: potato row, stamp passport, the little more page, postcards home, q'epi charms, journal feel
+- [ ] flow: Delhi/Zanzibar/shutter bugs, one-press thread, errand box, dog priority, vigil candle, marigold path, telegram, La Bajada, mail
+- [ ] phone: stick, onPoint minigames, landscape panels, rotate card, legends, haptics, flyleaf, cold load, notch
+- [ ] merge into fun-pass, gate (check, npm test, e2e), critic round 2, compare scores

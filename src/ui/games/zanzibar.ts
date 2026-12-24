@@ -199,6 +199,15 @@ function villageCard(): Cv {
 type SailPhase = 'sail' | 'irons' | 'lost' | 'done';
 
 /** Seconds of unbroken luffing before the boat gives up and rounds up. */
+/**
+ * A gust darkens the water upwind before it reaches the boat: a cat's-paw
+ * patch rides in for GUST_LEAD seconds, then the kaskazi shoves the good
+ * sector across the rose. A sharp eye eases before it lands; nobody is
+ * punished for missing it, the sail just luffs a moment.
+ */
+const GUST_LEAD = 1.0;
+const GUST_SHOVE = 0.26;
+
 const IRONS_WARN = 5.5;
 const IRONS_AT = 9;
 // The hard telling forgives less flogging, and in it irons ends the run.
@@ -254,6 +263,9 @@ export class SailPanel {
   private tideLeft = Infinity;
   private runT = 0;
   private gustAt = -99; // runT of the last gust, for slew and for blame
+  private gustDue = -1; // runT a gust on the water will reach the boat, <0 none
+  private gustTo = 0.5; // where that gust will shove the wind
+  private gusts = 0; // gusts landed this reach, for the story's lines
   private stripText = ''; // the paper strip's words in irons / lost
   /** Story: the run-in to the mangroves, where Bakari goes about. */
   private tackAt = -1;
@@ -298,6 +310,8 @@ export class SailPanel {
     this.tideLeft = this.hard ? TIDE_S : Infinity;
     this.runT = 0;
     this.gustAt = -99;
+    this.gustDue = -1;
+    this.gusts = 0;
     this.stripText = '';
     this.luffHaul = this.luffEase = this.gustHaul = this.gustEase = 0;
     this.wind = 0.5;
@@ -341,17 +355,29 @@ export class SailPanel {
       // shifts arrive as gusts that shove the whole sector across the rose.
       this.shiftT -= dt;
       if (this.shiftT <= 0) {
-        if (this.hard) {
-          this.windTarget = 0.1 + Math.random() * 0.8;
-          this.shiftT = 1.5 + Math.random() * 1.7;
-          if (Math.random() < 0.5) this.gustAt = this.runT;
-        } else {
-          this.windTarget = 0.18 + Math.random() * 0.64;
-          this.shiftT = 2.6 + Math.random() * 2.6;
-        }
+        // About half the shifts (a third in the story) arrive as gusts, and a
+        // gust is announced on the water before it lands.
+        const to = this.hard ? 0.1 + Math.random() * 0.8 : 0.18 + Math.random() * 0.64;
+        this.shiftT = this.hard ? 1.5 + Math.random() * 1.7 : 2.6 + Math.random() * 2.6;
+        const gust = this.gustDue < 0 && this.runT > 2 && Math.random() < (this.hard ? 0.5 : 0.34);
+        if (gust) {
+          // A shove worth seeing: at least GUST_SHOVE across the rose.
+          const away = this.wind > 0.5 ? -1 : 1;
+          this.gustTo = Math.max(0.12, Math.min(0.88, Math.abs(to - this.wind) >= GUST_SHOVE ? to : this.wind + away * GUST_SHOVE));
+          this.gustDue = this.runT + GUST_LEAD;
+          this.shiftT = Math.max(this.shiftT, GUST_LEAD + 1.2);
+        } else this.windTarget = to;
       }
-      const gusting = this.hard && this.runT - this.gustAt < 1.0;
-      const slew = this.hard ? (gusting ? 0.34 : 0.16) : 0.09;
+      if (this.gustDue >= 0 && this.runT >= this.gustDue) {
+        this.gustDue = -1;
+        this.gustAt = this.runT;
+        this.windTarget = this.gustTo;
+        this.gusts++;
+        this.audio.bump();
+        if (!calm()) this.scene.thump(2, 0.03);
+      }
+      const gusting = this.runT - this.gustAt < 1.0;
+      const slew = this.hard ? (gusting ? 0.34 : 0.16) : gusting ? 0.24 : 0.09;
       const jitter = this.hard ? 0.04 : 0.02;
       const d = this.windTarget - this.wind;
       this.wind += Math.max(-slew * dt, Math.min(slew * dt, d)) + (Math.random() - 0.5) * jitter * dt;
@@ -388,7 +414,11 @@ export class SailPanel {
       this.luffT = trimmed ? 0 : this.luffT + dt;
       this.dist += dt * (trimmed ? 1 : 0.15);
       const warnAt = this.hard ? IRONS_WARN_HARD : IRONS_WARN;
-      this.hint = this.tackAt >= 0 && this.runT - this.tackAt < 3.5
+      this.hint = this.gustDue >= 0 && !this.hard
+        ? 'Dark water coming across the reef: a gust. Its shadow is already on the card; ease toward it.'
+        : this.gustAt >= 0 && this.runT - this.gustAt < 1.4 && !this.hard
+        ? (['The gust hits and the hull leans. Meet the new wind.', 'Another puff, right where the water said it would be.'][Math.min(1, this.gusts - 1)] as string)
+        : this.tackAt >= 0 && this.runT - this.tackAt < 3.5
         ? 'Reef ahead. Bakari swings the tiller and calls it: we go about. The kaskazi comes over to the other cheek of the rose; meet it there.'
         : trimmed
         ? 'The telltale streams. The hull hums; the outriggers barely kiss the water.'
@@ -412,9 +442,9 @@ export class SailPanel {
     }
     this.animate(dt);
     this.scene.frame(dt, (g) => this.paint(g));
-    const pct = Math.min(100, Math.round((this.dist / this.need) * 100));
-    const tide = this.hard ? ` ${Math.max(0, Math.ceil(this.tideLeft))} breaths of tide left.` : '';
-    this.setHint(this.phase === 'sail' ? `${this.hint} <em>${pct}% of the reach sailed.${tide}</em>` : this.hint);
+    // The way made good shows as the village growing on the bow, not a number.
+    const tide = this.hard ? ` <em>${Math.max(0, Math.ceil(this.tideLeft))} breaths of tide left.</em>` : '';
+    this.setHint(this.phase === 'sail' ? `${this.hint}${tide}` : this.hint);
     if (devEnv?.DEV) {
       // The dev desk's window into the reach, so automation can crew honestly.
       (globalThis as unknown as { __soupSail?: object }).__soupSail = {
@@ -595,6 +625,7 @@ export class SailPanel {
     g.globalAlpha = 1;
 
     waveBand(g, W, 168, 2.5, 46, t * 1.6, '#bfe8e6', 0.35, 3);
+    this.paintGust(g, t);
 
     // The reef sliding past under the hull: how you feel the boat move.
     const cx0 = -(this.scroll % 1280);
@@ -616,6 +647,35 @@ export class SailPanel {
     waveBand(g, W, 302, 4, 70, t * 1.8 + 3, '#a8e0da', 0.22, 5);
     this.paintCompass(g);
     if (this.phase === 'irons' || this.phase === 'lost') this.paintIrons(g, t, W);
+  }
+
+  /**
+   * A gust on its way: a dark, ruffled cat's-paw on the water, riding in from
+   * upwind and reaching the hull the moment the gust lands.
+   */
+  private paintGust(g: CanvasRenderingContext2D, t: number) {
+    if (this.gustDue < 0 || this.phase !== 'sail') return;
+    const k = Math.max(0, Math.min(1, 1 - (this.gustDue - this.runT) / GUST_LEAD));
+    const x = 30 + (this.boatPose().x - 70 - 30) * easeOutCubic(k);
+    const y = 196 + 18 * k;
+    const rx = 70 + 50 * k;
+    const ry = 13 + 9 * k;
+    g.globalAlpha = 0.18 + 0.22 * Math.min(1, k * 3);
+    oval(g, x, y, rx, ry, '#174a5c');
+    g.globalAlpha = 0.28 + 0.2 * Math.min(1, k * 3);
+    g.strokeStyle = '#0f3443';
+    g.lineWidth = 1.4;
+    for (let i = 0; i < 7; i++) {
+      // Ruffles: short dark ticks scattered through the patch, twitching.
+      const a = i * 2.39 + t * 3;
+      const px = x + Math.cos(i * 1.7) * rx * 0.7;
+      const py = y + Math.sin(i * 2.3) * ry * 0.6;
+      g.beginPath();
+      g.moveTo(px - 5, py + Math.sin(a) * 1.2);
+      g.lineTo(px + 5, py - Math.sin(a) * 1.2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
   }
 
   /** A paper strip that names the stop, so the screen says what the boat says. */
@@ -887,6 +947,17 @@ export class SailPanel {
     g.arc(x, y, r - 12, lo, hi);
     g.stroke();
     g.globalAlpha = 1;
+    // A gust on the water shows on the card too: a faint sector where the
+    // wind is about to be, so easing early is a choice and not a guess.
+    if (this.gustDue >= 0) {
+      g.strokeStyle = '#174a5c';
+      g.lineWidth = 16;
+      g.globalAlpha = 0.22 + 0.12 * wobble(t, 6);
+      g.beginPath();
+      g.arc(x, y, r - 12, roseAng(this.gustTo - this.band), roseAng(this.gustTo + this.band));
+      g.stroke();
+      g.globalAlpha = 1;
+    }
     // The wind arrow itself, pointing out of the sector's middle.
     const wa = roseAng(this.wind);
     g.save();

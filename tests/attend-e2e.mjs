@@ -98,9 +98,11 @@ if (want('r1')) {
     await mashStep();
   });
   await open(F, 2);
-  const careful = await drive(F, ['step', 'kiss', 'zoneLo', 'zoneHi'], async (s) => {
+  const careful = await drive(F, ['step', 'kiss', 'zoneLo', 'zoneHi', 'knifeDown'], async (s) => {
     if (s.step === 'lime') {
       if (s.kiss >= s.zoneLo + 0.04 && s.kiss < s.zoneHi - 0.04) await page.keyboard.press('Space');
+    } else if (s.step === 'cut' && !s.knifeDown) {
+      // the knife is on its way up: wait for it to rock down
     } else {
       await page.keyboard.press('Space');
       await sleep(250);
@@ -120,12 +122,22 @@ if (want('r1')) {
     await mashStep();
   });
   await open(F, 5);
-  const careful = await drive(F, ['phase', 't', 'lo', 'hi', 'anim', 'hasBall'], async (s) => {
+  let leaning = false;
+  const careful = await drive(F, ['phase', 't', 'lo', 'hi', 'anim', 'hasBall', 'flattened', 'flat'], async (s) => {
     if (s.phase === 'press') {
-      if (s.anim < 0 && s.hasBall && s.t >= s.lo + 0.04 && s.t <= s.hi - 0.04) await page.keyboard.press('Space');
+      if (s.anim < 0 && s.hasBall && !s.flattened) {
+        // Lean on the press with a real held key, and let go at the ring.
+        if (!leaning) {
+          await page.keyboard.down('Space');
+          leaning = true;
+        } else if (s.flat >= 0.95) {
+          await page.keyboard.up('Space');
+          leaning = false;
+        }
+      } else if (s.anim < 0 && s.hasBall && s.t >= s.lo + 0.04 && s.t <= s.hi - 0.04) await page.keyboard.press('Space');
     } else await page.keyboard.press('Space');
   });
-  check(/not a thumbprint/.test(careful.last), 'hotteok: a careful batch has no thumbprints');
+  check(/not a thumbprint/.test(careful.last), 'hotteok: a careful batch, leaned flat with a held key, has no thumbprints');
   check(!/not a thumbprint/.test(mashed.last), `hotteok: a mashed batch ends otherwise ("${mashed.last.slice(0, 60)}...")`);
 }
 

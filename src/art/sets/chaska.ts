@@ -1,6 +1,7 @@
 import type { ChapterArt } from './index';
 import { Rng, blob, dot, glowSpot, mute, oval, rect, rr, shade, softShadow, vgrad } from '../pix';
 import { PAL } from '../../engine/config';
+import { PAPA_LOOKS, paintPapa, paintPapaTag } from '../papas';
 
 /**
  * Ch'aska Pampa densification art: the background life of a highland village.
@@ -163,6 +164,19 @@ export const ART: ChapterArt = {
       vgrad(g, 0, 54, S, 10, 'rgba(26,18,12,0.18)', 'rgba(26,18,12,0)');
       pircaStones(g, r);
     });
+
+    // Same wall, with one of Justina's named papas set on its cap to keep
+    // for seed, its name tagged below. One kind per papa: the row fills in
+    // the order the field gives them up.
+    for (let i = 0; i < PAPA_LOOKS.length; i++) {
+      make(`pircapapa${i + 1}`, 1, (g) => {
+        const r = new Rng(311 + i * 7);
+        vgrad(g, 0, 54, S, 10, 'rgba(26,18,12,0.18)', 'rgba(26,18,12,0)');
+        pircaStones(g, r);
+        paintPapa(g, i, 32, 24, 1.05);
+        paintPapaTag(g, i, 32, 31);
+      });
+    }
 
     // Same wall, plus the cat that has claimed its warmest stone.
     make('pircamichi', 1, (g) => {

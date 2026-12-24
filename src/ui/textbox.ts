@@ -54,6 +54,16 @@ export class Textbox {
   onEnter: ((id: string) => void) | null = null;
   /** Told when the box closes, before the caller's own onClose. */
   onLeave: (() => void) | null = null;
+  /**
+   * Asked as each line finishes typing. True holds the box on that line: no
+   * arrow, no choices, and the action button goes to onHeldAction instead,
+   * until release(). A small ceremony (a bowl landing, a word learned) plays
+   * in the pause and lets the words go on when it is done.
+   */
+  onLineDone: ((node: string, line: number) => boolean) | null = null;
+  /** The action button while the box is held. */
+  onHeldAction: (() => void) | null = null;
+  private held = false;
   /** The line waiting to be handed to the screen reader. */
   private liveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -83,6 +93,18 @@ export class Textbox {
     return this.isOpen ? this.lineIdx : 0;
   }
 
+  /** True while a ceremony holds the box on a finished line. */
+  get isHeld(): boolean {
+    return this.isOpen && this.held;
+  }
+
+  /** Let a held line go on: its arrow or its choices appear as they would have. */
+  release() {
+    if (!this.held) return;
+    this.held = false;
+    if (this.isOpen) this.showContinue();
+  }
+
   /** True while the typewriter is still revealing the current line. */
   get isTyping(): boolean {
     return this.isOpen && this.typing;
@@ -99,6 +121,7 @@ export class Textbox {
     this.onClose = onClose ?? null;
     this.lastWho = undefined;
     this.picking = false;
+    this.held = false;
     this.els.root.hidden = false;
     // Every other surface in the game unfolds; the dialogue box was the one
     // hard cut, and it is the most repeated moment there is. Retrigger the
@@ -111,6 +134,7 @@ export class Textbox {
 
   private close() {
     this.stopType();
+    this.held = false;
     this.onLeave?.();
     this.els.root.hidden = true;
     this.els.choices.innerHTML = '';
@@ -232,7 +256,18 @@ export class Textbox {
     if (!node || !line) return;
     this.els.text.textContent = this.lineText;
     this.shown = this.lineText.length;
+    if (this.onLineDone?.(this.nodeId, this.lineIdx)) {
+      this.held = true;
+      this.els.arrow.hidden = true;
+      return;
+    }
+    this.showContinue();
+  }
 
+  /** The finished line's way on: the arrow, or the choices on a node's last line. */
+  private showContinue() {
+    const node = this.nodes[this.nodeId];
+    if (!node) return;
     const last = this.lineIdx >= node.lines.length - 1;
     if (last && this.activeChoices(node).length) {
       this.cursor = 0;
@@ -262,6 +297,10 @@ export class Textbox {
 
   /** The single action button. */
   onAction() {
+    if (this.held) {
+      this.onHeldAction?.();
+      return;
+    }
     if (this.picking) return;
     const node = this.nodes[this.nodeId];
     if (!node) return;
@@ -310,7 +349,7 @@ export class Textbox {
   }
 
   onDir(dir: Dir) {
-    if (this.picking) return;
+    if (this.picking || this.held) return;
     const node = this.nodes[this.nodeId];
     if (!node || this.typing) return;
     if (this.lineIdx < node.lines.length - 1) return;

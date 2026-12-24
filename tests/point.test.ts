@@ -106,6 +106,19 @@ describe('the watia: the gap you touch is the gap you fill', () => {
     assert.ok(p.glow > g0 - 0.06, 'the touch fed it');
   });
 
+  it('a clod touched on the pile is the one set, and it can be carried into a gap', () => {
+    const p = open('watia.start');
+    const last = p.pile.length - 1;
+    const c = p.pileAt(last);
+    const id = p.pile[last];
+    assert.equal(at(p, c.x, c.y, 'down'), true);
+    assert.equal(p.pick, last);
+    at(p, 260, 250, 'move');
+    at(p, 299, 215, 'move');
+    at(p, 299, 215, 'up');
+    assert.equal(p.sizes[4], id, 'the carried clod sits on the crown');
+  });
+
   it('a touch on bare sky while stacking leaves the touch to the compass', () => {
     const p = open('watia.start');
     assert.equal(at(p, 40, 40, 'down'), false);
@@ -232,7 +245,7 @@ describe('the patang: the dor in the hand', () => {
 describe('a panel that answers the finger says so on glass', () => {
   it('every legend row that names arrows has words for the finger', () => {
     const LEGENDS: Record<string, string[]> = {
-      andes: ['WATIA_LEGEND', 'DIG_LEGEND'],
+      andes: ['WATIA_LEGEND', 'WATIA_LEGEND_HARD', 'DIG_LEGEND'],
       shionoura: ['KINGYO_LEGEND'],
       oaxaca: ['MOLE_LEGEND'],
       sicily: ['SCOPA_LEGEND'],
