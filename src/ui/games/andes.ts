@@ -57,11 +57,11 @@ const FIRE_STEPS = 6;
  * but a big clod on the crown makes it sway and creak, and only big at the
  * bottom, small on top (TIER, the hard telling's own law) earns the flourish.
  */
-const CLOD_K = [1.24, 1.1, 0.95, 0.8, 0.64];
+const CLOD_K = [1.28, 1.1, 0.94, 0.78, 0.6];
 /** The pile beside Justina, where the clods wait their turn. */
-const PILE_X = 452;
-const PILE_Y = 306;
-const PILE_DX = 30;
+const PILE_X = 472;
+const PILE_Y = 300;
+const PILE_DX = 38;
 const CHOKE_LOSS = 0.06; // glow lost when the fire chokes on piled presses
 const HARD_FUEL = 20; // seconds of fuel; the glow must peak before it spends
 const COLLAPSE_FLOOR = 0.7; // commit above this heat or the papas stay raw
@@ -1153,14 +1153,14 @@ export class WatiaPanel {
       oval(g, x, PILE_Y + 10, 16 * k, 4.5 * k, 'rgba(20,12,6,0.35)');
       g.save();
       g.translate(x, PILE_Y - up);
-      g.scale(k * 0.62, k * 0.62);
+      g.scale(k * 0.72, k * 0.72);
       g.drawImage(cv, -cv.width / 2, -cv.height / 2);
       g.restore();
       if (j === this.pick) {
         g.strokeStyle = '#f4d06f';
-        g.lineWidth = 2;
+        g.lineWidth = 2.6;
         g.beginPath();
-        g.ellipse(x, PILE_Y - up, 19 * k, 14 * k, 0, 0, Math.PI * 2);
+        g.ellipse(x, PILE_Y - up, 22 * k, 16 * k, 0, 0, Math.PI * 2);
         g.stroke();
       }
     });
