@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { ghost, seedRandom, DT } from './panelrig';
 import { AxisStrokes, CircleStir, Touch, nearestWithin, quadrant } from '../src/ui/games/point';
@@ -225,5 +226,29 @@ describe('the patang: the dor in the hand', () => {
     at(p, 320, 100, 'down');
     at(p, 320, 100, 'up');
     assert.deepEqual(said, ['up', 'down']);
+  });
+});
+
+describe('a panel that answers the finger says so on glass', () => {
+  it('every legend row that names arrows has words for the finger', () => {
+    const LEGENDS: Record<string, string[]> = {
+      andes: ['WATIA_LEGEND', 'DIG_LEGEND'],
+      shionoura: ['KINGYO_LEGEND'],
+      oaxaca: ['MOLE_LEGEND'],
+      sicily: ['SCOPA_LEGEND'],
+      delhi: ['KITE_LEGEND'],
+    };
+    for (const [f, names] of Object.entries(LEGENDS)) {
+      const src = readFileSync(`src/ui/games/${f}.ts`, 'utf8');
+      assert.match(src, /\n  onPoint\(/, `${f} answers the finger`);
+      for (const name of names) {
+        const at = src.indexOf(`const ${name} = [`);
+        assert.ok(at >= 0, name);
+        const block = src.slice(at, src.indexOf('] as const;', at));
+        const rows = block.match(/\{ keys: \[[^\]]*'(left|right|up|down)'[^\]]*\][^\n]*/g) ?? [];
+        assert.ok(rows.length > 0, name);
+        for (const r of rows) assert.match(r, /touch: '/, `${name}: ${r.slice(0, 60)}`);
+      }
+    }
   });
 });
