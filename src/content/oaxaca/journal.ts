@@ -216,12 +216,32 @@ export const OAXACA_TASKS: TaskDef[] = [
     at: ['oaxaca', 23, 28],
   },
   {
+    when: { has: ['errand.chela-market'], not: ['c9.chiles'] },
+    text: 'Chela’s mole wants two things off the market lane: the chiles at Eugenia’s stall, then Tacho’s good chocolate disc. Bring both; do not shake the bag.',
+    who: 'eugenia',
+  },
+  {
+    when: { has: ['errand.chela-market', 'c9.chiles'], not: ['c9.choco'] },
+    text: 'The chiles ride in your bag. Now Tacho at the panadería: the good disc, not the tourist disc. Then both back to Chela.',
+    who: 'tacho',
+  },
+  {
+    when: { has: ['errand.chela-market', 'c9.choco'], not: ['c9.chiles'] },
+    text: 'The chocolate is warm in your pocket, which feels backwards. Eugenia still holds Chela’s chiles on the market lane.',
+    who: 'eugenia',
+  },
+  {
+    when: { has: ['errand.chela-market', 'c9.chiles', 'c9.choco'], not: ['c9.choco.done'] },
+    text: 'Chiles and chocolate, both. Back to Chela at the comal patio, west of the plaza. The pot has been asking.',
+    who: 'chela',
+  },
+  {
     when: { has: ['errand.chela-chiles'], not: ['c9.chiles'] },
     text: 'Chela’s chiles wait at Eugenia’s stall on the market lane: chilhuacle, mulato, pasilla. Say it is for the fiesta mole, and do not shake the bag.',
     who: 'eugenia',
   },
   {
-    when: { has: ['c9.chiles'], not: ['c9.chiles.done'] },
+    when: { has: ['c9.chiles', 'errand.chela-chiles'], not: ['c9.chiles.done'] },
     text: 'The chiles ride in your bag, bruising like opinions. Back to Chela at the comal patio, west of the plaza.',
     who: 'chela',
   },
@@ -231,7 +251,7 @@ export const OAXACA_TASKS: TaskDef[] = [
     who: 'tacho',
   },
   {
-    when: { has: ['c9.choco'], not: ['c9.choco.done'] },
+    when: { has: ['c9.choco', 'errand.chela-choco'], not: ['c9.choco.done'] },
     text: 'The chocolate disc is warm in your pocket, which feels backwards. Chela is waiting at the comal.',
     who: 'chela',
   },
