@@ -131,7 +131,8 @@ export function bowlBody(t: number, calm: boolean): { y: number; sx: number; sy:
 
 /**
  * Which line of a node a page is learned on: the first that says it (the
- * word, the dish), else the last. Accents and case do not matter.
+ * word, the dish), or says its stem, else the last. Accents and case do not
+ * matter.
  */
 export function lineNaming(lines: { text: string }[], title: string): number {
   const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -139,6 +140,10 @@ export function lineNaming(lines: { text: string }[], title: string): number {
   if (want) {
     const i = lines.findIndex((l) => fold(l.text).includes(want));
     if (i >= 0) return i;
+    // Said in another form (Allillanchu answered as "Allillanmi!"): its stem.
+    const stem = want.split(' ')[0]!.slice(0, Math.max(4, Math.ceil(want.length * 0.6)));
+    const j = stem.length >= 4 ? lines.findIndex((l) => fold(l.text).includes(stem)) : -1;
+    if (j >= 0) return j;
   }
   return Math.max(0, lines.length - 1);
 }

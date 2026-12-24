@@ -75,7 +75,7 @@ export const CHICHERIA_MAP: MapData = {
     '#Cqp W M c W#',
     '#jb         #',
     '#  oTT    an#',
-    '#u o T   k  #',
+    '#u  oT   k  #',
     '#M        g #',
     '#yrr        #',
     '# r  Q  h  U#',

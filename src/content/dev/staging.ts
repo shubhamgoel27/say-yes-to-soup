@@ -37,13 +37,13 @@ export const AURELIO_AT_WELL: [number, number] = [22, 15];
 export const ROSA_AT_POT: [number, number] = [15, 28];
 export const ROSA_STOOL: [number, number] = [13, 28];
 
-/** Teófilo's kept stool, beside his at the table; you are sat on it. */
-export const KEPT_STOOL: [number, number] = [3, 4];
+/** Teófilo's kept stool, at the corner of his table beside his own; you are sat on it. */
+export const KEPT_STOOL: [number, number] = [4, 4];
 
 export const STAGING: Staging = {
   seats: [
     { nodes: ['rosa.first', 'rosa.coins', 'rosa.thanks'], map: 'village', at: ROSA_STOOL, dir: 'right' },
-    { nodes: ['teofilo.first', 'teofilo.drink', 'teofilo.watch'], map: 'chicheria', at: KEPT_STOOL, dir: 'right' },
+    { nodes: ['teofilo.first', 'teofilo.drink', 'teofilo.watch'], map: 'chicheria', at: KEPT_STOOL, dir: 'up' },
   ],
   blocking: [
     { id: 'rosa', when: { not: ['met.rosa'] }, map: 'village', at: ROSA_AT_POT, dir: 'left' },

@@ -192,7 +192,7 @@ export const NPCS: NpcDef[] = [
     id: 'teofilo',
     name: 'Don Teófilo',
     map: 'chicheria',
-    // On his own stool at the table, the kept one empty below it. He pats
+    // On his own stool at the table, the kept one empty at its corner. He pats
     // it; standing, he once patted the air. His first talk sits you on it
     // (dev/staging.ts), and he says whose it is.
     pos: [3, 3],

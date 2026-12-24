@@ -104,6 +104,10 @@ describe('a word is learned on the line that says it', () => {
     assert.equal(lineNaming([{ text: 'one' }, { text: 'Said: ALLILLANCHU.' }], 'Allillanchu'), 1);
     assert.equal(lineNaming([{ text: 'Cafe con leche' }], 'Café'), 0);
   });
+  it('finds a word said in another form by its stem', () => {
+    const echo = [{ text: 'Allillanmi! Ha. You said it like a sneeze.' }, { text: 'But you said it.' }, { text: 'That stitch.' }];
+    assert.equal(lineNaming(echo, 'Allillanchu'), 0);
+  });
   it('falls back to the last line', () => {
     assert.equal(lineNaming([{ text: 'a' }, { text: 'b' }, { text: 'c' }], 'Rosa’s soup'), 2);
   });
