@@ -9,7 +9,7 @@
  * tweens, particles, shake, and flash are managed for you.
  */
 
-import { isCoarseTouch, keysOrTaps } from '../responsive';
+import { isCoarseTouch, keysOrTaps, lastDevice } from '../responsive';
 
 export type Ease = (t: number) => number;
 
@@ -364,7 +364,13 @@ export class Scene {
  * literal caps; the legend survives the how-to card closing, which the card
  * itself does not.
  */
-export type LegendItem = { readonly keys: readonly string[]; readonly does: string };
+/**
+ * One row of a panel's key legend. `touch` is the row as a finger plays it,
+ * for panels that answer the finger (point.ts): on glass it replaces the
+ * keycaps with a fingertip and these words, and null drops the row there
+ * (its job is done by the touch row above it).
+ */
+export type LegendItem = { readonly keys: readonly string[]; readonly does: string; readonly touch?: string | null };
 
 const GLYPH: Record<string, string> = {
   left: '←',
@@ -497,10 +503,15 @@ export function sayHold(text: string): number {
 }
 
 function legendHtml(legend: readonly LegendItem[]): string {
+  const glass = isCoarseTouch() && lastDevice() !== 'pad';
   const keys = legend
-    .map(
-      (it) =>
-        `<span class="w-key">${it.keys.map((k) => `<i>${k === 'space' ? keysOrTaps('space', TAP_MARK) : (GLYPH[k] ?? k)}</i>`).join('')}${it.does}</span>`,
+    .filter((it) => !glass || it.touch !== null)
+    .map((it) =>
+      glass && it.touch
+        ? `<span class="w-key w-touch"><i class="w-finger" aria-hidden="true"></i>${it.touch}</span>`
+        : // Every cap is a button (main.ts): a thumb that taps the arrow
+          // drawn under the painting presses that arrow.
+          `<span class="w-key">${it.keys.map((k) => `<i data-key="${k}">${k === 'space' ? keysOrTaps('space', TAP_MARK) : (GLYPH[k] ?? k)}</i>`).join('')}${it.does}</span>`,
     )
     .join('');
   // The how-to card no longer stands in front of a first meeting; it is one

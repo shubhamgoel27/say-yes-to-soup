@@ -35,6 +35,10 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f4ead6'/%3E%3Cpath d='M5 18h22c0 5.5-4.5 9-8.5 9h-5c-4 0-8.5-3.5-8.5-9z' fill='%23c1512f'/%3E%3Cellipse cx='16' cy='18' rx='11' ry='2.4' fill='%23d9a441'/%3E%3Cpath d='M11.5 13.5c-1.8-2 1.8-3.6 0-5.6M20.5 13.5c-1.8-2 1.8-3.6 0-5.6M16 12.5c-2.2-2.4 2.2-4.6 0-7' stroke='%232b2118' stroke-width='1.7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"
     />
+    <!-- The cover's two papers, asked for before the stylesheet finds them.
+         AVIF only: a browser that cannot show it skips the hint by its type. -->
+    <link rel="preload" as="image" href="assets/textures/bookcloth-weave.avif" type="image/avif" />
+    <link rel="preload" as="image" href="assets/textures/paper-aged-cream.avif" type="image/avif" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Not render-blocking: on a network that stalls Google's servers the
@@ -93,6 +97,23 @@
         --fs-hand175: 17.5px;
         /* The small caps that name a hand (NANI, 1974 / YOU / NOW). */
         --fs-label: 10.5px;
+      }
+      /* The journal's papers, named once. A browser that can choose takes
+       * AVIF, then WebP (about 330 KB for all four instead of 790 KB of JPG,
+       * which a slow phone road felt); any other keeps the JPGs. */
+      :root {
+        --tx-cream: url('assets/textures/paper-aged-cream.jpg');
+        --tx-weave: url('assets/textures/bookcloth-weave.jpg');
+        --tx-linen: url('assets/textures/linen-soft.jpg');
+        --tx-grain: url('assets/textures/paper-grain-white.jpg');
+      }
+      @supports (background-image: image-set(url('assets/textures/paper-grain-white.avif') type('image/avif'))) {
+        :root {
+          --tx-cream: image-set(url('assets/textures/paper-aged-cream.avif') type('image/avif'), url('assets/textures/paper-aged-cream.webp') type('image/webp'), url('assets/textures/paper-aged-cream.jpg') type('image/jpeg'));
+          --tx-weave: image-set(url('assets/textures/bookcloth-weave.avif') type('image/avif'), url('assets/textures/bookcloth-weave.webp') type('image/webp'), url('assets/textures/bookcloth-weave.jpg') type('image/jpeg'));
+          --tx-linen: image-set(url('assets/textures/linen-soft.avif') type('image/avif'), url('assets/textures/linen-soft.webp') type('image/webp'), url('assets/textures/linen-soft.jpg') type('image/jpeg'));
+          --tx-grain: image-set(url('assets/textures/paper-grain-white.avif') type('image/avif'), url('assets/textures/paper-grain-white.webp') type('image/webp'), url('assets/textures/paper-grain-white.jpg') type('image/jpeg'));
+        }
       }
       body.text-large {
         --fs-11: 14px;
@@ -164,9 +185,12 @@
           90deg,
           #c1512f 0 12px, #d9a441 12px 24px, #3f7fb0 24px 36px, #6b8e4e 36px 48px
         );
-        animation: ldSpool 9s cubic-bezier(0.15, 0.7, 0.3, 1) forwards, ldWeave 1.6s linear infinite;
+        /* The loader's script spools it to real milestones (the page, the
+         * game's script, the stage, the first frame) and lets it creep only
+         * part of the way toward the next one, never past it. */
+        transition: width 0.5s ease-out;
+        animation: ldWeave 1.6s linear infinite;
       }
-      @keyframes ldSpool { to { width: 92%; } }
       @keyframes ldWeave { to { background-position: 48px 0; } }
       .ld-lines {
         position: relative;
@@ -204,7 +228,7 @@
       @keyframes ldSlow { to { opacity: 1; } }
       @media (prefers-reduced-motion: reduce) {
         .ld-steam { animation: none; opacity: 0.4; }
-        .ld-band i { animation: none; width: 100%; }
+        .ld-band i { animation: none; }
         .ld-lines span { animation: none; }
         .ld-lines span:last-child { opacity: 1; }
         .ld-slow { animation-duration: 0.01s; }
@@ -659,7 +683,7 @@
         flex-direction: column;
         background:
           linear-gradient(rgba(244, 234, 214, 0.78), rgba(244, 234, 214, 0.78)),
-          url('assets/textures/paper-aged-cream.jpg') repeat,
+          var(--tx-cream) repeat,
           linear-gradient(120deg, var(--paper), var(--paper-dark));
         background-blend-mode: normal, multiply, normal;
         background-size: auto, 480px, auto;
@@ -1218,7 +1242,7 @@
         padding: 12px;
         border-radius: 7px;
         background:
-          url('assets/textures/bookcloth-weave.jpg') repeat,
+          var(--tx-weave) repeat,
           linear-gradient(160deg, #6b3624, var(--cloth) 55%, #3a1a11);
         background-blend-mode: multiply, normal;
         background-size: 380px, auto;
@@ -1236,7 +1260,7 @@
         /* The aged-paper texture under a cream wash: its tooth, not its tan. */
         background:
           linear-gradient(rgba(247, 238, 218, 0.84), rgba(247, 238, 218, 0.84)),
-          url('assets/textures/paper-aged-cream.jpg') center / 900px repeat,
+          var(--tx-cream) center / 900px repeat,
           var(--page);
       }
       /* The gutter: each page curves down into the binding. */
@@ -1618,7 +1642,7 @@
         cursor: pointer;
         background:
           linear-gradient(90deg, rgba(0,0,0,0.32), rgba(255,235,200,0.10) 22%, rgba(255,235,200,0.04) 60%, rgba(0,0,0,0.30)),
-          url('assets/textures/bookcloth-weave.jpg') center / 260px repeat,
+          var(--tx-weave) center / 260px repeat,
           var(--cloth);
         background-blend-mode: normal, multiply, normal;
         box-shadow: 0 2px 3px rgba(10, 6, 3, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.25);
@@ -1647,7 +1671,7 @@
         --cloth: #c9b994;
         background:
           linear-gradient(90deg, rgba(60,40,20,0.22), rgba(255,250,240,0.18) 22%, rgba(60,40,20,0.2)),
-          url('assets/textures/linen-soft.jpg') center / 220px repeat,
+          var(--tx-linen) center / 220px repeat,
           var(--cloth);
       }
       .sv-label {
@@ -1659,7 +1683,7 @@
         margin: 10px 0 8px;
         padding: 10px 0;
         box-sizing: border-box;
-        background: linear-gradient(rgba(247, 238, 218, 0.9), rgba(247, 238, 218, 0.9)), url('assets/textures/paper-aged-cream.jpg') center / 400px;
+        background: linear-gradient(rgba(247, 238, 218, 0.9), rgba(247, 238, 218, 0.9)), var(--tx-cream) center / 400px;
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
         overflow: hidden;
       }
@@ -1722,7 +1746,7 @@
         color: var(--ink);
         background:
           linear-gradient(rgba(247, 238, 218, 0.86), rgba(247, 238, 218, 0.86)),
-          url('assets/textures/paper-aged-cream.jpg') center / 900px repeat,
+          var(--tx-cream) center / 900px repeat,
           var(--page);
         box-shadow: 0 2px 4px rgba(12, 8, 4, 0.4), 0 16px 34px rgba(12, 8, 4, 0.45);
         min-height: 440px;
@@ -1845,7 +1869,7 @@
         border-radius: 6px;
         text-align: center;
         color: #2b2118;
-        background: url('assets/textures/paper-aged-cream.jpg') repeat, #f2e6d0;
+        background: var(--tx-cream) repeat, #f2e6d0;
         background-blend-mode: multiply, normal;
         background-size: 512px, auto;
         box-shadow: var(--shadow-card);
@@ -1905,7 +1929,7 @@
         color: #3d3022;
         background-image:
           repeating-linear-gradient(180deg, transparent 0 27px, rgba(122, 90, 58, 0.14) 27px 28px),
-          url('assets/textures/paper-grain-white.jpg'),
+          var(--tx-grain),
           linear-gradient(#f4ead6, #e9dabb);
         background-blend-mode: normal, multiply, normal;
         /* The rule is the last px of each 28px band, so a rule lands at
@@ -2040,7 +2064,7 @@
         width: min(86vw, 440px);
         background:
           linear-gradient(rgba(244, 234, 214, 0.78), rgba(244, 234, 214, 0.78)),
-          url('assets/textures/paper-aged-cream.jpg') repeat,
+          var(--tx-cream) repeat,
           linear-gradient(120deg, var(--paper), var(--paper-dark));
         background-blend-mode: normal, multiply, normal;
         background-size: auto, 480px, auto;
@@ -2166,7 +2190,7 @@
         background:
           repeating-linear-gradient(90deg, #c1512f 0 14px, #d9a441 14px 28px, #3f7fb0 28px 42px, #6b8e4e 42px 56px) top / 100% 9px no-repeat,
           linear-gradient(rgba(247, 238, 218, 0.86), rgba(247, 238, 218, 0.86)),
-          url('assets/textures/paper-aged-cream.jpg') center / 900px repeat,
+          var(--tx-cream) center / 900px repeat,
           #f3e7cf;
         border-radius: 3px;
         box-shadow: 0 2px 4px rgba(12, 8, 4, 0.4), 0 18px 40px rgba(12, 8, 4, 0.5);
@@ -2350,6 +2374,10 @@
       .w-panel { line-height: 1.45; }
       .g-stage { margin: 10px 0 8px; }
       .g-stage canvas { box-shadow: inset 0 0 0 1.5px rgba(43, 33, 24, 0.35); }
+      /* A finger on the art plays the game (point.ts): without this a drag
+       * began a pan, the browser cancelled the touch, and the poi never
+       * followed nor dipped. */
+      .mg-overlay .g-stage canvas { touch-action: none; }
       .w-panel {
         /* The scenes inside are painted 640 logical px wide. This cap was
          * set for the old bar-and-dot panels and never revisited, so every
@@ -2477,6 +2505,22 @@
         color: var(--ink);
       }
       .w-key i + i { margin-left: 3px; }
+      /* The finger's row (scene.ts legendHtml): a fingertip in place of the
+       * keycaps, for panels that answer where you touch. */
+      .w-key i.w-finger {
+        min-width: 0;
+        width: 14px;
+        height: 14px;
+        padding: 0;
+        border-radius: 50%;
+        background: radial-gradient(circle, #4a3a28 0 3.5px, rgba(255, 252, 244, 0.62) 4px);
+        box-shadow: 0 0 0 3px rgba(43, 33, 24, 0.12);
+      }
+      /* Under a finger the legend's caps are buttons; give them a thumb's room. */
+      @media (pointer: coarse) {
+        .w-key i[data-key] { min-width: 34px; height: 30px; cursor: pointer; }
+        .w-key i[data-key]:active { background: rgba(217, 164, 65, 0.4); }
+      }
 
       /* ---- pause: a rest, on paper ---- */
       #pause {
@@ -2497,7 +2541,7 @@
         background:
           repeating-linear-gradient(90deg, #c1512f 0 14px, #d9a441 14px 28px, #3f7fb0 28px 42px, #6b8e4e 42px 56px) top / 100% 7px no-repeat,
           linear-gradient(rgba(247, 238, 218, 0.86), rgba(247, 238, 218, 0.86)),
-          url('assets/textures/paper-aged-cream.jpg') center / 900px repeat,
+          var(--tx-cream) center / 900px repeat,
           #f3e7cf;
         border-radius: 3px;
         box-shadow: 0 2px 4px rgba(12, 8, 4, 0.4), 0 18px 40px rgba(12, 8, 4, 0.5);
@@ -2676,7 +2720,7 @@
         padding: 22px 16px 18px;
         background:
           linear-gradient(rgba(242, 231, 207, 0.85), rgba(231, 216, 184, 0.85)),
-          url('assets/textures/paper-aged-cream.jpg') repeat;
+          var(--tx-cream) repeat;
         background-blend-mode: normal, multiply;
         background-size: auto, 420px;
         border: 1px solid rgba(43, 33, 24, 0.55);
@@ -2795,7 +2839,7 @@
         transform: rotate(-0.25deg);
         background:
           linear-gradient(rgba(242, 231, 207, 0.9), rgba(231, 216, 184, 0.9)),
-          url('assets/textures/paper-aged-cream.jpg') repeat;
+          var(--tx-cream) repeat;
         background-blend-mode: normal, multiply;
         background-size: auto, 420px;
         border: 1px solid rgba(43, 33, 24, 0.55);
@@ -2989,7 +3033,7 @@
         width: min(78%, 440px);
         background:
           linear-gradient(rgba(244, 234, 214, 0.82), rgba(244, 234, 214, 0.82)),
-          url('assets/textures/paper-aged-cream.jpg') repeat,
+          var(--tx-cream) repeat,
           linear-gradient(120deg, var(--paper), var(--paper-dark));
         background-blend-mode: normal, multiply, normal;
         background-size: auto, 480px, auto;
@@ -3297,8 +3341,12 @@
         #title[hidden], #letter[hidden], #chapterclose[hidden], #cc-card[hidden] { display: none; }
         .t-card, .letter-fold, .cx-card, .cc-paper { margin: auto; }
         .cx-card { max-height: none; }
-        /* Lying down, a phone's home indicator sits along this edge. */
-        #textbox { bottom: calc(8px + env(safe-area-inset-bottom)); }
+        /* Lying down, a phone's home indicator sits along this edge, and its
+         * notch along one side: the box clears both, text and all. */
+        #textbox {
+          bottom: calc(8px + env(safe-area-inset-bottom));
+          width: min(92vw, 860px, calc(100vw - 32px - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))));
+        }
       }
 
       /* The phone tier proper. */
@@ -3458,7 +3506,10 @@
         /* A swatch is a finger target too: big enough to land on, with the
          * row itself tall enough to hold a whole fingertip. */
         .cc-dots { gap: 10px; }
-        .cc-dot { width: 24px; height: 24px; }
+        .cc-dot { width: 24px; height: 24px; position: relative; }
+        /* Each swatch answers across half of each gap and the row's whole
+         * height: a fingertip between two colors used to land on nothing. */
+        .cc-dot::before { content: ''; position: absolute; inset: -10px -5px; }
         .cc-mid { min-height: 44px; }
         /* The chip's quiet last line is small print under small print;
          * held in a hand it keeps a legible floor. */
@@ -3510,7 +3561,7 @@
         .letter-paper {
           background-image:
             repeating-linear-gradient(180deg, transparent 0 22px, rgba(122, 90, 58, 0.14) 22px 23px),
-            url('assets/textures/paper-grain-white.jpg'),
+            var(--tx-grain),
             linear-gradient(#f4ead6, #e9dabb);
         }
         .letter-body { font-size: 17px; line-height: 23px; }
@@ -3567,6 +3618,79 @@
         #pause, #weave, .mg-overlay, .ht-veil { place-items: safe center; }
       }
 
+      /* ---- the journal's tabs on a phone lying down ----
+       * Ten tabs since Q'epi and Stamps, and the landscape book had no
+       * scroll on its strip: the last two sat past the edge where no thumb
+       * could reach them. They are set a little closer so all ten fit, and
+       * the strip scrolls (with the narrow tier's fades) if Large text still
+       * outgrows it. */
+      @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+        .j-tabs {
+          overflow-x: auto;
+          overscroll-behavior-x: contain;
+          scrollbar-width: none;
+          gap: 2px;
+        }
+        .j-tabs::-webkit-scrollbar { display: none; }
+        .j-tab { flex: 0 0 auto; padding-left: 7px; padding-right: 7px; font-size: calc(var(--fs-13) * 0.94); }
+      }
+
+      /* ---- minigames fill a phone held sideways ----
+       * The panel used to be capped to the room between two 152px gutters:
+       * about 324x172 of art on a 750x342 screen. Now it takes the whole
+       * height, with a left gutter kept for the stick (which steps back into
+       * it while a game is open, main.ts) and the pad's column on the right.
+       * The title becomes a small label on the frame's top edge. */
+      @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+        .mg-overlay {
+          box-sizing: border-box;
+          padding: calc(env(safe-area-inset-top, 0px) + 12px) calc(env(safe-area-inset-right, 0px) + 80px)
+            calc(env(safe-area-inset-bottom, 0px) + 4px) calc(env(safe-area-inset-left, 0px) + 96px);
+        }
+        .mg-overlay .w-panel {
+          position: relative;
+          width: auto;
+          max-width: 100%;
+          max-height: 100%;
+          overflow: visible;
+          padding: 6px 8px 4px;
+        }
+        .mg-overlay .w-title {
+          position: absolute;
+          top: -11px;
+          left: 14px;
+          margin: 0;
+          padding: 1px 8px;
+          background: #f4ead6;
+          border: 1.5px solid var(--ink);
+          border-radius: 2px;
+          font-size: 12px;
+          letter-spacing: 0.06em;
+          line-height: 1.3;
+        }
+        .mg-overlay .g-stage { margin: 4px 0 2px; }
+        .mg-overlay .g-stage canvas {
+          max-width: 100%;
+          max-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 70px);
+          max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 70px);
+        }
+        .mg-overlay .w-hint {
+          min-height: 2.6em;
+          margin: 0;
+          font-size: 13.5px;
+          line-height: 1.3;
+        }
+      }
+      /* Upright, the panel hangs from the top of the page and the pad keeps
+       * the strip below it: the journal and menu buttons sat on the legend. */
+      @media (pointer: coarse) and (hover: none) and (orientation: portrait) and (max-width: 600px) {
+        .mg-overlay {
+          place-items: start center;
+          padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+          box-sizing: border-box;
+        }
+      }
+
       /* ---- landscape phones: Settings opens wide ----
        * A phone lying down is 393 to 412px tall. (The cover is an open
        * book at every size now; its own short tier sits with it.) Settings
@@ -3603,19 +3727,26 @@
           /* The hint sits under the traveler, level with "set out": stacked
            * below the button it ran 30px past a 340px-tall iPhone and the
            * page bottom fell off the screen. */
+          /* "set out" stands under the traveler, beside the last row: under
+           * the rows it fell 30px past a 342px-tall iPhone and only its top
+           * edge showed, with nothing to say the page scrolled. */
           grid-template-areas:
             'kicker kicker'
             'fig copy'
             'fig rows'
-            'hint actions';
+            'actions rows'
+            'hint rows';
+          grid-template-rows: auto auto 1fr auto auto;
           column-gap: 18px;
+          /* The kicker sat on the frame's double rule (inset 19px). */
+          padding-top: 24px;
         }
         .cc-paper:has(.cc-fig) .cc-kicker { grid-area: kicker; margin-bottom: 4px; }
         .cc-paper:has(.cc-fig) .cc-copy { grid-area: copy; margin: 0 auto 4px; }
         .cc-paper:has(.cc-fig) .cc-fig { grid-area: fig; align-self: center; margin: 0; }
         .cc-paper:has(.cc-fig) .cc-rows { grid-area: rows; width: 100%; margin: 0 auto 2px; }
-        .cc-paper:has(.cc-fig) .cc-actions { grid-area: actions; }
-        .cc-paper:has(.cc-fig) .cc-hint { grid-area: hint; align-self: center; padding-top: 0; }
+        .cc-paper:has(.cc-fig) .cc-actions { grid-area: actions; align-self: end; margin-top: 4px; }
+        .cc-paper:has(.cc-fig) .cc-hint { grid-area: hint; align-self: start; padding-top: 2px; }
       }
 
       /* ---- the HUD in the hand ----
@@ -3897,6 +4028,42 @@
           cursor: pointer;
         }
         #sidewayspin .sw-phone-small { border-color: rgba(242, 230, 208, 0.9); }
+        /* The first ask: a scrap of the journal's paper tucked beside the
+         * top of the pad's column, in Nani's hand (above the column it sat on
+         * the errand chip whenever the chip stepped down off a face). The tap
+         * that raised it walked; only a tap on the scrap opens the card. It
+         * pulses once, then waits. */
+        #sidewaystab {
+          position: absolute;
+          right: calc(100% + 10px);
+          top: 2px;
+          pointer-events: auto;
+          touch-action: none;
+          -webkit-tap-highlight-color: transparent;
+          min-height: 40px;
+          padding: 6px 12px 5px;
+          background: linear-gradient(120deg, var(--paper), var(--paper-dark));
+          color: #7c2f18;
+          border: 1.5px solid var(--ink);
+          border-radius: 3px;
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+          font-family: var(--hand);
+          font-size: 17px;
+          line-height: 1.1;
+          white-space: nowrap;
+          transform: rotate(-1.5deg);
+          animation: sw-tab-in 1.4s ease-out 1;
+          cursor: pointer;
+        }
+        #sidewaystab[hidden] { display: none; }
+        #vpad.vp-quiet #sidewaystab { pointer-events: none; }
+        @keyframes sw-tab-in {
+          0% { opacity: 0; transform: rotate(-1.5deg) translateY(6px); }
+          25% { opacity: 1; transform: rotate(-1.5deg) translateY(0); }
+          55% { transform: rotate(-1.5deg) scale(1.08); }
+          100% { transform: rotate(-1.5deg) scale(1); }
+        }
+        body.reduce-motion #sidewaystab { animation: none; }
         .sw-pin-word { font-size: 9.5px; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }
         .sw-phone-small {
           width: 12px;
@@ -3954,7 +4121,7 @@
         <span>asking about the bread</span>
         <span>saying yes to soup</span>
       </div>
-      <p class="ld-slow">A slow road today. If nothing changes soon, a refresh usually helps.</p>
+      <p class="ld-slow">Still coming. Nani&rsquo;s pages are heavy.</p>
     </div>
     <script>
       // Plain script, ahead of the game's module: if the game never gets far
@@ -3963,10 +4130,12 @@
       // bowl steaming forever. The game sets window.__soupBooted once a real
       // frame has drawn; it calls window.__soupFail when it gives up itself.
       (function () {
+        var failed = false;
         function fail(why) {
           if (window.__soupBooted) return;
           var p = document.querySelector('#loader .ld-slow');
           if (!p) return;
+          failed = true;
           // A later, better reason may replace an earlier one.
           p.textContent =
             'The game could not start in this browser' + (why ? ' (' + why + ')' : '') +
@@ -3977,6 +4146,47 @@
           p.style.color = '#e6d7bb';
         }
         window.__soupFail = fail;
+
+        // The thread of the wait, spooled to what has really arrived: this
+        // page, every module of the game, the stage, the first frame. It
+        // creeps at most part of the way toward the next mark, never past
+        // it, so a stalled road shows a stalled thread.
+        var band = document.querySelector('#loader .ld-band i');
+        var slow = document.querySelector('#loader .ld-slow');
+        var MARKS = [0.12, 0.55, 0.8, 1];
+        var reached = MARKS[0];
+        var shown = 0;
+        var heardAt = Date.now(); // the last time anything at all arrived
+        window.__soupStep = function (f) {
+          if (f > reached) reached = f;
+          heardAt = Date.now();
+        };
+        try {
+          new PerformanceObserver(function () { heardAt = Date.now(); }).observe({ type: 'resource', buffered: true });
+        } catch (e) {
+          // An old browser: the milestones alone keep the thread honest.
+        }
+        function nextMark(f) {
+          for (var i = 0; i < MARKS.length; i++) if (MARKS[i] > f + 1e-6) return MARKS[i];
+          return 1;
+        }
+        var spool = setInterval(function () {
+          if (window.__soupBooted) {
+            if (band) band.style.width = '100%';
+            return clearInterval(spool);
+          }
+          var cap = reached + (nextMark(reached) - reached) * 0.7;
+          shown = Math.max(shown, reached);
+          shown += (cap - shown) * 0.05;
+          if (band) band.style.width = (shown * 100).toFixed(1) + '%';
+          // A road still delivering is only slow; asking for a refresh there
+          // starts the whole download again. Only a silent road gets that line.
+          if (slow && !failed) {
+            slow.textContent = Date.now() - heardAt > 8000
+              ? 'A slow road today. Nothing has arrived for a while; a refresh usually helps.'
+              : 'Still coming. Nani\u2019s pages are heavy.';
+          }
+        }, 250);
         function soon(why) {
           setTimeout(function () { fail(why); }, 3000);
         }

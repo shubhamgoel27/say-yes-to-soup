@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { offerDue } from '../src/ui/responsive';
 
 /**
@@ -29,5 +30,31 @@ describe('the sideways offer', () => {
     assert.equal(offerDue({ ...base, offerShowing: true }), false);
     assert.equal(offerDue({ ...base, lockActive: true }), false);
     assert.equal(offerDue({ ...base, fullscreen: true }), false);
+  });
+});
+
+/**
+ * The first natural tap in the world used to open the card and end there,
+ * so the player's first step was spent on a modal (phone lens r1, #5). The
+ * tap now walks; the offer waits in a small tab that opens the card only
+ * when tapped itself.
+ */
+describe('the first upright tap is the player\'s', () => {
+  const src = readFileSync('src/ui/responsive.ts', 'utf8');
+  const body = (name: string) => {
+    const at = src.indexOf(`function ${name}(`);
+    assert.ok(at >= 0, name);
+    return src.slice(at, src.indexOf('\n}\n', at));
+  };
+
+  it('the gesture that earns the offer is never swallowed', () => {
+    assert.doesNotMatch(body('onGesture'), /swallowGesture|showOffer/);
+    assert.match(body('onGesture'), /showTab\(\)/);
+  });
+
+  it('only a tap on the tab opens the card, and its touch ends there', () => {
+    const tab = body('ensureTab');
+    assert.match(tab, /swallowGesture\(e\)/);
+    assert.match(tab, /showOffer\(\)/);
   });
 });

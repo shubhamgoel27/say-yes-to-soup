@@ -3,6 +3,7 @@ import type { AudioBus } from '../../engine/audio';
 import { surface, rect, rr, oval, dot, vgrad, shade, glowSpot, softShadow, Rng, type Surface } from '../../art/pix';
 import { Scene, mountScene, easeInCubic, easeOutCubic, wobble, calm } from './scene';
 import { RUN, coach, freshRun } from './run';
+import { type PointPhase, nearestWithin } from './point';
 
 /**
  * The highlands' hands-on verb: the watia earth oven, built with Justina at
@@ -438,20 +439,20 @@ function meterCv(): Surface {
 }
 
 const WATIA_LEGEND = [
-  { keys: ['up', 'down'], does: 'choose a clod from the pile' },
-  { keys: ['left', 'right'], does: 'choose a gap in the dome' },
-  { keys: ['space'], does: 'set the clod in it' },
+  { keys: ['up', 'down'], does: 'choose a clod from the pile', touch: 'touch a clod on the pile to lift it' },
+  { keys: ['left', 'right'], does: 'choose a gap in the dome', touch: 'then touch a gap, or drag the clod into it' },
+  { keys: ['space'], does: 'set the clod in it', touch: null },
 ] as const;
 const WATIA_LEGEND_HARD = [
-  { keys: ['left', 'right'], does: 'choose a gap in the dome' },
-  { keys: ['space'], does: 'set the clod in it' },
+  { keys: ['left', 'right'], does: 'choose a gap in the dome', touch: 'touch a gap in the dome to set a clod in it' },
+  { keys: ['space'], does: 'set the clod in it', touch: null },
 ] as const;
 /** The verbs change as the oven does; the legend follows them. */
-const FIRE_LEGEND = [{ keys: ['space'], does: 'feed the fire, one press a heartbeat' }] as const;
-const COLLAPSE_LEGEND = [{ keys: ['space'], does: 'bring the dome down on the papas' }] as const;
+const FIRE_LEGEND = [{ keys: ['space'], does: 'feed the fire, one press a heartbeat', touch: 'tap the oven to feed the fire, one tap a heartbeat' }] as const;
+const COLLAPSE_LEGEND = [{ keys: ['space'], does: 'bring the dome down on the papas', touch: 'tap to bring the dome down on the papas' }] as const;
 const DIG_LEGEND = [
-  { keys: ['left', 'right'], does: 'choose a spot in the heap' },
-  { keys: ['space'], does: 'dig where the steam leaks' },
+  { keys: ['left', 'right'], does: 'choose a spot in the heap', touch: 'touch the heap where the steam leaks to dig' },
+  { keys: ['space'], does: 'dig where the steam leaks', touch: null },
 ] as const;
 const DONE_LEGEND = [{ keys: ['space'], does: 'go on' }] as const;
 
@@ -878,6 +879,61 @@ export class WatiaPanel {
       this.onDone = null;
       done?.();
     }
+  }
+
+  /**
+   * On glass the finger is the cursor: touch a gap in the dome and lifting
+   * sets the clod in it (Space's rules, hard telling's footings and all);
+   * touch the heap where it steams and lifting digs there. While the fire
+   * or the collapse wants a beat, a touch anywhere on the scene is Space,
+   * landing on the touch, as a heartbeat should. A finished oven answers
+   * the compass.
+   */
+  onPoint(u: number, v: number, phase: PointPhase): boolean {
+    const x = u * this.scene.W;
+    const y = v * this.scene.H;
+    const stage = this.phase;
+    if (stage === 'fire' || stage === 'collapse' || stage === 'heap') {
+      if (phase === 'down') this.onAction();
+      return true;
+    }
+    if (stage === 'stack') {
+      // The story's pile: touch a clod to lift it, then a gap; or carry it
+      // there and let go over the gap.
+      const onPile = this.hard ? -1 : nearestWithin(this.pile.map((_, j) => this.pileAt(j)), x, y, 22);
+      if (phase === 'down') {
+        this.carrying = onPile >= 0;
+        if (this.carrying) {
+          if (onPile !== this.pick) this.audio.select();
+          this.pick = onPile;
+          return true;
+        }
+      }
+      const i = nearestWithin(SLOTS.map((_, k) => slotPx(k)), x, y, 60);
+      if (phase === 'down' && i < 0) return false;
+      if (i >= 0) this.cursor = i;
+      if (phase === 'up') {
+        if (i >= 0) this.onAction();
+        this.carrying = false;
+      }
+      return true;
+    }
+    if (stage === 'dig') {
+      const k = nearestWithin(DIG_ORDER.map((_, j) => digPx(j)), x, y, 45);
+      if (phase === 'down' && k < 0) return false;
+      if (k >= 0) this.digCur = k;
+      if (phase === 'up' && k >= 0) this.onAction();
+      return true;
+    }
+    return false;
+  }
+
+  /** A finger lifted a clod off the pile and has not let go yet. */
+  private carrying = false;
+
+  /** Where the j-th clod waits on Justina's pile (paintPile draws it there). */
+  private pileAt(j: number): { x: number; y: number } {
+    return { x: PILE_X + j * PILE_DX - ((this.pile.length - 1) * PILE_DX) / 2, y: PILE_Y };
   }
 
   /** End a hard run short: record the lesson, cool the scene, wait for Space. */

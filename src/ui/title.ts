@@ -897,6 +897,58 @@ const CC_HAIR_ROW = 2;
 /** The flyleaf's name filter; see cleanName. */
 export const ccClean = cleanName;
 
+/**
+ * A phone lying down is about 340px tall and its keyboard takes the lower
+ * half: the name field and "write it down" sat under the keys. While the
+ * pen is in hand on a short touch screen, the page slides up until the
+ * line to sign sits in the top fifth (the question above it has been read),
+ * and settles back when the keyboard goes. `translate`, not `transform`, so
+ * the page's own opening animation composes with it.
+ */
+export function liftFor(fieldTop: number, roomH: number): number {
+  return Math.min(0, Math.round(roomH * 0.2 - fieldTop));
+}
+
+function liftOverKeyboard(input: HTMLInputElement, paper: HTMLElement | null): void {
+  if (!paper || !COARSE || window.innerHeight >= 500) return;
+  paper.style.transition = 'translate 0.25s ease';
+  input.addEventListener('focus', () => {
+    paper.style.translate = '';
+    const lift = liftFor(input.getBoundingClientRect().top, window.innerHeight);
+    paper.style.translate = lift ? `0 ${lift}px` : '';
+  });
+  input.addEventListener('blur', () => {
+    paper.style.translate = '';
+  });
+}
+
+/**
+ * A click counts only if its press began on this card. A finger's tap acts
+ * on pointerdown, and the browser still sends its click after the lift, to
+ * whatever is under the finger by then: upright, the tap on "Begin the
+ * journey" landed that click on "write it down" and signed a blank name
+ * before the card was ever read. A clock cannot tell them apart (a resting
+ * finger lifts late); where the press began can.
+ */
+export class PressGate {
+  private pressed = false;
+
+  /** The card appeared: nothing pressed on it yet. */
+  shown(): void {
+    this.pressed = false;
+  }
+
+  /** A press began on the card. */
+  press(): void {
+    this.pressed = true;
+  }
+
+  /** Whether a click now belongs to a press made on the card. */
+  get allows(): boolean {
+    return this.pressed;
+  }
+}
+
 export class NamingCard {
   private step: 1 | 2 = 1;
   private row = 0;
@@ -908,8 +960,10 @@ export class NamingCard {
   private sheetBare = false;
   private raf = 0;
   private animT = 0;
+  private gate = new PressGate();
 
   constructor(private root: HTMLElement) {
+    this.root.addEventListener('pointerdown', () => this.gate.press(), true);
     this.root.addEventListener('click', this.onClick);
   }
 
@@ -927,6 +981,7 @@ export class NamingCard {
     this.idx = [0, 0, 0, 0];
     this.name = '';
     this.root.hidden = false;
+    this.gate.shown();
     // Capture phase, so the game's own window listener never sees these keys:
     // the world's input rests while a pen is in the player's hand.
     window.addEventListener('keydown', this.onKey, true);
@@ -1019,6 +1074,8 @@ export class NamingCard {
 
   private onClick = (e: MouseEvent) => {
     if (!this.isOpen) return;
+    // The echo of the tap that opened the card (PressGate).
+    if (!this.gate.allows) return;
     const t = e.target as HTMLElement;
     const arr = t.closest<HTMLElement>('.cc-arr');
     if (arr) {
@@ -1114,7 +1171,8 @@ export class NamingCard {
           <p class="cc-copy">Nani left the flyleaf blank for you. What do the villages call you?</p>
           <div class="cc-belongs">this journal belongs to</div>
           <input class="cc-input" type="text" maxlength="${NAME_MAX}" spellcheck="false"
-            autocomplete="off" placeholder="traveler" aria-label="your name" />
+            autocomplete="off" autocapitalize="words" autocorrect="off" enterkeyhint="done"
+            placeholder="traveler" aria-label="your name" />
           <div class="cc-actions"><button class="cc-btn" type="button">write it down</button></div>
           <div class="cc-hint">${keysOrTaps(
             'leave it blank and you are &ldquo;traveler&rdquo; &middot; Enter writes it in &middot; Esc back',
@@ -1138,6 +1196,7 @@ export class NamingCard {
           tidy();
         });
         input.addEventListener('compositionend', tidy);
+        liftOverKeyboard(input, this.root.querySelector<HTMLElement>('.cc-paper'));
         input.focus();
       }
       return;

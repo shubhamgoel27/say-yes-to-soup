@@ -230,6 +230,8 @@ export type GamePanel = {
   open(onDone: () => void): void;
   onDir(dir: 'up' | 'down' | 'left' | 'right'): void;
   onAction(): void;
+  /** Optional: a finger on the panel's art (src/ui/games/point.ts). */
+  onPoint?(u: number, v: number, phase: 'down' | 'move' | 'up'): boolean;
   /**
    * Optional: told every frame whether the action key is held down, for a
    * panel whose verb is a lean rather than a tap. A press still arrives as

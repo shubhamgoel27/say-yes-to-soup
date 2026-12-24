@@ -30,7 +30,10 @@ import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
 import { AlbumUI, PHOTOS } from './ui/album';
 import { RUN, everyStar, freshRun, owed, takeCoach, tickPanels, verdictFor } from './ui/games/run';
-import { capUnder } from './ui/games/scene';
+import { type KeyGlyph, capUnder } from './ui/games/scene';
+import { type Pointable, routePoint } from './ui/games/point';
+import { attachHaptics } from './ui/haptic';
+import { homeBarLift, safeBottom } from './ui/insets';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
 import { chipHolds } from './ui/taskpage';
@@ -94,6 +97,9 @@ const $ = (id: string) => {
 // The Canvas2D composer now paints into an offscreen buffer; PixiJS presents
 // it with lighting, bloom, and shimmer-free zoom on top.
 const worldCanvas = $('game') as HTMLCanvasElement;
+// The loader's thread spools to real milestones, never ahead of them.
+const bootStep = (f: number) => (window as BootWindow).__soupStep?.(f);
+bootStep(0.55); // every module has arrived and run
 console.info('[soup] boot: world composer');
 const renderer = new Renderer(worldCanvas, REGION_MAPS);
 console.info('[soup] boot: gpu stage');
@@ -101,11 +107,13 @@ const stage = PixiStage.create(worldCanvas, $('frame'));
 // The frame turns with the screen (an upright phone gets an upright frame).
 stage.onViewChange(() => renderer.resizeView());
 console.info('[soup] boot: stage ready');
+bootStep(0.8);
 const debugEl = $('debug') as HTMLPreElement;
 const input = new Input();
 input.attach();
 const dev = new DevBridge();
 const audio = new AudioBus();
+attachHaptics(audio); // a dig, a page, a finished game: felt as well as heard
 
 // Browsers require a user gesture before audio. Every gesture, not only the
 // first: iOS parks the context ("interrupted") when the tab goes to the
@@ -6364,6 +6372,7 @@ function update(dt: number) {
     const [ppx, ppy] = endFocus(rpx, rpy);
     camera.follow(ppx, ppy, map.w, map.h, 1 - endFrameK());
     fitCameraToCrop(ppx, ppy);
+    clearHomeBar(ppy);
     liftForWords(dt);
     frameSitting(dt);
     updateRosaCall(dt);
@@ -6655,6 +6664,16 @@ function worldToScreen(wx: number, wy: number): [number, number] {
  * desktops the crop is zero and this never fires; the threshold also spares
  * mild ratios (16:10, 21:9) so their camera lead stays exactly as it was.
  */
+/**
+ * At a map's south edge the camera stops and the traveler's feet stood
+ * under a phone's home indicator. The view rises past the edge (into the
+ * frame's own dark margin) just enough to keep them clear. Zero on a desk.
+ */
+function clearHomeBar(py: number) {
+  const lift = homeBarLift(worldToScreen(0, py + TILE)[1], window.innerHeight, safeBottom());
+  if (lift > 0) camera.y += lift / viewScale();
+}
+
 function fitCameraToCrop(tx: number, ty: number) {
   const s = viewScale();
   const cropX = (VIEW_W - window.innerWidth / s) / 2;
@@ -6847,6 +6866,19 @@ function fitCameraToCrop(tx: number, ty: number) {
       }
       .vp-act { width: 60px; height: 60px; }
       .vp-small { width: 44px; height: 44px; }
+      /* Half of a short room is a strip: the hint ring sat above it, and a
+       * thumb resting in the ring landed outside the corner it teaches. */
+      .vp-stick { height: min(85vh, 300px); }
+    }
+    /* A minigame owns the middle: the journal and the thread wait for the
+     * world (they sat on the panel's legend), and the stick keeps to the
+     * margin the panel leaves it, so a finger on the art reaches the art. */
+    #vpad.vp-game [data-act="journal"], #vpad.vp-game [data-act="thread"] { display: none; }
+    @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+      #vpad.vp-game .vp-stick { width: calc(env(safe-area-inset-left, 0px) + 92px); height: 100%; }
+    }
+    @media (pointer: coarse) and (hover: none) and (orientation: portrait) and (max-width: 600px) {
+      #vpad.vp-game .vp-stick { height: calc(130px + env(safe-area-inset-bottom, 0px)); }
     }
   `;
   document.head.appendChild(style);
@@ -7479,9 +7511,29 @@ journalRoot.addEventListener('wheel', (e) => journalUI.onWheel(e), { passive: fa
 // Down and the loom was unplayable by pointer. Now the card is a compass:
 // whichever edge band the click lands in wins by depth, the middle acts.
 
+/** The action stays held (input.actionHeld) until this touch lifts. */
+function holdUntilLift(el: HTMLElement, e: PointerEvent) {
+  if (e.pointerType !== 'touch') return;
+  const id = e.pointerId;
+  input.holdAction(id, true);
+  try {
+    el.setPointerCapture(id);
+  } catch {
+    // Synthetic events carry no active pointer; the lift still finds us.
+  }
+  const lift = (ev: PointerEvent) => {
+    if (ev.pointerId !== id) return;
+    input.holdAction(id, false);
+    window.removeEventListener('pointerup', lift, true);
+    window.removeEventListener('pointercancel', lift, true);
+  };
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+}
+
 function attachPanelPointer(
   root: HTMLElement,
-  panel: { readonly isOpen: boolean; onDir(d: Dir): void; onAction(): void },
+  panel: { readonly isOpen: boolean; onDir(d: Dir): void; onAction(): void } & Pointable,
 ) {
   root.addEventListener('pointerdown', (e) => {
     if (!panel.isOpen || e.button !== 0) return;
@@ -7491,13 +7543,23 @@ function attachPanelPointer(
     // the gold (or play a card behind "Keep at it"). Only the card answers.
     if (uiCardOpen()) return;
     // A painted key cap is a button: it presses its own key, whatever
-    // third of the card it sits in.
-    const cap = capUnder(root, e.clientX, e.clientY);
+    // third of the card it sits in. So is a cap in the legend row, under
+    // a finger (a desk's mouse keeps the compass there, as it always had).
+    const keyEl =
+      e.pointerType === 'touch' ? ((e.target as Element | null)?.closest?.('[data-key]') as HTMLElement | null) : null;
+    const cap = (keyEl?.dataset.key as KeyGlyph | undefined) ?? capUnder(root, e.clientX, e.clientY);
     if (cap) {
       if (cap !== 'space') panel.onDir(cap);
-      else if (!panelResting(panel)) panel.onAction();
+      else if (!panelResting(panel)) {
+        panel.onAction();
+        if ('hold' in panel) holdUntilLift(root, e);
+      }
+      // A finger that sets out from a cap and keeps going is a gesture.
+      routePoint(root, panel, e, true);
       return;
     }
+    // A finger on the art goes where it touched, when the panel listens.
+    if (!panelResting(panel) && routePoint(root, panel, e)) return;
     const card = root.querySelector('.w-panel') ?? root;
     const r = card.getBoundingClientRect();
     const fromLeft = (e.clientX - r.left) / r.width;
@@ -7506,7 +7568,11 @@ function attachPanelPointer(
     const dy = fromTop - 0.5;
     const EDGE = 1 / 6; // beyond a third from center in either axis steers
     if (Math.abs(dx) < EDGE + 0.0 && Math.abs(dy) < EDGE) {
-      if (!panelResting(panel)) panel.onAction();
+      if (!panelResting(panel)) {
+        panel.onAction();
+        // On glass, a finger left on a lean game's art keeps leaning.
+        if (e.pointerType === 'touch' && 'hold' in panel) holdUntilLift(root, e);
+      }
       return;
     }
     if (Math.abs(dx) >= Math.abs(dy)) panel.onDir(dx < 0 ? 'left' : 'right');
@@ -7652,6 +7718,8 @@ for (const btn of vpad.querySelectorAll<HTMLElement>('.vp-b')) {
       input.holdDir(dir);
     } else if (act === 'action') {
       input.injectAction();
+      // A thumb resting on the star is a held Space (the hotteok press).
+      holdUntilLift(btn, e);
     } else if (act === 'journal') {
       input.injectJournal();
     } else if (act === 'pause') {
@@ -7990,7 +8058,7 @@ dev.attachCommands((frames) => {
   render();
 });
 
-type BootWindow = Window & { __soupBooted?: boolean; __soupFail?: (why: string) => void };
+type BootWindow = Window & { __soupBooted?: boolean; __soupFail?: (why: string) => void; __soupStep?: (f: number) => void };
 stage.onGiveUp = () => {
   const w = window as BootWindow;
   if (!w.__soupBooted) w.__soupFail?.('the graphics would not start');

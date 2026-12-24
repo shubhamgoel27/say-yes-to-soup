@@ -18,7 +18,7 @@ function fakeChip() {
     el: {
       classList: {
         add: (c: string) => void classes.add(c),
-        remove: (c: string) => void classes.delete(c),
+        remove: (...cs: string[]) => cs.forEach((c) => classes.delete(c)),
         contains: (c: string) => classes.has(c),
       },
     } as unknown as HTMLElement,
@@ -121,5 +121,46 @@ describe('the HUD grows on wide screens and only there', () => {
     assert.equal(uiScaleFor(2560, 1440), 1.7);
     assert.equal(uiScaleFor(3840, 2160), 1.7);
     assert.ok(uiScaleFor(1600, 1000) > 1 && uiScaleFor(1600, 1000) < 1.35);
+  });
+});
+
+/**
+ * The flyleaf on a phone lying down (phone lens r1, #8): the keyboard takes
+ * the lower half of a 342px screen, and the name field sat at y 175.
+ */
+describe('the line to sign rises above the keyboard', () => {
+  it('slides the page up until the field sits in the top fifth', async () => {
+    const { liftFor } = await import('../src/ui/title');
+    assert.equal(liftFor(175, 342), Math.round(342 * 0.2 - 175));
+    assert.ok(175 + liftFor(175, 342) <= 342 * 0.45, 'clear of a landscape keyboard');
+  });
+
+  it('never pushes a field that is already high enough down', async () => {
+    const { liftFor } = await import('../src/ui/title');
+    assert.equal(liftFor(40, 342), 0);
+  });
+});
+
+/** The notch and the home bar (phone lens r1, #10). */
+describe('the traveler stands clear of the home indicator', () => {
+  it('rises only as far as the feet need', async () => {
+    const { homeBarLift } = await import('../src/ui/insets');
+    assert.equal(homeBarLift(300, 342, 21), 0, 'well clear');
+    assert.equal(homeBarLift(330, 342, 21), 330 - (342 - 21 - 4));
+    assert.equal(homeBarLift(340, 342, 0), 0, 'a desk has no home bar');
+  });
+});
+
+/** Upright, the tap on "Begin the journey" echoed as a click on "write it down". */
+describe('the flyleaf ignores the echo of the tap that opened it', () => {
+  it('a click with no press on the card is the echo; a press then a click is a tap', async () => {
+    const { PressGate } = await import('../src/ui/title');
+    const g = new PressGate();
+    g.shown();
+    assert.equal(g.allows, false, 'however late the lift comes');
+    g.press();
+    assert.equal(g.allows, true);
+    g.shown();
+    assert.equal(g.allows, false, 'a fresh card starts unpressed');
   });
 });

@@ -3,6 +3,7 @@ import type { AudioBus } from '../../engine/audio';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, PressMarks, offBy, calm } from './scene';
 import { crowd } from './scene';
 import { RUN, coach, freshRun, tip } from './run';
+import { AxisStrokes, type PointPhase, Touch } from './point';
 import { Rng, dot, oval, rr, shade, surface, vgrad, softShadow } from '../../art/pix';
 
 /**
@@ -1920,9 +1921,9 @@ const FLOCK: [number, number, number][] = [
 ];
 
 const KITE_LEGEND = [
-  { keys: ['up'], does: 'kheench, pull, when the line is taut' },
-  { keys: ['down'], does: 'dheel, slack, for gusts and birds' },
-  { keys: ['space'], does: 'launch, and go again' },
+  { keys: ['up'], does: 'kheench, pull, when the line is taut', touch: 'draw a finger down the sky: kheench, when the line is taut' },
+  { keys: ['down'], does: 'dheel, slack, for gusts and birds', touch: 'push up, or touch and let go: dheel, for gusts and birds' },
+  { keys: ['space'], does: 'launch, and go again', touch: 'tap the sky to launch, and to go again' },
 ] as const;
 
 export class PatangPanel {
@@ -2601,6 +2602,50 @@ export class PatangPanel {
    * patangs given to the sky, flocks pulled through. A careless flight that
    * still won is not told it was clean.
    */
+  // ---- the finger (point.ts): the dor in the hand ----
+  private dorFinger = new Touch();
+  private dorStrokes = new AxisStrokes(22);
+  private dorStroked = false;
+
+  /**
+   * On glass the sky is the charkhi. Drawing the finger down pulls the dor
+   * toward you, one kheench a stroke; pushing it up, or simply resting a
+   * finger and letting go, is dheel. The same Up and Down the keys send,
+   * so the same taut line, gusts and pigeons judge them. Between duels a
+   * touch goes on; the end answers the compass.
+   */
+  onPoint(u: number, v: number, phase: PointPhase): boolean {
+    const sc = this.scene;
+    if (!sc) return false;
+    const x = u * sc.W;
+    const y = v * sc.H;
+    if (phase === 'down') {
+      if (this.phase === 'duel') {
+        this.dorFinger.begin(x, y);
+        this.dorStrokes.begin(y);
+        this.dorStroked = false;
+        return true;
+      }
+      if (this.phase === 'launch' || this.phase === 'cut' || this.phase === 'between' || this.phase === 'storm') {
+        this.onAction();
+        return true;
+      }
+      return false;
+    }
+    if (this.phase !== 'duel') return true;
+    this.dorFinger.move(x, y);
+    if (phase === 'move') {
+      const n = this.dorStrokes.move(y);
+      if (n !== 0) {
+        this.dorStroked = true;
+        this.onDir(n > 0 ? 'up' : 'down');
+      }
+    } else if (!this.dorStroked && this.dorFinger.tapped) {
+      this.onDir('down');
+    }
+    return true;
+  }
+
   private verdict(): string {
     const pulled = this.faults.pigeon;
     if (this.lost === 0 && pulled === 0) return 'Yusuf: "No birds pulled, no patang lost. Acceptable."';
@@ -3127,6 +3172,13 @@ export class LetGoPanel {
 
   onDir(_dir: Dir) {
     // Nothing to steer: this one is only watched.
+  }
+
+  /** On glass a touch anywhere on the sky is Space; the end answers the compass. */
+  onPoint(_u: number, _v: number, phase: 'down' | 'move' | 'up'): boolean {
+    if (this.phase === 'done') return false;
+    if (phase === 'down') this.onAction();
+    return true;
   }
 
   onAction() {

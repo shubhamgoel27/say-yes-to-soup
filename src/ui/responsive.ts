@@ -10,9 +10,12 @@
  * wide, so phones are still steered sideways, firmly but kindly:
  *
  * - On the first natural tap in the world while upright (never on the
- *   cover or a card, whose taps are spoken for), a journal card offers to
- *   lay the journal sideways, once a session. Upright stays playable either
- *   way: one policy on every phone.
+ *   cover or a card, whose taps are spoken for), the tap walks as it meant
+ *   to, and a small paper tab in the pad's column says Nani drew her pages
+ *   wide. Only a tap on the tab opens the card that offers to lay the
+ *   journal sideways, once a session. The card used to answer that first
+ *   tap itself, so the player's first step in the world was a modal.
+ *   Upright stays playable either way: one policy on every phone.
  * - Where the browser can lock orientation (Android, mostly), accepting goes
  *   fullscreen and locks landscape, and a decline leaves a small pin at the
  *   top of the pad's button column instead.
@@ -336,6 +339,10 @@ let pinHost: HTMLElement | null = null;
 let offerEl: HTMLElement | null = null;
 let offerKind: OfferKind | null = null;
 let pinEl: HTMLButtonElement | null = null;
+let tabEl: HTMLButtonElement | null = null;
+let tabTimer: ReturnType<typeof setTimeout> | null = null;
+/** How long the tab waits for a tap before it folds away (and counts as a decline). */
+export const TAB_MS = 10000;
 
 // ---------------------------------------------------------------------------
 // DOM builders. Everything mounts hidden and only ever on a phone.
@@ -434,6 +441,48 @@ function ensurePin(): HTMLButtonElement {
   return pin;
 }
 
+/**
+ * The first ask: a paper tab at the top of the pad's column, in Nani's
+ * hand. It pulses once, opens the card only if tapped, and folds away by
+ * itself, which counts as the session's one decline.
+ */
+function ensureTab(): HTMLButtonElement {
+  if (tabEl) return tabEl;
+  const tab = document.createElement('button');
+  tab.type = 'button';
+  tab.id = 'sidewaystab';
+  tab.className = 'sw-tab';
+  tab.hidden = true;
+  tab.setAttribute('aria-label', 'The journal reads best sideways');
+  tab.textContent = '\u21bb Nani drew her pages wide';
+  tab.addEventListener('pointerdown', (e) => {
+    // The whole touch is the tab's: its lift and click must not land on the
+    // card that opens under the finger, nor walk the world beneath.
+    swallowGesture(e);
+    hideTab();
+    showOffer();
+  });
+  if (pinHost) pinHost.prepend(tab);
+  else document.body.appendChild(tab);
+  tabEl = tab;
+  return tab;
+}
+
+function showTab(): void {
+  const tab = ensureTab();
+  tab.hidden = false;
+  if (tabTimer) clearTimeout(tabTimer);
+  tabTimer = setTimeout(() => {
+    if (tabEl && !tabEl.hidden) declineOffer();
+  }, TAB_MS);
+}
+
+function hideTab(): void {
+  if (tabTimer) clearTimeout(tabTimer);
+  tabTimer = null;
+  if (tabEl) tabEl.hidden = true;
+}
+
 // ---------------------------------------------------------------------------
 // Offer path (browsers that can lock orientation).
 // ---------------------------------------------------------------------------
@@ -448,6 +497,7 @@ function hideOffer(): void {
 
 function declineOffer(): void {
   hideOffer();
+  hideTab();
   declines += 1;
   writeDeclines(declines);
   syncPin();
@@ -514,24 +564,20 @@ function offerEligible(): boolean {
     declines,
     lockActive,
     fullscreen: !!document.fullscreenElement,
-    offerShowing: !!offerEl && !offerEl.hidden,
+    offerShowing: (!!offerEl && !offerEl.hidden) || (!!tabEl && !tabEl.hidden),
     allowed: offerAllowed(),
   });
 }
 
 /**
- * A natural tap while upright is the invitation to offer. The card answers
- * that tap, so the tap ends here: left to run on, it landed on whatever the
- * title had under the finger (Credits, most often) and opened it behind the
- * card. Capture phase on window, so nothing beneath ever hears it.
+ * A natural tap while upright is the invitation to offer. The tap is the
+ * player's: it walks, talks, or reads whatever it meant to, and the offer
+ * waits in the tab beside the pad. Only a tap in the world counts (main.ts
+ * says when), so the cover and the cards never grow a tab.
  */
-function onGesture(e: PointerEvent): void {
-  if (offerEligible()) {
-    showOffer();
-    swallowGesture(e);
-  } else {
-    syncPin();
-  }
+function onGesture(_e: PointerEvent): void {
+  if (offerEligible()) showTab();
+  else syncPin();
 }
 
 /**
@@ -606,7 +652,10 @@ export function initRotateNudge(opts: { canOffer?: () => boolean; pinHost?: HTML
 
   const onOrientationSettled = (): void => {
     syncPin();
-    if (!inPortrait()) hideOffer();
+    if (!inPortrait()) {
+      hideOffer();
+      hideTab();
+    }
   };
 
   if (typeof matchMedia === 'function') {

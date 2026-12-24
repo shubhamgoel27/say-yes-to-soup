@@ -148,3 +148,19 @@ describe('held keys and an embedding page', () => {
     assert.equal(presses, 1);
   });
 });
+
+/** A touch screen has no Space to hold: a finger resting on the star (or on
+ * a lean game's art) stands in for it, until that finger lifts. */
+describe('a resting finger is a held action', () => {
+  it('holds while any touch rests, and lets go with each lift', () => {
+    const input = new Input();
+    assert.equal(input.actionHeld(), false);
+    input.holdAction(7, true);
+    input.holdAction(9, true);
+    assert.equal(input.actionHeld(), true);
+    input.holdAction(7, false);
+    assert.equal(input.actionHeld(), true, 'the other finger still rests');
+    input.holdAction(9, false);
+    assert.equal(input.actionHeld(), false);
+  });
+});
