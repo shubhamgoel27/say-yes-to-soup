@@ -182,9 +182,14 @@ describe('the traveler stands clear of the home indicator', () => {
 
 /** Upright, the tap on "Begin the journey" echoed as a click on "write it down". */
 describe('the flyleaf ignores the echo of the tap that opened it', () => {
-  it('a click within the echo window is dropped; a real tap after it is not', async () => {
-    const { CLICK_ECHO_MS, clickEchoes } = await import('../src/ui/title');
-    assert.equal(clickEchoes(1000, 1000 + 120), true);
-    assert.equal(clickEchoes(1000, 1000 + CLICK_ECHO_MS), false);
+  it('a click with no press on the card is the echo; a press then a click is a tap', async () => {
+    const { PressGate } = await import('../src/ui/title');
+    const g = new PressGate();
+    g.shown();
+    assert.equal(g.allows, false, 'however late the lift comes');
+    g.press();
+    assert.equal(g.allows, true);
+    g.shown();
+    assert.equal(g.allows, false, 'a fresh card starts unpressed');
   });
 });

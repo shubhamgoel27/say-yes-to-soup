@@ -917,10 +917,31 @@ function liftOverKeyboard(input: HTMLInputElement, paper: HTMLElement | null): v
   });
 }
 
-/** A click this soon after the card appeared is the echo of the tap that opened it. */
-export const CLICK_ECHO_MS = 450;
-export function clickEchoes(shownAt: number, now: number): boolean {
-  return now - shownAt < CLICK_ECHO_MS;
+/**
+ * A click counts only if its press began on this card. A finger's tap acts
+ * on pointerdown, and the browser still sends its click after the lift, to
+ * whatever is under the finger by then: upright, the tap on "Begin the
+ * journey" landed that click on "write it down" and signed a blank name
+ * before the card was ever read. A clock cannot tell them apart (a resting
+ * finger lifts late); where the press began can.
+ */
+export class PressGate {
+  private pressed = false;
+
+  /** The card appeared: nothing pressed on it yet. */
+  shown(): void {
+    this.pressed = false;
+  }
+
+  /** A press began on the card. */
+  press(): void {
+    this.pressed = true;
+  }
+
+  /** Whether a click now belongs to a press made on the card. */
+  get allows(): boolean {
+    return this.pressed;
+  }
 }
 
 export class NamingCard {
@@ -934,10 +955,10 @@ export class NamingCard {
   private sheetBare = false;
   private raf = 0;
   private animT = 0;
-  /** When the card last opened or turned a step (performance.now() ms). */
-  private shownAt = -Infinity;
+  private gate = new PressGate();
 
   constructor(private root: HTMLElement) {
+    this.root.addEventListener('pointerdown', () => this.gate.press(), true);
     this.root.addEventListener('click', this.onClick);
   }
 
@@ -955,7 +976,7 @@ export class NamingCard {
     this.idx = [0, 0, 0, 0];
     this.name = '';
     this.root.hidden = false;
-    this.shownAt = performance.now();
+    this.gate.shown();
     // Capture phase, so the game's own window listener never sees these keys:
     // the world's input rests while a pen is in the player's hand.
     window.addEventListener('keydown', this.onKey, true);
@@ -1048,11 +1069,8 @@ export class NamingCard {
 
   private onClick = (e: MouseEvent) => {
     if (!this.isOpen) return;
-    // A finger's tap acts on pointerdown, and the browser still sends its
-    // click after the lift, to whatever is under the finger by then. Upright,
-    // the tap on "Begin the journey" landed that click on "write it down"
-    // and signed a blank name before the card was ever read.
-    if (clickEchoes(this.shownAt, performance.now())) return;
+    // The echo of the tap that opened the card (PressGate).
+    if (!this.gate.allows) return;
     const t = e.target as HTMLElement;
     const arr = t.closest<HTMLElement>('.cc-arr');
     if (arr) {
