@@ -316,6 +316,8 @@ export const SICILY_NODES: NodeMap = {
       { text: 'Sunday. The table has grown two leaves and a church bench. Cousins appear like weather.' },
       { who: 'Nonna Concetta', text: 'Sit. You are new, so you are family. That is the arithmetic.' },
     ],
+    // The cousins come out of the lanes and take the benches (./staging.ts).
+    effects: ['set:c8.pranzo.table'],
     next: 'c8.pranzo.antipasti',
   },
   'c8.pranzo.antipasti': {
