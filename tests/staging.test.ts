@@ -416,7 +416,7 @@ describe('staging: the journal closes a chapter after its goodbye', () => {
     shionoura: 'c4.depart',
     busan: 'c5.sunhee.bye',
     kerala: 'c6.mariamma.blessing',
-    delhi: 'c11.yusuf.bye2',
+    delhi: 'c11.yusuf.five',
     zanzibar: 'c7.dawn.bench',
     sicily: 'c8.depart.horn',
     oaxaca: 'c9.bye',

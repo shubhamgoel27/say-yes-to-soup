@@ -73,7 +73,7 @@ export const DELHI_JOURNAL: JournalEntry[] = [
     script: 'परांठा',
     sub: 'Fried in ghee on the tawa, crisp shell, soft heart. The lane serves it the fixed old way: same four sides for every stuffing.',
     nani: 'I attempted to out-eat a parantha shop today. The shop won. The fourth parantha was banana. I lost with honor and a receipt.',
-    you: 'Kamla took my hands in hers to teach the rolling. Aloo forgives, mooli tests, rabri graduates. The customer went silent, which is the trophy.',
+    you: 'Kamla took my hands in hers to teach the rolling. Aloo forgives, rabri graduates. The customer went silent, which is the trophy.',
   },
   {
     id: 'dishes.jalebi',
@@ -314,7 +314,7 @@ export const DELHI_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c11.cook.start'], not: ['c11.cook.done'] },
-    text: 'Behind Kamla\'s tawa: roll even, seal gently, flip when the ghee sings. Aloo forgives, mooli tests, rabri graduates.',
+    text: 'Behind Kamla\'s tawa: roll even, seal gently, flip when the ghee sings. Aloo forgives, rabri graduates.',
     who: 'kamla',
   },
   {
