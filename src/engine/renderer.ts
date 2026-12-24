@@ -1114,8 +1114,8 @@ export class Renderer {
   private moodSpecs: Record<string, MoodPaint> = { ...BUILT_IN_MOODS };
 
   /** The current mood's light pass, baked the first time it is lit. Unknown moods light as warm. */
-  private atmosphere(): HTMLCanvasElement | null {
-    const name = Object.hasOwn(this.moodSpecs, this.mood) ? this.mood : 'warm';
+  private atmosphere(mood: Mood = this.mood): HTMLCanvasElement | null {
+    const name = Object.hasOwn(this.moodSpecs, mood) ? mood : 'warm';
     let cv = this.atmospheres.get(name);
     if (cv) {
       // Most recently lit last.
@@ -1161,6 +1161,16 @@ export class Renderer {
 
   setMood(mood: Mood) {
     this.mood = mood;
+  }
+
+  /**
+   * A second mood laid over the first by `k` (0..1): the light changing
+   * across a single map, the way La Bajada goes from puna gold to the
+   * coast's salt-white on the way down. Null or 0 for none.
+   */
+  private moodB: { mood: Mood; k: number } | null = null;
+  setMoodBlend(mood: Mood | null, k = 0) {
+    this.moodB = mood && k > 0.01 ? { mood, k: Math.min(1, k) } : null;
   }
 
   /** Set by the world when the sky is actually open, whatever the mood. */
@@ -2382,7 +2392,17 @@ export class Renderer {
     this.drawMotes(map, cam);
     this.drawWeather(map, cam);
     const atm = this.atmosphere();
-    if (atm) ctx.drawImage(atm, 0, 0);
+    const mb = this.moodB;
+    if (atm) {
+      if (mb) ctx.globalAlpha = 1 - mb.k;
+      ctx.drawImage(atm, 0, 0);
+    }
+    if (mb) {
+      const atmB = this.atmosphere(mb.mood);
+      ctx.globalAlpha = mb.k;
+      if (atmB) ctx.drawImage(atmB, 0, 0);
+      ctx.globalAlpha = 1;
+    }
 
   }
 

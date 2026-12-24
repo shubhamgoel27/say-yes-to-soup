@@ -1476,6 +1476,9 @@ export const NODES: NodeMap = {
   'ex.rock': {
     lines: [{ text: 'A boulder, sitting exactly where the glacier left it. It is not planning to move.' }],
   },
+  'ex.miradorseat': {
+    lines: [{ text: 'A slab of stone set flat on two others, facing west. Somebody meant to sit here more than once.' }],
+  },
   'ex.rock.bajada': {
     lines: [{ text: 'A boulder the hillside let go of, one wet year. It rolled this far, looked at the sea, and stopped.' }],
   },
@@ -1791,6 +1794,7 @@ export const EXAMINES: Record<string, ExamineArm[]> = {
   blocked: [{ node: 'ex.adobe' }],
   flower: [{ node: 'ex.flower' }],
   tuft: [{ node: 'ex.tuft', scope: 'home' }, { node: 'ex.tuft.away', scope: 'away' }],
+  miradorseat: [{ node: 'ex.miradorseat' }],
   rock: [
     { map: 'la-bajada', node: 'ex.rock.bajada' },
     { node: 'ex.rock', scope: 'home' },

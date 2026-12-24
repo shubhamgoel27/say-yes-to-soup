@@ -63,6 +63,7 @@ import { cheapestPath } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
 import { aimedAt } from './engine/aim';
 import { PETAL_LANE } from './content/oaxaca/map';
+import { BAJADA_NANI, BAJADA_SEAT, BAJADA_VIEW, bajadaDescent } from './content/dev/labajada';
 import { slideAround } from './engine/slide';
 import { claimPerches } from './engine/perch';
 import { ROUTE } from './content/route';
@@ -2725,6 +2726,7 @@ function updateShots(dt: number) {
   ringK = toward(ringK, map.id === 'village' && textbox.isOpen && /^c10\.(verdict|her\.)/.test(node), 1.4, 1.2);
   const laying = map.id === 'east-road' && node === 'c10.apacheta.lay';
   passK = toward(passK, laying && line >= STONE_LINE, 1.1, 1.0);
+  tickBajada(toward);
 
   // The vista runs while its line is up, and lets go the moment it is not.
   const onLine = laying && line === VISTA_LINE;
@@ -2768,9 +2770,37 @@ function updateShots(dt: number) {
   }
 }
 
+/**
+ * La Bajada, the descent between the Andes and the Pacific: the light and
+ * the band change on the way down (the coast's garúa laid over the puna's
+ * dust by how far down you are, the tune handed to the coast's region at
+ * the halfway seat), and sitting on the stone seat there the camera looks
+ * down to the first strip of sea while Nani says, once, what she did here.
+ */
+let seatK = 0;
+const SEAT_VIEW_PX: [number, number] = [BAJADA_VIEW[0] * TILE, BAJADA_VIEW[1] * TILE];
+function tickBajada(toward: (v: number, on: boolean, rateIn: number, rateOut: number) => number) {
+  const here = map.id === 'la-bajada';
+  const k = here ? bajadaDescent(player.renderPos()[1] / TILE) : 0;
+  renderer.setMoodBlend(here ? moodFor('la-caleta') : null, k * 0.85);
+  if (here) audio.setRegion(regionFor(k >= 0.5 ? 'la-caleta' : 'la-bajada'));
+  const [px, py] = player.occupies();
+  const onSeat =
+    here && sitting && Math.abs(px - BAJADA_SEAT[0]) + Math.abs(py - BAJADA_SEAT[1]) === 1;
+  seatK = toward(seatK, onSeat && sitTotal > 0.6, 0.9, 1.6);
+  if (onSeat && sitTotal > 2.4 && !state.has('bajada.nani')) {
+    state.set('bajada.nani');
+    showWhisper(BAJADA_NANI);
+  }
+}
+
 /** Where the ending points the camera, blended in from the player's own frame. */
 function endFocus(px: number, py: number): [number, number] {
   let [x, y] = lampFocus(px, py);
+  if (seatK > 0) {
+    x += (SEAT_VIEW_PX[0] - x) * seatK;
+    y += (SEAT_VIEW_PX[1] - y) * seatK;
+  }
   if (ringK > 0) {
     x += (RING_FOCUS[0] - x) * ringK;
     y += (RING_FOCUS[1] - y) * ringK;
@@ -2786,7 +2816,7 @@ function endFocus(px: number, py: number): [number, number] {
 
 /** How much of the frame the ending composes (the walk lookahead stands down by as much). */
 function endFrameK(): number {
-  return Math.max(frameK, ringK, passK);
+  return Math.max(frameK, ringK, passK, seatK);
 }
 
 /** The ending's zoom, or 0 when the camera is its own. */

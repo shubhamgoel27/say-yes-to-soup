@@ -390,6 +390,17 @@ export const ART: ChapterArt = {
     });
 
     // A lizard on a warm stone, working hard at nothing.
+    // La Bajada's stone seat: a worn slab laid on two smaller stones.
+    make('miradorseat', 1, (g, r) => {
+      softShadow(g, 32, 52, 22, 6, 0.22);
+      blob(g, 20, 48, 8, shade(PAL.stone, -0.12), r, 0.14);
+      blob(g, 44, 48, 8, shade(PAL.stone, -0.1), r, 0.14);
+      rr(g, 9, 34, 46, 12, 5, shade(PAL.stone, 0.06));
+      rr(g, 11, 34, 42, 4, 3, shade(PAL.stone, 0.2));
+      dot(g, 22, 39, 1.4, shade(PAL.stoneDark, 0.1));
+      dot(g, 40, 41, 1.1, shade(PAL.stoneDark, 0.05));
+    });
+
     make('lagarto', 2, (g, r) => {
       const x = 26 + r.int(10);
       const y = 36 + r.int(6);

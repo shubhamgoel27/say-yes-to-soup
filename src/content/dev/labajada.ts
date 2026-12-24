@@ -29,6 +29,26 @@ function onRoad(x: number, y: number): boolean {
   return false;
 }
 
+/**
+ * Halfway down, below the middle landing, a slab of stone set on two others
+ * by someone who meant to sit here more than once. Sitting on it the camera
+ * looks down past the last switchback to the first strip of sea (main.ts,
+ * the bajada block), and Nani, once, says what she did here in 1974.
+ */
+export const BAJADA_SEAT: [number, number] = [14, 11];
+/** Where the seat's view rests: the sea's first strip, under the cliff lip. */
+export const BAJADA_VIEW: [number, number] = [14, 18];
+export const BAJADA_NANI = 'Here I smelled the sea before I saw it.';
+
+/**
+ * How far down the descent a row is, 0 at the pass mouth to 1 at the
+ * landing: the air goes from puna gold to salt-white across it, and the
+ * band hands the tune from the charango to the coast's guitar at the seat.
+ */
+export function bajadaDescent(rowY: number): number {
+  return Math.max(0, Math.min(1, (rowY - 4) / 12));
+}
+
 /** Rows where an old terrace riser crosses the slope, between the road's legs. */
 const TERRACE_ROWS = [2, 7, 13];
 
@@ -52,6 +72,7 @@ function objectAt(x: number, y: number): string {
   const g = groundAt(x, y);
   // The board on the landing, so the way onward is a place and not a hunch.
   if (x === 18 && y === 17) return 'P';
+  if (x === BAJADA_SEAT[0] && y === BAJADA_SEAT[1]) return 'Q';
   // Apachetas along the descent, gaining a stone per traveler. They grow
   // taller the closer the road gets to the sea, as the loads get lighter.
   // The last one stands where the road hands you over, in time to be seen.
@@ -140,6 +161,7 @@ export const LA_BAJADA_MAP: MapData = {
     r: { t: 'rock', solid: true },
     a: { t: 'apachetita', solid: true },
     z: { t: 'lagarto' },
+    Q: { t: 'miradorseat', solid: true },
   },
   ground,
   objects,
