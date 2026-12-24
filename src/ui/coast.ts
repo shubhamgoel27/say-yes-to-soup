@@ -540,7 +540,6 @@ export class WavePanel {
         // "The village whoops": the village, on the sand behind the horse.
         if (this.scene && (this.hard || this.set !== 1)) {
           crowd(this.scene, { x0: 558, x1: 638, y: 250, n: 5, height: 30, delay: 0.3 });
-          crowd(this.scene, { x0: 368, x1: 404, y: 270, n: 2, height: 30, delay: 0.45 });
         }
         this.hint =
           !this.hard && this.set === 1

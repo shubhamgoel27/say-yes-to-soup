@@ -1271,17 +1271,29 @@ function hand(
   g.moveTo(hx - side * 30, hy - 2);
   g.lineTo(hx - side * 22, hy + 14);
   g.stroke();
-  g.fillStyle = spec.skin ?? '#b98663';
+  // A flat palm, four fingers spread toward the middle of the table, a thumb.
+  const skin = spec.skin ?? '#b98663';
+  g.fillStyle = 'rgba(20,12,6,0.28)';
   g.beginPath();
-  g.ellipse(hx, hy + 2, 17, 9, side * 0.12, 0, Math.PI * 2);
+  g.ellipse(hx + side * 4, hy + 8, 26, 9, 0, 0, Math.PI * 2);
   g.fill();
-  g.strokeStyle = 'rgba(70,40,24,0.55)';
-  g.lineWidth = 1.2;
-  for (let i = -1; i <= 1; i++) {
+  g.fillStyle = skin;
+  g.beginPath();
+  g.ellipse(hx, hy + 2, 19, 12, side * 0.1, 0, Math.PI * 2);
+  g.fill();
+  for (let i = 0; i < 4; i++) {
     g.beginPath();
-    g.moveTo(hx + side * 5, hy + i * 3.5);
-    g.lineTo(hx + side * 15, hy + 1 + i * 3.8);
-    g.stroke();
+    g.ellipse(hx + side * (20 + (i === 0 || i === 3 ? 0 : 3)), hy - 7 + i * 5.2, 9, 2.9, side * (0.12 - i * 0.08), 0, Math.PI * 2);
+    g.fill();
   }
+  g.beginPath();
+  g.ellipse(hx + side * 6, hy - 11, 4, 8, side * 0.9, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(70,40,24,0.45)';
+  g.lineWidth = 1.1;
+  g.beginPath();
+  g.moveTo(hx - side * 6, hy + 8);
+  g.quadraticCurveTo(hx + side * 4, hy + 3, hx + side * 12, hy + 6);
+  g.stroke();
   g.restore();
 }
