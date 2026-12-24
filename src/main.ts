@@ -71,6 +71,7 @@ import { ESCORTS, JUG, LAMP, MEETING } from './content/return/staging';
 import { BLOCKING, CUES, LAMPS_LIT, RELEASES, SEATS, VESSELS, holdOn, type TalkSeat, type Vessel } from './content/staging';
 import { CAIRN_AT, setCairnStone, setJugPoured } from './art/ending';
 import { PapaPop, papasOwed, shelfCell, shelfFlag } from './ui/papapop';
+import { fileJourneyStamp, journeyStripHtml, passport } from './ui/passport';
 
 // ---------------------------------------------------------------- boot
 
@@ -502,6 +503,10 @@ const title = new TitleScreen(
 const naming = new NamingCard($('cc-card'));
 const albumUI = new AlbumUI($('album'), state, audio);
 const chapterClose = new ChapterCloseUI($('chapterclose'), state);
+journalUI.onSaved = (what) => {
+  audio.shutter();
+  toasts.show(what);
+};
 const pauseMenu = new PauseMenu($('pause'), audio, {
   onTextSpeed: (cps) => textbox.setSpeed(cps),
   onToTitle: () => {
@@ -3580,6 +3585,8 @@ function updateVillager(v: Villager, dt: number) {
 const IRIS_DUR = 0.3;
 const JOURNEY_OUT = 0.5;
 const JOURNEY_HOLD = 2.6;
+/** When, into the hold, the card's stamp is filed into its passport frame. */
+const JOURNEY_FILE = 1.5;
 const JOURNEY_IN = 0.7;
 
 /** The Route stop that describes arriving at a given map, for journey cards. */
@@ -3593,6 +3600,8 @@ type Warp = {
   phase: 'out' | 'hold' | 'in';
   to: TriggerDef & { type: 'door' };
   style: 'iris' | 'journey';
+  /** The card's stamp has gone into its passport frame. */
+  filed?: boolean;
 };
 let warp: Warp | null = null;
 
@@ -3627,6 +3636,7 @@ function startWarp(trig: TriggerDef & { type: 'door' }) {
       <div>
         <div class="jc-stamp"><div class="jc-name">${dest?.name ?? stop?.name ?? ''}</div></div>
         <div class="jc-hop">${stop?.hop ?? 'onward'}</div>
+        ${journeyStripHtml(stop ? ROUTE.indexOf(stop) : -1, passport(state.flagSet()))}
       </div>`;
   }
 }
@@ -3788,6 +3798,11 @@ function updateWarp(dt: number) {
     }
   } else if (warp.phase === 'hold') {
     fadeEl.style.opacity = '1';
+    // Read, then kept: the stamp shrinks into its frame on the passport strip.
+    if (!warp.filed && warp.t >= JOURNEY_FILE) {
+      warp.filed = true;
+      fileJourneyStamp(journeyEl, calmFlash(), () => audio.stamp());
+    }
     if (warp.t >= JOURNEY_HOLD) {
       journeyEl.classList.remove('show');
       warp = { ...warp, t: 0, phase: 'in' };
@@ -7015,6 +7030,11 @@ function journalTap(t: HTMLElement, viaTouch: boolean) {
   if (t.closest('.j-close')) {
     journalUI.close();
     audio.pageFlip();
+    return;
+  }
+  const act = t.closest<HTMLElement>('[data-j-act]');
+  if (act) {
+    journalUI.act(act.dataset.jAct ?? '');
     return;
   }
   const tab = t.closest('.j-tab');

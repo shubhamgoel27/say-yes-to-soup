@@ -9,6 +9,8 @@ import { PHOTOS } from './album';
 import { openTasks, taskText } from '../content/guide';
 import { taskPage, type ChapterLeaf } from './taskpage';
 import { keysOrTaps, lastDevice } from './responsive';
+import { passport, passportHtml, paintPassport } from './passport';
+import { fileSlug, fontsReady, saveCanvas } from './keepsave';
 
 export type { TaskDef };
 
@@ -38,7 +40,7 @@ const EPHEMERA: Record<string, { src: string; alt: string; caption: string }> = 
   },
 };
 
-const TABS: { id: JournalTab | 'tasks' | 'route' | 'photos'; label: string }[] = [
+const TABS: { id: JournalTab | 'tasks' | 'route' | 'photos' | 'stamps'; label: string }[] = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'route', label: 'Route' },
   { id: 'words', label: 'Words' },
@@ -47,6 +49,8 @@ const TABS: { id: JournalTab | 'tasks' | 'route' | 'photos'; label: string }[] =
   { id: 'customs', label: 'Customs' },
   { id: 'her', label: 'Her' },
   { id: 'photos', label: 'Photos' },
+  // The inside back cover: her route, one stamp per stop.
+  { id: 'stamps', label: 'Stamps' },
 ];
 
 /** The prints land in the journal at slight, believable angles. */
@@ -59,7 +63,7 @@ const COARSE =
 
 /** The one-line hint at the book's foot, per tab flavor; a pad reads Y
  * where the keyboard reads J. */
-function hintLine(kind: 'pages' | 'photos' | 'flat'): string {
+function hintLine(kind: 'pages' | 'photos' | 'flat' | 'stamps'): string {
   if (kind === 'pages') {
     return keysOrTaps(
       '&#8592;&#8594; sections &nbsp; &#8593;&#8595; pages &nbsp; J close',
@@ -71,6 +75,13 @@ function hintLine(kind: 'pages' | 'photos' | 'flat'): string {
     return keysOrTaps(
       '&#8592;&#8594; sections &nbsp; &#8593;&#8595; photos &nbsp; J close',
       'tap a tab &nbsp; tap a print &nbsp; &#9998; closes',
+      COARSE,
+    );
+  }
+  if (kind === 'stamps') {
+    return keysOrTaps(
+      '&#8592;&#8594; sections &nbsp; S saves a picture &nbsp; J close',
+      'tap a tab for sections &nbsp; &#9998; closes',
       COARSE,
     );
   }
@@ -195,6 +206,12 @@ export class JournalUI {
     for (const type of ['mouseover', 'click', 'pointerdown', 'pointerup']) {
       this.root.addEventListener?.(type, (e) => this.heard(e), true);
     }
+    // A page's own key (S on the stamps) is heard here, before the game's.
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('keydown', (e) => {
+        if (!e.repeat && this.onKey(e.code)) e.preventDefault();
+      });
+    }
   }
 
   /**
@@ -277,6 +294,9 @@ export class JournalUI {
     return !this.root.hidden;
   }
 
+  /** A keepsake left the book as a picture; main gives it a shutter and a word. */
+  onSaved: ((what: string) => void) | null = null;
+
   open() {
     this.root.hidden = false;
     this.cursor = 0;
@@ -301,7 +321,7 @@ export class JournalUI {
     } else {
       // The flat pages (tasks, route) have no cursor: the arrows read down
       // the page instead, so a keyboard can reach the folded places.
-      const flat = this.root.querySelector<HTMLElement>('.j-tasks, .j-route');
+      const flat = this.root.querySelector<HTMLElement>('.j-tasks, .j-route, .j-pass');
       if (flat) {
         flat.scrollBy({ top: dir === 'down' ? 80 : -80, behavior: 'smooth' });
         return;
@@ -333,7 +353,7 @@ export class JournalUI {
     const mode = e.deltaMode;
     const t = e.target as HTMLElement | null;
     if (!t || typeof t.closest !== 'function') return;
-    if (t.closest('.j-route, .j-tasks')) return;
+    if (t.closest('.j-route, .j-tasks, .j-pass')) return;
     if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) {
       if (!t.closest('.j-tabs')) e.preventDefault();
       return;
@@ -350,7 +370,7 @@ export class JournalUI {
 
   private tabEntries(): JournalEntry[] {
     const t = TABS[this.tab]?.id;
-    if (t === 'tasks' || t === 'route') return [];
+    if (t === 'tasks' || t === 'route' || t === 'stamps') return [];
     return this.entries.filter((e) => e.tab === t);
   }
 
@@ -471,6 +491,10 @@ export class JournalUI {
     }
     if (TABS[this.tab]?.id === 'photos') {
       this.renderPhotos();
+      return;
+    }
+    if (TABS[this.tab]?.id === 'stamps') {
+      this.renderStamps();
       return;
     }
     const all = this.tabEntries();
@@ -622,6 +646,46 @@ export class JournalUI {
       copy.getContext('2d')?.drawImage(src, 0, 0);
       slot.appendChild(copy);
     }
+  }
+
+  /**
+   * The Stamps tab, inside the back cover: a frame for every stop on her
+   * route, the hop in pencil until the journey card's stamp lands in it.
+   */
+  private renderStamps() {
+    const tabsHtml = TABS.map(
+      (t, i) => `<span class="j-tab${i === this.tab ? ' on' : ''}">${t.label}</span>`,
+    ).join('');
+    const total = this.entries.length;
+    const found = this.entries.filter((e) => this.state.hasPage(e.id)).length;
+    this.root.innerHTML = `
+      <div class="j-book${this.opening ? ' opening' : ''}">
+        ${this.headHtml(found, total, tabsHtml)}
+        <div class="j-body">${passportHtml(passport(this.state.flagSet()))}</div>
+        <div class="j-hint">${hintLine('stamps')}</div>
+      </div>`;
+  }
+
+  /**
+   * A button on a page (data-j-act), or its key. The keepsakes leave the
+   * book as pictures; nothing here goes anywhere but the player's own disk.
+   */
+  act(what: string): boolean {
+    if (what === 'save-stamps') {
+      void fontsReady().then(() => {
+        const cv = paintPassport(passport(this.state.flagSet()), this.state.playerName);
+        if (saveCanvas(cv, `soup-stamps-${fileSlug(this.state.playerName)}.png`)) this.onSaved?.('the stamps, saved as a picture');
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /** The keys a page offers beyond the arrows: S saves the stamps. */
+  onKey(code: string): boolean {
+    if (!this.isOpen) return false;
+    if (code === 'KeyS' && TABS[this.tab]?.id === 'stamps') return this.act('save-stamps');
+    return false;
   }
 
   /**
