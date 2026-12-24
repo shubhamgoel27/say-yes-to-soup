@@ -7319,7 +7319,10 @@ function attachPanelPointer(
     const cap = (keyEl?.dataset.key as KeyGlyph | undefined) ?? capUnder(root, e.clientX, e.clientY);
     if (cap) {
       if (cap !== 'space') panel.onDir(cap);
-      else if (!panelResting(panel)) panel.onAction();
+      else if (!panelResting(panel)) {
+        panel.onAction();
+        if ('hold' in panel) holdUntilLift(root, e);
+      }
       // A finger that sets out from a cap and keeps going is a gesture.
       routePoint(root, panel, e, true);
       return;

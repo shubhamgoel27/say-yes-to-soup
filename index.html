@@ -3464,6 +3464,23 @@
         #pause, #weave, .mg-overlay, .ht-veil { place-items: safe center; }
       }
 
+      /* ---- the journal's tabs on a phone lying down ----
+       * Ten tabs since Q'epi and Stamps, and the landscape book had no
+       * scroll on its strip: the last two sat past the edge where no thumb
+       * could reach them. They are set a little closer so all ten fit, and
+       * the strip scrolls (with the narrow tier's fades) if Large text still
+       * outgrows it. */
+      @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+        .j-tabs {
+          overflow-x: auto;
+          overscroll-behavior-x: contain;
+          scrollbar-width: none;
+          gap: 2px;
+        }
+        .j-tabs::-webkit-scrollbar { display: none; }
+        .j-tab { flex: 0 0 auto; padding-left: 7px; padding-right: 7px; font-size: calc(var(--fs-13) * 0.94); }
+      }
+
       /* ---- minigames fill a phone held sideways ----
        * The panel used to be capped to the room between two 152px gutters:
        * about 324x172 of art on a 750x342 screen. Now it takes the whole
