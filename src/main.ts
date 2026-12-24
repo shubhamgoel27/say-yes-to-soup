@@ -6396,6 +6396,16 @@ function fitCameraToCrop(tx: number, ty: number) {
        * thumb resting in the ring landed outside the corner it teaches. */
       .vp-stick { height: min(85vh, 300px); }
     }
+    /* A minigame owns the middle: the journal and the thread wait for the
+     * world (they sat on the panel's legend), and the stick keeps to the
+     * margin the panel leaves it, so a finger on the art reaches the art. */
+    #vpad.vp-game [data-act="journal"], #vpad.vp-game [data-act="thread"] { display: none; }
+    @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+      #vpad.vp-game .vp-stick { width: calc(env(safe-area-inset-left, 0px) + 92px); height: 100%; }
+    }
+    @media (pointer: coarse) and (hover: none) and (orientation: portrait) and (max-width: 600px) {
+      #vpad.vp-game .vp-stick { height: calc(130px + env(safe-area-inset-bottom, 0px)); }
+    }
   `;
   document.head.appendChild(style);
 }
