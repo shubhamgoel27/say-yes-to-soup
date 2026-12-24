@@ -3,9 +3,10 @@
  *
  * tests/thread.test.ts walks the whole journey abstractly. This replays every
  * state that walk stood in, inside the running game: load the flags, ask the
- * thread (soup.thread, exactly N), follow it to its end the way a player
- * does (stand where it runs out, ask again), then face the loop and press
- * Space. Each step must arrive on a free tile beside the loop, the loop must
+ * thread (soup.thread, exactly N): one ask must lay the whole way, to the
+ * loop (it once ran out every seven tiles and a road took ten asks). Then
+ * stand at its end, face the loop and press Space. The end must be a free
+ * tile beside the loop, the loop must
  * sit on someone the task names (or the thing it names), and Space there must
  * open the very scene the errand is (the walk's own next step, never an idle
  * line). A thing must also answer from every side a player can stand on,
@@ -174,17 +175,10 @@ for (const s of states) {
       now = await st();
     }
   }
-  // Follow a thread that runs out before it arrives: stand at its end, ask again.
-  for (let k = 0; k < 10 && now.thread.last && !now.thread.last.loop; k++) {
-    await warp(now.map, ...now.thread.last.end);
-    await sleep(900);
-    await ask();
-    await sleep(150);
-    now = await st();
-    if (now.thread.last && !now.thread.last.loop) check(!now.thread.last.dressed, `${label}: the thread ends on bare floor, not on a prop (${now.thread.last.end})`);
-  }
+  // One ask, the whole way: no standing where it ran out to ask again.
   const last = now.thread.last;
-  if (!check(!!last?.loop, `${label}: the thread arrives somewhere`)) continue;
+  if (!check(!!last?.loop, `${label}: one ask lays the thread all the way to its loop`)) continue;
+  check(last.tiles[0][0] === now.tile[0] && last.tiles[0][1] === now.tile[1], `${label}: the thread starts at the player's feet`);
   const [ex, ey] = last.end;
   const [lx, ly] = last.loop;
   const d = Math.abs(ex - lx) + Math.abs(ey - ly);

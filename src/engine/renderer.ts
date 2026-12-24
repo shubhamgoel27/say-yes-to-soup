@@ -427,20 +427,45 @@ const PUFF_DUR = 0.35;
 
 /**
  * Nani's red thread: the band Carmen tied, asked which way the story goes.
- * It unspools from the player's feet along the walk path, holds with one
- * settling sway (yarn coming to rest, not a cursor), and fades. Timings are
- * named here so main, tests, and any dev hook agree on the same clock.
+ * One ask lays the whole way: a needle runs ahead of the player's feet along
+ * the walk path, drawing the yarn behind it, and the yarn stays on the ground
+ * while it is being followed, fading out behind the player's heels as they
+ * walk it. It lets go when the end is reached, when the player wanders well
+ * off it for a while, or after a long rest. Timings are named here so main,
+ * tests, and any dev hook agree on the same clock.
  */
-export const THREAD_TIMING = { unspool: 0.7, hold: 1.6, fade: 0.8 } as const;
+export const THREAD_TIMING = {
+  /** The needle's pace, world px per second... */
+  speed: 340,
+  /** ...unless the whole way would take longer than this: then faster (s). */
+  maxRun: 1.5,
+  /** Lying still with nobody following it, it lets go after this (s). */
+  rest: 24,
+  /** This far off the yarn (world px) for `strayHold` seconds lets it go. */
+  stray: 52,
+  strayHold: 1.2,
+  /** The fade once it lets go (s). */
+  fade: 0.8,
+} as const;
+
+/** How long the needle takes to run a thread of `total` world px, in s. */
+export function threadRunTime(total: number): number {
+  return Math.min(THREAD_TIMING.maxRun, total / THREAD_TIMING.speed);
+}
 
 /** The thread's baked polyline: world-px points, cumulative lengths, and the
- * loose end-loop's center when the path actually reaches its target. */
+ * loose end-loop's center at its target. `walked` is how far along it the
+ * player has come; `gone` counts the fade once it lets go. */
 type ThreadFx = {
   pts: [number, number][];
   cum: number[];
   total: number;
   loop: [number, number] | null;
   t: number;
+  run: number;
+  walked: number;
+  strayT: number;
+  gone: number;
 };
 
 /** The celebration two-hop: total length, and the two landing beats. */
@@ -1345,9 +1370,11 @@ export class Renderer {
     for (const e of this.emotes) e.t += dt;
     this.emotes = this.emotes.filter((e) => e.t < EMOTE_DUR);
     if (this.thread) {
-      this.thread.t += dt;
-      const { unspool, hold, fade } = THREAD_TIMING;
-      if (this.thread.t >= unspool + hold + fade) this.thread = null;
+      const th = this.thread;
+      th.t += dt;
+      if (th.gone > 0) th.gone += dt;
+      else if (th.t > th.run + THREAD_TIMING.rest || th.walked >= th.total - TILE * 0.75) th.gone = 1e-6;
+      if (th.gone >= THREAD_TIMING.fade) this.thread = null;
     }
     for (const p of this.puffs) p.t += dt;
     this.puffs = this.puffs.filter((p) => p.t < PUFF_DUR);
@@ -1587,7 +1614,7 @@ export class Renderer {
    * runs out before arriving). The wavy polyline is baked here, once, so the
    * per-frame cost is a handful of line segments.
    */
-  showThread(tiles: [number, number][], loopTile: [number, number] | null) {
+  showThread(tiles: [number, number][], loopTile: [number, number] | null, instant = false) {
     if (tiles.length === 0) return;
     const ctr = tiles.map(
       ([tx, ty]) => [tx * TILE + TILE / 2, ty * TILE + TILE / 2 + 3] as [number, number],
@@ -1618,13 +1645,54 @@ export class Renderer {
     for (let i = 1; i < pts.length; i++) {
       cum.push(cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
     }
+    const total = cum[cum.length - 1] ?? 0;
     this.thread = {
       pts,
       cum,
-      total: cum[cum.length - 1] ?? 0,
+      total,
       loop: loopTile ? [loopTile[0] * TILE + TILE / 2, loopTile[1] * TILE + TILE / 2 + 3] : null,
-      t: 0,
+      // Laid again for a person who moved: the yarn is simply there.
+      t: instant ? threadRunTime(total) : 0,
+      run: threadRunTime(total),
+      walked: 0,
+      strayT: 0,
+      gone: 0,
     };
+  }
+
+  /**
+   * Where the player's feet are (world px, the sprite's top-left), once a
+   * frame: the yarn behind them fades, and a player who wanders well off it
+   * for a moment is taken to have stopped following.
+   */
+  followThread(wx: number, wy: number, dt: number) {
+    const th = this.thread;
+    if (!th || th.gone > 0) return;
+    const fx = wx + TILE / 2;
+    const fy = wy + TILE / 2 + 3;
+    // Nearest point at or a little behind the progress so far: forward only
+    // in effect, so a path that doubles back never skips its middle.
+    let best = Infinity;
+    let at = th.walked;
+    const laid = th.total * Math.min(1, th.t / (th.run || 1));
+    for (let i = 0; i < th.pts.length; i++) {
+      const c = th.cum[i]!;
+      if (c < th.walked - TILE * 2 || c > laid) continue;
+      const p = th.pts[i]!;
+      const d = Math.hypot(p[0] - fx, p[1] - fy);
+      if (d < best) {
+        best = d;
+        at = c;
+      }
+    }
+    if (best < TILE * 0.9) th.walked = Math.max(th.walked, at);
+    th.strayT = best > THREAD_TIMING.stray ? th.strayT + dt : 0;
+    if (th.strayT > THREAD_TIMING.strayHold) th.gone = 1e-6;
+  }
+
+  /** How far along its yarn the player has walked, 0..1 (dev bridge). */
+  get threadWalked(): number {
+    return this.thread ? this.thread.walked / (this.thread.total || 1) : 0;
   }
 
   /**
@@ -1723,6 +1791,11 @@ export class Renderer {
   }
   private coverCache = new Map<string, Uint8Array>();
 
+  /** The laid yarn's length in world px (0 when none is out). */
+  get threadLength(): number {
+    return this.thread?.total ?? 0;
+  }
+
   /** True while the thread is still out of the band. */
   get threadOut(): boolean {
     return this.thread !== null;
@@ -1737,69 +1810,114 @@ export class Renderer {
   private drawThread(cam: Camera) {
     const th = this.thread;
     if (!th) return;
-    const { unspool, hold, fade } = THREAD_TIMING;
     const ctx = this.ctx;
     const calm = this.reduceMotion;
-    let alpha = 1;
-    let drawn = th.total;
-    let sway = 0;
-    if (calm) {
-      // Calm mode: the whole stitch at once, held, then let go. No motion.
-      const fadeT = th.t - (unspool + hold);
-      if (fadeT > 0) alpha = Math.max(0, 1 - fadeT / fade);
-    } else if (th.t < unspool) {
-      const k = th.t / unspool;
-      drawn = th.total * (1 - (1 - k) ** 3);
-    } else if (th.t < unspool + hold) {
-      // One settling sway, middle of the yarn only, dying out as it lands.
-      const hk = (th.t - unspool) / hold;
-      sway = Math.sin(hk * Math.PI * 2) * (1 - hk) * 0.5;
-    } else {
-      alpha = Math.max(0, 1 - (th.t - unspool - hold) / fade);
-    }
+    const alpha = th.gone > 0 ? Math.max(0, 1 - th.gone / THREAD_TIMING.fade) : 1;
     if (alpha <= 0) return;
-
+    // Calm mode: the whole stitch at once, no needle, no running.
+    const k = calm ? 1 : Math.min(1, th.t / (th.run || 1));
+    const drawn = th.total * (1 - (1 - k) ** 2);
+    // Behind the player's heels it fades over a tile and a half.
+    const tail = Math.max(0, th.walked - TILE * 0.5);
+    const FADE_LEN = TILE * 1.5;
     const pts = th.pts;
-    let n = pts.length;
-    let tip: [number, number] | null = null;
-    if (drawn < th.total) {
+    const at = (d: number): [number, number] => {
       let i = 1;
-      while (i < pts.length && th.cum[i]! < drawn) i++;
-      n = i;
-      if (i < pts.length) {
-        const a = pts[i - 1]!;
-        const b = pts[i]!;
-        const k = (drawn - th.cum[i - 1]!) / (th.cum[i]! - th.cum[i - 1]! || 1);
-        tip = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-      }
-    }
+      while (i < pts.length - 1 && th.cum[i]! < d) i++;
+      const a = pts[i - 1]!;
+      const b = pts[i] ?? a;
+      const span = th.cum[i]! - th.cum[i - 1]! || 1;
+      const f = Math.max(0, Math.min(1, (d - th.cum[i - 1]!) / span));
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    };
+    // Only what the camera can see is stroked: a whole village's yarn is
+    // hundreds of points, and most of them are off the frame.
+    const viewL = cam.x - TILE;
+    const viewT = cam.y - TILE;
+    const viewR = cam.x + VIEW_W + TILE;
+    const viewB = cam.y + VIEW_H + TILE;
+    const seen = (p: [number, number]) => p[0] > viewL && p[0] < viewR && p[1] > viewT && p[1] < viewB;
 
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     if (calm) ctx.setLineDash([7, 6]);
-    const last = Math.max(1, pts.length - 1);
-    const stroke = (color: string, width: number, dy: number, a: number) => {
-      if (n < 2 && !tip) return;
+    /** One stroke from `d0` to `d1` along the yarn. */
+    const run = (d0: number, d1: number, color: string, width: number, dy: number, a: number) => {
+      if (d1 - d0 < 0.5) return;
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.globalAlpha = Math.min(1, a * alpha);
       ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const env = Math.sin((i / last) * Math.PI);
-        const x = (pts[i]![0] + sway * env - cam.x) * A;
-        const y = (pts[i]![1] - cam.y) * A + dy;
-        if (i === 0) ctx.moveTo(x, y);
+      let pen = false;
+      const put = (p: [number, number]) => {
+        const x = (p[0] - cam.x) * A;
+        const y = (p[1] - cam.y) * A + dy;
+        if (!pen) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
+        pen = true;
+      };
+      put(at(d0));
+      for (let i = 0; i < pts.length; i++) {
+        const c = th.cum[i]!;
+        if (c <= d0 || c >= d1) continue;
+        if (!seen(pts[i]!) && !seen(pts[Math.max(0, i - 1)]!) && !seen(pts[Math.min(pts.length - 1, i + 1)]!)) {
+          if (pen) ctx.stroke();
+          ctx.beginPath();
+          pen = false;
+          continue;
+        }
+        put(pts[i]!);
       }
-      if (tip) ctx.lineTo((tip[0] - cam.x) * A, (tip[1] - cam.y) * A + dy);
+      put(at(d1));
       ctx.stroke();
     };
-    // Ground shadow, terracotta body, then the light catching the twist.
-    stroke('rgba(46,26,15,0.55)', 4.2, 1.6, 0.4);
-    stroke('#c1512f', 2.6, 0, 0.92);
-    stroke('rgba(235,148,102,0.8)', 1.1, -0.9, 0.85);
-    // The target is near: the thread ends in a tiny loose loop at its tile.
+    const layer = (d0: number, d1: number, a: number) => {
+      // Ground shadow, terracotta body, then the light catching the twist.
+      run(d0, d1, 'rgba(46,26,15,0.55)', 4.2, 1.6, 0.4 * a);
+      run(d0, d1, '#c1512f', 2.6, 0, 0.92 * a);
+      run(d0, d1, 'rgba(235,148,102,0.8)', 1.1, -0.9, 0.85 * a);
+    };
+    const solidFrom = Math.min(drawn, tail + FADE_LEN);
+    // The fading tail behind the heels, in three soft steps.
+    if (th.walked > 0 && solidFrom > tail) {
+      const step = (solidFrom - tail) / 3;
+      for (let s = 0; s < 3; s++) layer(tail + step * s, tail + step * (s + 1) + 0.6, (s + 1) / 4);
+    }
+    layer(th.walked > 0 ? solidFrom : 0, drawn, 1);
+    // The needle, while it is still running ahead: a bright sliver along
+    // the yarn's last heading, its eye trailing the thread.
+    if (!calm && drawn < th.total - 0.01) {
+      const tip = at(drawn);
+      const back = at(Math.max(0, drawn - 6));
+      const ang = Math.atan2(tip[1] - back[1], tip[0] - back[0]);
+      const x = (tip[0] - cam.x) * A;
+      const y = (tip[1] - cam.y) * A;
+      ctx.setLineDash([]);
+      ctx.globalAlpha = alpha;
+      ctx.save();
+      ctx.translate(x, y - 2);
+      ctx.rotate(ang);
+      ctx.strokeStyle = 'rgba(46,26,15,0.45)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-9, 2.2);
+      ctx.lineTo(3, 2.2);
+      ctx.stroke();
+      ctx.strokeStyle = '#e9e4da';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-9, 0);
+      ctx.lineTo(4, 0);
+      ctx.stroke();
+      ctx.strokeStyle = '#8f8a80';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(-7, 0, 1.6, 0.7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // The target: the thread ends in a tiny loose loop at its tile.
     if (th.loop && drawn >= th.total - 0.01) {
       const lx = (th.loop[0] - cam.x) * A;
       const ly = (th.loop[1] - cam.y) * A;

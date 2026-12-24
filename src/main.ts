@@ -9,7 +9,7 @@ import { DevBridge } from './engine/devbridge';
 import { TileMap, stepFrom, type TileDef, type TriggerDef } from './engine/grid';
 import { DIR_VEC, Input, type Dir } from './engine/input';
 import { startLoop } from './engine/loop';
-import { Renderer, type Sprite } from './engine/renderer';
+import { Renderer, threadRunTime, type Sprite } from './engine/renderer';
 import { GameState, activeSlot, firstBlankSlot, peekSlot, setActiveSlot, type TalkKind } from './engine/state';
 import { PLAYER_LOOK, makeSheet, type Look } from './art/character';
 import { lookFor } from './art/looks';
@@ -3497,7 +3497,7 @@ function updateVillager(v: Villager, dt: number) {
   // step they are on and waits there, the way a person does when hailed.
   // So does the person the red thread was just laid to, so its end still
   // finds them beside it (Mr. Gong drifted to the diagonal, by a crate).
-  const threadHeld = v === threadAim && performance.now() - threadShownAt < THREAD_HOLD_MS;
+  const threadHeld = v === threadAim && (renderer.threadOut || performance.now() - threadShownAt < THREAD_HOLD_MS);
   // And so does the person the open task is about, while the player is in
   // sight of them: Rosa is ladling soup, not touring the square, and a click
   // aimed at her used to land on the grass she had just left.
@@ -4626,16 +4626,14 @@ function settleBesideProp(fx: number, fy: number) {
 // ---------------------------------------------------------------- nani's red thread
 //
 // The band Carmen ties in chapter one carries the same red thread Zoila
-// sewed into the journal's spine. Ask it (N) and it unspools from your feet
-// a short way along the ground toward where the story continues, sways once
-// like settling yarn, and fades. Her hand pointing, not a quest arrow: when
-// nothing resolves, the thread simply rests, because a wrong thread would be
-// worse than none.
+// sewed into the journal's spine. Ask it (N) and a needle runs it out from
+// your feet along the ground, the whole way to where the story continues
+// (or to the door that leads there), and it stays down while you follow it,
+// fading behind your heels. It used to lay seven tiles and stop, and a road
+// took ten asks. Her hand pointing, not a quest arrow: when nothing
+// resolves, the thread simply rests, because a wrong thread would be worse
+// than none.
 
-/** How far the thread unspools, in tiles of actual walking. */
-const THREAD_MAX_TILES = 7;
-/** ...unless the end is no further than this: then it goes all the way. */
-const THREAD_REACH_TILES = 12;
 /** The resting whisper may repeat at most this often, in ms. */
 const THREAD_TOAST_COOLDOWN = 60000;
 /** The band's glint: an invitation to press N, never a spoiler. Seconds;
@@ -4838,8 +4836,8 @@ function threadTargetFor(
 }
 
 /**
- * The walk path the thread would lie along, from `from` toward the first
- * open task that resolves, capped at THREAD_MAX_TILES. Walkable ground only,
+ * The walk path the thread would lie along, from `from` to the first open
+ * task that resolves, the whole way. Walkable ground only,
  * bodies ignored: the thread is yarn on the floor, not a route around
  * whoever is passing. A task with nowhere to point hands the thread to the
  * next one down; only when none resolves does the thread rest.
@@ -4857,24 +4855,10 @@ function threadPathFrom(
     if (!path && !aim.adjacent) path = pathBeside(from, aim.cell);
     if (!path) continue;
     path = straightenThread(from, path);
-    // Close enough to arrive, it arrives: a thread that stops four tiles
-    // short of the karaoke reads as pointing at the empty floor it stops on.
-    const reaches = path.length <= THREAD_REACH_TILES;
-    // Running out on the way, it runs out on bare floor: an end lying on a
-    // tuft or a hose reads as pointing at the tuft. Back off a step or two.
-    let n = reaches ? path.length : THREAD_MAX_TILES;
-    if (!reaches) {
-      for (let k = n; k >= Math.max(1, n - 3); k--) {
-        const c = path[k - 1]!;
-        if (!dressedCell(c[0], c[1])) {
-          n = k;
-          break;
-        }
-      }
-    }
+    // The whole way, always: it arrives at the person, the thing, or the door.
     return {
-      tiles: [from, ...path.slice(0, n)],
-      loop: reaches ? aim.cell : null,
+      tiles: [from, ...path],
+      loop: aim.cell,
       task,
       // Where the person it leads to stands (a thing or a door: null).
       person: aim.adjacent && villagersHere().some((v) => v.actor.occupies().join() === aim.cell.join()) ? aim.cell : null,
@@ -4909,7 +4893,19 @@ function summonThread(from: [number, number] = player.occupies()): boolean {
     }
     return false;
   }
-  renderer.showThread(found.tiles, found.loop);
+  layThread(found);
+  // One soft note from Carmen's loom, the terracotta string, same as the
+  // band; then the yarn's faint zip for as long as the needle runs.
+  audio.weaveNote(0);
+  if (!calmFlash()) audio.threadZip(threadRunTime(renderer.threadLength));
+  queueWhisper();
+  return true;
+}
+
+/** Put a resolved thread on the ground and remember what it points at.
+ * `instant`: laid again for someone who moved, with no needle run. */
+function layThread(found: NonNullable<ReturnType<typeof threadPathFrom>>, instant = false) {
+  renderer.showThread(found.tiles, found.loop, instant);
   // Remember who the thread leads to: at its end, Space greets them
   // before any crate or bicycle that happens to be in front of you.
   const loop = found.person;
@@ -4920,10 +4916,8 @@ function summonThread(from: [number, number] = player.occupies()): boolean {
       }) ?? null)
     : null;
   threadAimMap = map.id;
-  // One soft note from Carmen's loom: the terracotta string, same as the band.
-  audio.weaveNote(0);
   threadShownAt = performance.now();
-  const end = found.tiles[found.tiles.length - 1] ?? from;
+  const end = found.tiles[found.tiles.length - 1] ?? found.tiles[0]!;
   threadLast = {
     task: found.task.text,
     end,
@@ -4932,8 +4926,33 @@ function summonThread(from: [number, number] = player.occupies()): boolean {
     tiles: found.tiles,
     under: found.tiles.filter(([x, y]) => renderer.overhung(map)[y * map.w + x] === 1).length,
   };
-  queueWhisper();
-  return true;
+}
+
+/**
+ * While the yarn is down, it follows the player's feet (the walked part
+ * fades) and stays honest about its end: if the person it loops has moved
+ * on (a wanderer, or Bantu leaving the langar for the night), it is laid
+ * again from where you stand to wherever the errand now is, or let go when
+ * nothing resolves. It once kept looping an empty seat.
+ */
+let threadCheckT = 0;
+function tendThread(dt: number) {
+  if (!renderer.threadOut) return;
+  const [rx, ry] = player.renderPos();
+  renderer.followThread(rx, ry, dt);
+  threadCheckT -= dt;
+  if (threadCheckT > 0 || !threadLast?.loop || threadAimMap !== map.id) return;
+  threadCheckT = 0.4;
+  const aimV = threadAim;
+  const loop = threadLast.loop;
+  if (!aimV) return;
+  const here = villagersHere().includes(aimV) && aimV.fade > 0.02;
+  const [ox, oy] = aimV.actor.occupies();
+  if (here && Math.abs(ox - loop[0]) + Math.abs(oy - loop[1]) <= 1) return;
+  if (here && aimV.actor.isMoving) return;
+  const found = threadPathFrom(player.occupies());
+  if (found) layThread(found, true);
+  else renderer.clearThread();
 }
 
 /** The engine half of ask-a-villager: the same thread, from their feet. */
@@ -5476,6 +5495,7 @@ function update(dt: number) {
   updateEndLight(dt);
   updateLampShot(dt);
   updateShots(dt);
+  tendThread(dt);
   renderer.setNight(moodFor(shownMap().id) === 'interior' ? 0 : nightNow());
   renderer.setSun(sunNow());
   // The coast's mood follows the clock (garúa lid, noon glare), so keep it live.

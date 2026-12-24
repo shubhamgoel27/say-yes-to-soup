@@ -741,6 +741,41 @@ export class AudioBus {
     [0, 2, 4, 6].forEach((n, k) => this.pluck(PENTA[n] ?? 220, k * 0.1, 0.12, 0.7));
   }
 
+  /**
+   * The red thread running ahead: a faint zip of yarn through cloth, a band
+   * of noise sweeping up for as long as the needle runs (seconds).
+   */
+  threadZip(dur: number) {
+    if (!this.ctx || !this.master || !this.sharedNoise) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const d = Math.max(0.2, Math.min(1.6, dur));
+    const src = ctx.createBufferSource();
+    src.buffer = this.sharedNoise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 6;
+    bp.frequency.setValueAtTime(1800, t);
+    bp.frequency.exponentialRampToValueAtTime(4200, t + d);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.022, t + 0.06);
+    g.gain.setValueAtTime(0.022, t + d * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    src.connect(bp).connect(g).connect(this.sfxGain ?? this.master);
+    src.start(t, Math.random() * 1.2, d + 0.05);
+  }
+
+  /** A sheet of paper turned on a desk: the errand rewritten. */
+  paper() {
+    this.thud(2600, 0.09, 0.035, 'highpass');
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    window.setTimeout(() => {
+      if (this.ctx === ctx) this.thud(1500, 0.14, 0.025, 'bandpass');
+    }, 70);
+  }
+
   /** An on-demand melody visit: the region's own motif, right now. */
   phrase() {
     if (!this.ctx) return;
