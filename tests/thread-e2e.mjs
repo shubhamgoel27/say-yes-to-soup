@@ -106,14 +106,29 @@ async function load(s) {
 async function spaceFrom(m, x, y, dir) {
   await warp(m, x, y);
   await sleep(900);
+  // A busy machine draws a few frames a second, and the warp's wipe takes
+  // that much longer: wait until the player is actually standing there.
+  for (let i = 0; i < 30; i++) {
+    const t = (await st()).tile;
+    if ((await st()).map === m && t[0] === x && t[1] === y) break;
+    await sleep(250);
+  }
   // Toward a solid thing a tap only turns; away from it, over open floor, a
   // tap would step, so the turn is made in place through the desk.
   const name = { ArrowRight: 'right', ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down' }[dir];
   await page.evaluate((d) => globalThis.soup.face(d), name);
   await sleep(250);
-  await page.keyboard.press('Space');
-  await sleep(400);
-  return (await st()).dialogue ?? null;
+  // The game swallows a press in the breath after a warp lands (the same on
+  // the build before the one-press thread); a player presses again, so may we.
+  for (let press = 0; press < 2; press++) {
+    await page.keyboard.press('Space');
+    for (let i = 0; i < 8; i++) {
+      await sleep(200);
+      const d = (await st()).dialogue;
+      if (d) return d;
+    }
+  }
+  return null;
 }
 const toward = (fx, fy, tx, ty) => (tx > fx ? 'ArrowRight' : tx < fx ? 'ArrowLeft' : ty > fy ? 'ArrowDown' : 'ArrowUp');
 const AWAY = { ArrowRight: 'ArrowLeft', ArrowLeft: 'ArrowRight', ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp' };
