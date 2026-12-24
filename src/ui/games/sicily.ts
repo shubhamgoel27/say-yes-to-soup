@@ -1312,7 +1312,7 @@ export class ScopaPanel {
       sc.burst(140 + Math.random() * 360, 90 + Math.random() * 60, { n: calm() ? 2 : 4, color: '#ffe1a0', size: 2, speed: 40, life: 0.6, grav: 60 });
     }
     inkText(g, `you ${this.myPts} · him ${this.oppPts}`, 88, 300, { size: 14, color: 'rgba(244,242,232,0.9)', align: 'center' });
-    inkText(g, this.hard ? `playing to ${this.target}` : "one short deal", 88, 317, { size: 12, color: 'rgba(244,242,232,0.65)', align: 'center', italic: true });
+    inkText(g, this.hard ? `playing to ${this.target}` : 'one short deal', 88, 317, { size: 12, color: 'rgba(244,242,232,0.65)', align: 'center', italic: true });
     // The club's chalk slate does the arithmetic out loud, the way the elder
     // does it for anyone new: what this card takes, before you commit it.
     if (this.phase === 'play' && this.markSum) {
