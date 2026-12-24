@@ -40,6 +40,28 @@ const BEAT_MIN = 0.35; // a gap under this chokes the fire
 const BEAT_MAX = 0.95; // a gap over this is a late press, counted for coaching
 /** Story telling: a feed closer than this to the last press smothers, adds nothing. */
 const STORY_BEAT_MIN = 0.25;
+/**
+ * Story fire: about ten heartbeats from first spark to a dome that glows.
+ * Each landed feed is one step of the crackle, so a steady hand plays a
+ * short rising tune (FIRE_STEPS notes up the region's scale).
+ */
+const STORY_GAIN = 0.1;
+/** Seconds between the feeds a flurry still lands: well behind a heartbeat. */
+const FLURRY_LAND = 1.6;
+const STORY_DECAY = 0.012;
+const FIRE_STEPS = 6;
+
+/**
+ * Story stack: five clods of visibly different sizes wait on Justina's pile
+ * (id 0 the biggest). The dome forgives any order and nothing ever falls,
+ * but a big clod on the crown makes it sway and creak, and only big at the
+ * bottom, small on top (TIER, the hard telling's own law) earns the flourish.
+ */
+const CLOD_K = [1.24, 1.1, 0.95, 0.8, 0.64];
+/** The pile beside Justina, where the clods wait their turn. */
+const PILE_X = 452;
+const PILE_Y = 306;
+const PILE_DX = 30;
 const CHOKE_LOSS = 0.06; // glow lost when the fire chokes on piled presses
 const HARD_FUEL = 20; // seconds of fuel; the glow must peak before it spends
 const COLLAPSE_FLOOR = 0.7; // commit above this heat or the papas stay raw
@@ -416,6 +438,11 @@ function meterCv(): Surface {
 }
 
 const WATIA_LEGEND = [
+  { keys: ['up', 'down'], does: 'choose a clod from the pile' },
+  { keys: ['left', 'right'], does: 'choose a gap in the dome' },
+  { keys: ['space'], does: 'set the clod in it' },
+] as const;
+const WATIA_LEGEND_HARD = [
   { keys: ['left', 'right'], does: 'choose a gap in the dome' },
   { keys: ['space'], does: 'set the clod in it' },
 ] as const;
@@ -448,6 +475,13 @@ export class WatiaPanel {
   private chokes = 0; // presses piled closer than BEAT_MIN
   private lates = 0; // presses further apart than BEAT_MAX
   private lastLand = -9; // story: pulse-clock time of the last feed that landed
+  private feeds = 0; // story: feeds that landed, the crackle's step
+  /** Which clod sits in each gap (-1 empty), and what still waits on the pile. */
+  private sizes: number[] = [];
+  private pile: number[] = [];
+  private pick = 0; // index into pile
+  private sway = 0; // the dome's creaking sway, 1 at its widest
+  private blindDigs = 0; // story: digs in a row on cold earth without moving the ring
 
   // Visual state only; game logic never reads any of this.
   private scene = new Scene();
@@ -507,12 +541,19 @@ export class WatiaPanel {
     this.chokes = 0;
     this.lates = 0;
     this.lastLand = -9;
+    this.feeds = 0;
+    // The hard dome lays its clods by the law; the story lets you choose.
+    this.sizes = SLOTS.map((_, i) => (this.hard ? i : -1));
+    this.pile = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5);
+    this.pick = 0;
+    this.sway = 0;
+    this.blindDigs = 0;
     this.hint = this.hard
       ? 'Tonight the dome keeps its order: footings, then shoulders, then the crown.'
-      : 'Big ones at the bottom. Arrows pick a spot; Space sets the clod.';
+      : 'Five clods on the pile, big to small. Up and down choose one, left and right choose a gap, Space sets it. Big ones at the bottom.';
     this.root.hidden = false;
     this.scene.restart();
-    const ui = mountScene(this.root, 'The Watia', this.scene, WATIA_LEGEND);
+    const ui = mountScene(this.root, 'The Watia', this.scene, this.hard ? WATIA_LEGEND_HARD : WATIA_LEGEND);
     this.setHintFn = ui.setHint;
     this.setLegendFn = ui.setLegend;
     this.buried.clear();
@@ -543,8 +584,9 @@ export class WatiaPanel {
       return;
     }
     this.pulse += dt;
+    this.sway = Math.max(0, this.sway - dt * 0.7);
     if (this.stage === 'fire') {
-      this.glow = Math.max(0, this.glow - dt * (this.hard ? HARD_DECAY : 0.055));
+      this.glow = Math.max(0, this.glow - dt * (this.hard ? HARD_DECAY : STORY_DECAY));
       if (this.hard) {
         this.fuel += dt;
         if (this.fuel >= HARD_FUEL) {
@@ -569,7 +611,7 @@ export class WatiaPanel {
     this.setHintFn?.(this.hint);
     this.setLegendFn?.(
       this.stage === 'stack'
-        ? WATIA_LEGEND
+        ? this.hard ? WATIA_LEGEND_HARD : WATIA_LEGEND
         : this.stage === 'fire'
           ? FIRE_LEGEND
           : this.stage === 'collapse'
@@ -582,13 +624,55 @@ export class WatiaPanel {
 
   onDir(dir: Dir) {
     if (this.stage === 'dig') {
+      this.blindDigs = 0;
       if (dir === 'left' || dir === 'up') this.digCur = Math.max(0, this.digCur - 1);
       if (dir === 'right' || dir === 'down') this.digCur = Math.min(DIG_ORDER.length - 1, this.digCur + 1);
       return;
     }
     if (this.stage !== 'stack') return;
+    if (!this.hard && (dir === 'up' || dir === 'down') && this.pile.length > 0) {
+      const n = this.pile.length;
+      this.pick = (this.pick + (dir === 'up' ? n - 1 : 1)) % n;
+      this.audio.select();
+      return;
+    }
     if (dir === 'left' || dir === 'up') this.cursor = (this.cursor + SLOTS.length - 1) % SLOTS.length;
     if (dir === 'right' || dir === 'down') this.cursor = (this.cursor + 1) % SLOTS.length;
+  }
+
+  /** Big at the bottom, small on top: every gap holds a clod no bigger than the one beneath. */
+  get trueStack(): boolean {
+    for (let a = 0; a < SLOTS.length; a++) {
+      for (let b = 0; b < SLOTS.length; b++) {
+        if ((TIER[a] ?? 0) < (TIER[b] ?? 0) && (this.sizes[a] ?? 0) > (this.sizes[b] ?? 0)) return false;
+      }
+    }
+    return true;
+  }
+
+  /** The clod the story hand holds over the dome: the one picked on the pile. */
+  get held(): number {
+    return this.pile[Math.min(this.pick, this.pile.length - 1)] ?? -1;
+  }
+
+  /** Story: set the picked clod in the gap, and let the dome have its say. */
+  private setStory(slot: number): string {
+    const id = this.held;
+    this.pile.splice(this.pile.indexOf(id), 1);
+    this.pick = Math.min(this.pick, Math.max(0, this.pile.length - 1));
+    this.sizes[slot] = id;
+    const tier = TIER[slot] ?? 0;
+    const n = this.placed.filter((p) => p).length;
+    if (tier === 2 && id <= 1) {
+      // A boulder on the crown: the whole dome sways and creaks, and holds.
+      this.sway = 1;
+      this.audio.bump();
+      this.scene.wobble(5);
+      return 'The crown takes a boulder, and the whole dome creaks and sways. It holds. Justina raises one eyebrow.';
+    }
+    if (tier === 0 && id >= 3) return 'It sits, a little lost down there in the footing. The dome forgives it; Justina\'s eyebrow does not.';
+    if (tier === 1 && id === 4) return 'The smallest clod, up on a shoulder. It holds, like a pebble holds.';
+    return (['Good. It holds.', 'Snug. The earth grips the earth.', 'It settles with a sound like a nod.', 'Solid. The dome is nearly a dome.'][n - 1] ?? 'It holds.') as string;
   }
 
   onAction() {
@@ -616,20 +700,35 @@ export class WatiaPanel {
           n: calm() ? 3 : 6, kind: 'puff', color: 'rgba(150,116,80,0.45)', speed: 45, grav: -8, life: 0.5, size: 3.5,
         });
       } else {
-        this.placed[this.cursor] = true;
+        const slot = this.cursor;
+        this.placed[slot] = true;
         this.audio.dig();
-        this.animPlace(this.cursor);
+        this.animPlace(slot);
         const left = this.placed.filter((p) => !p).length;
-        this.hint =
-          left > 0
-            ? `Good. It holds. ${left} more and the little house has a roof.`
-            : 'A dome! Crooked, and standing anyway. Now the fire goes in the mouth.';
+        if (this.hard) {
+          this.hint =
+            left > 0
+              ? `Good. It holds. ${left} more and the little house has a roof.`
+              : 'A dome! Crooked, and standing anyway. Now the fire goes in the mouth.';
+        } else {
+          this.hint = this.setStory(slot);
+          // The hand moves on to the next open gap by itself.
+          for (let k = 1; k <= SLOTS.length && left > 0; k++) {
+            const nx = (slot + k) % SLOTS.length;
+            if (!this.placed[nx]) {
+              this.cursor = nx;
+              break;
+            }
+          }
+        }
         if (left === 0) {
           this.stage = 'fire';
           this.glow = 0.12;
           this.hint = this.hard
             ? 'Feed the fire on a true heartbeat: not a flurry, not a lull, before the fuel spends.'
-            : 'Feed the fire: press Space with the flame, steady as a heartbeat.';
+            : this.trueStack
+              ? 'Big at the bottom, small on top, and the dome sits like it grew there. Now the fire: Space with the flame, steady as a heartbeat.'
+              : 'A dome! Crooked, and standing anyway. Now the fire: Space with the flame, steady as a heartbeat.';
         }
       }
     } else if (this.stage === 'fire') {
@@ -638,9 +737,9 @@ export class WatiaPanel {
         // on top of each other smother the mouth and add nothing.
         const gap = this.lastFeed < 0 ? 1 : this.pulse - this.lastFeed;
         this.lastFeed = this.pulse;
-        // Even a flurry lands a clod about once a second, so a mashing hand
-        // is slow, never stuck.
-        if (gap < STORY_BEAT_MIN && this.pulse - this.lastLand < 1) {
+        // Even a flurry lands a clod now and then (every FLURRY_LAND
+        // seconds), so a mashing hand is slow, never stuck.
+        if (gap < STORY_BEAT_MIN && this.pulse - this.lastLand < FLURRY_LAND) {
           this.chokes++;
           if (this.chokes % 4 === 1) {
             this.scene.burst(300, 254, {
@@ -671,9 +770,14 @@ export class WatiaPanel {
         }
         if (gap > BEAT_MAX) this.lates++;
       }
-      this.glow = Math.min(1.35, this.glow + (this.hard ? HARD_GAIN : 0.11));
+      this.glow = Math.min(1.35, this.glow + (this.hard ? HARD_GAIN : STORY_GAIN));
       this.best = Math.max(this.best, this.glow);
-      this.audio.weaveNote(Math.floor(this.glow * 6));
+      if (this.hard) this.audio.weaveNote(Math.floor(this.glow * 6));
+      else {
+        // The crackle climbs one step a heartbeat: a steady hand plays a tune.
+        this.audio.weaveNote(Math.min(FIRE_STEPS - 1, Math.round((this.feeds * (FIRE_STEPS - 1)) / 9)));
+        this.feeds++;
+      }
       this.animFeed();
       if (this.glow >= 1) {
         this.stage = 'collapse';
@@ -683,10 +787,12 @@ export class WatiaPanel {
           this.best > 1.2
             ? 'Justina whistles, long and low. The clods are practically stars. Space: bring it all down on the papas.'
             : !this.hard && this.chokes === 0
-              ? 'The clods glow like a small sunset, fed on a true heartbeat. Justina nods once, which is a lot from her. Space: bring the dome down.'
+              ? 'The clods glow like a small sunset, fed on a true heartbeat. Justina taps the dome twice with her stick, which is a lot from her. Space: bring it down.'
               : 'The clods glow like a small sunset. Space: bring the dome down on the papas.';
       } else if (this.glow > 0.75) {
         this.hint = 'Almost. The clods are blushing. Keep the rhythm.';
+      } else if (!this.hard && this.feeds >= 4) {
+        this.hint = 'The cracks light up between the clods. The fire sings a step higher each heartbeat.';
       } else {
         this.hint = 'The fire eats and asks for more. Steady presses, like a heartbeat.';
       }
@@ -696,13 +802,14 @@ export class WatiaPanel {
       this.graceUntil = this.pulse + DIG_WAIT;
       this.audio.weaveDone();
       this.animCollapse();
+      if (!this.hard && this.trueStack) this.scene.flash('#ffc46a', 0.45); // the warmer glow, earned
       const wait = ' Justina makes you wait the length of a long song, then hands you a stick. Space, and dig.';
       this.hint = this.hard
         ? 'WHUMP. Earth over embers over papas. The field is cooking its own. Press Space.'
         : this.chokes >= 6
           ? `WHUMP. Earth over embers over papas. Justina is still fanning your smoke out of her braid, grinning.${wait}`
-          : this.chokes === 0
-            ? `WHUMP. Earth over embers over papas, and not one clod wasted on the way.${wait}`
+          : this.trueStack
+            ? `WHUMP. Big ones at the bottom, small on top, and it comes down like a folded blanket: not one clod wasted on the way.${wait}`
             : `WHUMP. Earth over embers over papas. The field is cooking its own.${wait}`;
     } else if (this.stage === 'done' && !this.hard && !this.dugOut) {
       // The story's last beat: the papas come out the way they went in, by hand.
@@ -717,6 +824,7 @@ export class WatiaPanel {
       const spot = DIG_ORDER[this.digCur] ?? 0;
       const f = digPx(this.digCur);
       if (this.buried.has(spot)) {
+        this.blindDigs = 0;
         this.buried.delete(spot);
         this.found++;
         this.audio.dig();
@@ -738,6 +846,21 @@ export class WatiaPanel {
         this.audio.bump();
         this.scene.burst(f.x, f.y + 4, { n: calm() ? 2 : 5, kind: 'puff', color: 'rgba(140,105,70,0.5)', speed: 40, grav: -10, life: 0.5, size: 4 });
         this.hint = 'Only earth here, still warm, and no steam. Move the ring onto a wisp.';
+        this.blindDigs++;
+        if (this.blindDigs >= 2) {
+          // A stick that keeps digging the same cold earth gets steered: Justina
+          // taps the heap one spot nearer the steam. Slower than looking, never stuck.
+          let best = this.digCur;
+          let bestD = Infinity;
+          DIG_ORDER.forEach((spot, i) => {
+            if (this.buried.has(spot) && Math.abs(i - this.digCur) < bestD) {
+              bestD = Math.abs(i - this.digCur);
+              best = i;
+            }
+          });
+          this.digCur += Math.sign(best - this.digCur);
+          this.hint = 'Only earth. Justina taps the heap with her stick, one spot over: "There. Where it breathes."';
+        }
       }
     } else if (this.stage === 'done' || this.stage === 'lost') {
       this.live = false;
@@ -906,6 +1029,7 @@ export class WatiaPanel {
     this.paintClods(g, heat, emberFade);
     if (this.stage === 'fire' || this.stage === 'collapse') this.paintFlame(g, time);
     if (this.stage === 'stack') this.paintCursor(g, time);
+    if (this.stage === 'stack' && !this.hard) this.paintPile(g, time);
     if (this.popped) this.paintPoppedPapa(g);
     if (this.stage === 'fire') this.paintMeter(g);
     if (this.stage === 'dig') this.paintDig(g, time);
@@ -947,7 +1071,9 @@ export class WatiaPanel {
       g.lineDashOffset = cur ? -time * 14 : 0;
       g.strokeStyle = cur ? '#f4d06f' : 'rgba(255,246,230,0.4)';
       g.lineWidth = cur ? 2.4 : 1.8;
-      const sc = cur ? 1 + 0.04 * Math.sin(time * 5) : 1;
+      // The gap in hand previews the clod about to go in it.
+      const heldK = cur && !this.hard && this.held >= 0 ? CLOD_K[this.held] ?? 1 : 1;
+      const sc = (cur ? 1 + 0.04 * Math.sin(time * 5) : 1) * heldK;
       g.beginPath();
       g.ellipse(p.x, p.y, p.w * 0.48 * sc, p.h * 0.44 * sc, 0, 0, Math.PI * 2);
       g.stroke();
@@ -968,13 +1094,19 @@ export class WatiaPanel {
       const hot = clodCv(i, true);
       const shadowK = Math.max(0, 1 - Math.abs(this.dropOff[i] ?? 0) / 120);
       oval(g, x, p.y + (f.y - p.y) * ft + p.h * 0.42, p.w * 0.5 * shadowK, p.h * 0.16 * shadowK, 'rgba(20,12,6,0.35)');
+      // The dome sways about its footings when the crown is too heavy.
+      const swayX = this.sway * (TIER[i] ?? 0) * 3.2 * Math.sin(this.pulse * 9);
+      const k = CLOD_K[this.sizes[i] ?? i] ?? 1;
       g.save();
-      g.translate(x, y);
+      g.translate(x + swayX, y);
       if (ft > 0 && ft < 1) g.rotate((i % 2 ? 1 : -1) * 0.35 * ft);
-      g.scale(1 + sq * 0.22, 1 - sq * 0.26);
+      g.scale((1 + sq * 0.22) * k, (1 - sq * 0.26) * k);
       g.drawImage(cold.cv, -cold.cv.width / 2, -cold.cv.height / 2);
       const flick = 0.85 + 0.15 * Math.sin(this.pulse * 7 + i * 1.7);
-      const hotA = heat * flick * emberFade * (this.stage === 'stack' ? 0 : 1);
+      // Story: the cracks light one clod per two heartbeats, footings first.
+      const lit = this.hard || this.stage !== 'fire' ? 1 : Math.max(0, Math.min(1, this.feeds / 2 - i));
+      const warm = !this.hard && this.trueStack ? 1.15 : 1;
+      const hotA = Math.min(1, heat * flick * emberFade * lit * warm) * (this.stage === 'stack' ? 0 : 1);
       if (hotA > 0.01) {
         g.globalAlpha = hotA;
         g.drawImage(hot.cv, -hot.cv.width / 2, -hot.cv.height / 2);
@@ -1009,6 +1141,29 @@ export class WatiaPanel {
     tongue(11.5, 38 * fl, '#ffb347', 0.95);
     tongue(6.5, 21 * fl, '#ffe9a8', 1);
     g.globalAlpha = 1;
+  }
+
+  /** Justina's pile: the clods still to set, the picked one lifted and ringed. */
+  private paintPile(g: CanvasRenderingContext2D, time: number) {
+    this.pile.forEach((id, j) => {
+      const k = CLOD_K[id] ?? 1;
+      const cv = clodCv(id, false).cv;
+      const x = PILE_X + j * PILE_DX - ((this.pile.length - 1) * PILE_DX) / 2;
+      const up = j === this.pick ? 6 + Math.sin(time * 5) * 1.5 : 0;
+      oval(g, x, PILE_Y + 10, 16 * k, 4.5 * k, 'rgba(20,12,6,0.35)');
+      g.save();
+      g.translate(x, PILE_Y - up);
+      g.scale(k * 0.62, k * 0.62);
+      g.drawImage(cv, -cv.width / 2, -cv.height / 2);
+      g.restore();
+      if (j === this.pick) {
+        g.strokeStyle = '#f4d06f';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(x, PILE_Y - up, 19 * k, 14 * k, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+    });
   }
 
   private paintCursor(g: CanvasRenderingContext2D, time: number) {
