@@ -21,6 +21,7 @@ import { Textbox } from './ui/textbox';
 import { JournalUI } from './ui/journal';
 import { Toasts } from './ui/toast';
 import { PrintPop } from './ui/print';
+import { revealTelegram } from './ui/telegram';
 import { NamingCard, TitleScreen } from './ui/title';
 import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
@@ -4209,7 +4210,17 @@ function openPendingLetter(): boolean {
   if (def) {
     player.frozen = true;
     audio.pageFlip();
-    title.showLetter({ from: def.from, body: def.body, typed: def.typed });
+    title.showLetter({ from: def.from, body: def.body, typed: def.typed, telegram: def.telegram });
+    if (def.telegram) {
+      // No band under this one; the strips arrive a word at a time.
+      audio.setCut(true);
+      telegramShow = revealTelegram(
+        $('letter'),
+        () => audio.typebar(),
+        calmFlash(),
+        keysOrTaps('press Space', 'tap to put it down'),
+      );
+    }
     return true;
   }
   openLetterId = null;
@@ -4480,15 +4491,20 @@ const DEFAULT_SIT_LINES = [
   'Nani used to say the best seat is the one you stop looking past.',
 ];
 
-function startSitting() {
+function startSitting(breath = false) {
   sitting = true;
-  sitT = 0;
+  // A breath (after the telegram) says nothing for a long while.
+  sitT = breath ? -24 : 0;
   sitTotal = 0;
   sitLineIdx = 0;
   player.frozen = true;
   player.pose = 'sit';
   audio.setSitting(true);
-  toasts.show(keysOrTaps('you sit. (any key to rise)', 'you sit. (tap anywhere to rise)'));
+  toasts.show(
+    breath
+      ? keysOrTaps('you sit down where you are. (any key to rise)', 'you sit down where you are. (tap to rise)')
+      : keysOrTaps('you sit. (any key to rise)', 'you sit. (tap anywhere to rise)'),
+  );
 }
 
 function standUp() {
@@ -5481,6 +5497,8 @@ function letterAdvance() {
     title.hideLetter();
     beginPlay(true);
   } else if (title.letterOpen) {
+    // Space while the strips are still coming lays them all down at once.
+    if (telegramShow?.finish()) return;
     audio.confirm();
     title.hideLetter();
     if (openLetterId) {
@@ -5488,9 +5506,21 @@ function letterAdvance() {
       openLetterId = null;
     }
     player.frozen = false;
+    if (telegramShow) {
+      // After it, nothing prompts: you sit where you stand, the music comes
+      // back slowly, and the thread rests until you get up yourself.
+      telegramShow = null;
+      audio.setCut(false);
+      if (!takeTravel()) {
+        startSitting(true);
+      }
+      return;
+    }
     takeTravel();
   }
 }
+/** The telegram's strips while its form is open (see src/ui/telegram.ts). */
+let telegramShow: ReturnType<typeof revealTelegram> | null = null;
 
 // ---------------------------------------------------------------- loop
 

@@ -867,8 +867,27 @@ export class AudioBus {
    */
   private musicLevel(): number {
     return (
-      (this.ducked ? 0.45 : 0.85) * this.mix.music * (this.sitting ? 0.4 : 1) * (this.hearthPrev ? 0.7 : 1)
+      (this.ducked ? 0.45 : 0.85) * this.mix.music * (this.sitting ? 0.4 : 1) * (this.hearthPrev ? 0.7 : 1) * (this.cut ? 0 : 1)
     );
+  }
+
+  /**
+   * The music cut away (the telegram): the band stops at once, mid-phrase,
+   * and comes back slowly when let go. Edge-guarded like the duck.
+   */
+  private cut = false;
+  setCut(on: boolean) {
+    if (on === this.cut) return;
+    this.cut = on;
+    if (!this.musicGain || !this.ctx) return;
+    this.musicGain.gain.setTargetAtTime(this.musicLevel(), this.ctx.currentTime, on ? 0.04 : 3);
+  }
+
+  /** One typebar striking paper tape: a dry click with a little body. */
+  typebar() {
+    const j = 0.9 + Math.random() * 0.2;
+    this.thud(2400 * j, 0.03, 0.05, 'bandpass');
+    this.thud(500 * j, 0.04, 0.03, 'lowpass');
   }
 
   /** Dialogue ducking: the band lowers its voice while someone talks.

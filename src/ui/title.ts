@@ -1,3 +1,4 @@
+import { telegramHtml } from './telegram';
 import type { Dir } from '../engine/input';
 import { makeCoverArt } from '../art/cover';
 import { CHAR_H, CHAR_W, DIR_ROW, PLAYER_LOOK, makeSheet } from '../art/character';
@@ -266,8 +267,12 @@ export class TitleScreen {
   /** With no argument, Nani's framing letter. With one, mail from a friend.
    * `playerName` (already limited to letters, spaces, hyphens and apostrophes) personalises the
    * framing letter's salutation; blank keeps Nani's original line. */
-  showLetter(mail?: { from: string; body: string[]; typed?: boolean }, playerName?: string | null) {
+  showLetter(mail?: { from: string; body: string[]; typed?: boolean; telegram?: boolean }, playerName?: string | null) {
     this.letterEl.hidden = false;
+    if (mail?.telegram) {
+      this.letterEl.innerHTML = telegramHtml(mail.body, mail.from);
+      return;
+    }
     const dear = playerName
       ? `For ${playerName}, whenever you are grown,`
       : 'For my grandchild, whenever you are grown,';

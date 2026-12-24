@@ -82,6 +82,7 @@ export const CHAPTER: ChapterDef = {
       id: 'oax.telegram',
       from: 'kept fifty years at the back of the ledger',
       typed: true,
+      telegram: true,
       body: [
         'TELEGRAMA URGENTE · OFICINA DE OAXACA · 30 OCTUBRE 1975',
         'PARA: ZOILA · SAN ISIDRO GUELAZANA',

@@ -172,3 +172,26 @@ describe('the dog never steals the conversation', () => {
     for (const n of ['allqu.pet1', 'allqu.pet2', 'allqu.pet3', 'allqu.pet4', 'allqu.pet5']) assert.ok(NODES[n], n);
   });
 });
+
+describe('the telegram has its own paper', () => {
+  it('is marked as the telegram, and its form is built from its body', async () => {
+    const { LETTERS } = await import('../src/content/world');
+    const t = LETTERS.find((l) => l.id === 'oax.telegram')!;
+    assert.ok(t.telegram, 'the 1975 telegram opens on the Telégrafos form');
+    const { telegramHtml } = await import('../src/ui/telegram');
+    const html = telegramHtml(t.body, t.from);
+    assert.match(html, /TELÉGRAFOS NACIONALES/);
+    // Every word after the office line is struck, ready to be revealed.
+    const words = t.body.slice(1).join(' ').split(/\s+/).filter(Boolean).length;
+    assert.equal((html.match(/class="tg-w"/g) ?? []).length, words);
+    assert.equal((html.match(/class="tg-strip"/g) ?? []).length, t.body.length - 1);
+  });
+
+  it('the market errand replaces the five-hop chain: Chela, the lane, Chela', () => {
+    const ask = NODES['c9.chela.mole']!;
+    assert.ok(ask.effects?.includes('errand:chela-market'));
+    const both = NODES['c9.chela.both']!;
+    assert.ok(both.effects?.includes('set:c9.choco.done') && both.effects.includes('set:c9.chiles.done'));
+    assert.equal(both.next, 'c9.chela.stir');
+  });
+});

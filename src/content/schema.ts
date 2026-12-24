@@ -135,6 +135,9 @@ export type LetterDef = {
   /** Struck on a machine, not written by hand (a telegram): the body is set
    * in a typed face, and only the signature keeps the hand. */
   typed?: boolean;
+  /** The telegram itself: a Telégrafos form, struck strips revealed one at a
+   * time, the music cut, and a seated breath after (src/ui/telegram.ts). */
+  telegram?: boolean;
 };
 
 /**
