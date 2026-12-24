@@ -1035,6 +1035,50 @@
         box-shadow: 0 0 0 2px rgba(193, 81, 47, 0.55), 0 4px 10px rgba(20, 14, 8, 0.2);
       }
       .j-ph-art canvas { display: block; width: 100%; height: auto; }
+
+      /* ---- Chasca's print, the moment it is taken (src/ui/print.ts) ----
+       * Slides in at the right edge, develops out of white, then shrinks
+       * away toward the journal's corner. Calm motion: fades only. */
+      .print-pop {
+        position: absolute;
+        right: 5%;
+        top: 22%;
+        width: min(30vw, 230px);
+        margin: 0;
+        padding: 7px 7px 6px;
+        background: #faf6ea;
+        border: 1px solid rgba(43, 33, 24, 0.2);
+        box-shadow: 0 2px 4px rgba(20, 14, 8, 0.3), 0 10px 24px rgba(20, 14, 8, 0.35);
+        transform: translateX(40px) rotate(4deg);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 30;
+        transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.1), opacity 0.3s ease;
+      }
+      .print-pop.in { transform: translateX(0) rotate(-2.5deg); opacity: 1; }
+      .print-pop.tuck {
+        transform: translate(30%, 120%) rotate(-8deg) scale(0.18);
+        opacity: 0;
+        transition: transform 0.55s ease-in, opacity 0.5s ease-in 0.05s;
+      }
+      .print-pop.calm, .print-pop.calm.in, .print-pop.calm.tuck { transform: rotate(-2.5deg); }
+      .print-pop .print-art { position: relative; background: #fff; }
+      .print-pop .print-art canvas { display: block; width: 100%; height: auto; filter: brightness(2.2) saturate(0.2); transition: filter 0.6s ease-out; }
+      .print-pop.dev .print-art canvas { filter: none; }
+      .print-pop .print-cap {
+        font-family: var(--hand);
+        font-size: 13px;
+        line-height: 1.2;
+        color: #4c3a28;
+        padding: 5px 2px 1px;
+      }
+      .print-pop .print-tag {
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        color: rgba(87, 69, 47, 0.7);
+        text-align: right;
+        padding-top: 2px;
+      }
       .j-ph-cap {
         font-family: var(--hand);
         font-size: 12px;

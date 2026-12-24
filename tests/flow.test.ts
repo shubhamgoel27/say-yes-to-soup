@@ -35,19 +35,25 @@ describe('a person met away from home still offers the road out', () => {
     for (const arm of npc.entry) {
       const flags = new Set(arm.when?.has ?? []);
       if (!travels(reach(arm.node, flags))) continue;
-      for (const [mapId, node] of Object.entries(npc.visiting!)) {
+      for (const [mapId, away] of Object.entries(npc.visiting!)) {
+        // What they say there under these flags, as the engine picks it.
+        const node = typeof away === 'string' ? away : away.find((e) => holds(flags, e.when))?.node;
         it(`${npc.id} on ${mapId} can still take the road ${arm.node} offers`, () => {
-          assert.ok(travels(reach(node, flags)), `${node} reaches no travel under ${[...flags].join(', ')}`);
+          assert.ok(node && travels(reach(node, flags)), `${node} reaches no travel under ${[...flags].join(', ')}`);
         });
       }
     }
   }
 
-  it('Bantu in the langar offers the ride once the chit is in hand, and not before', () => {
-    const before = reach('c11.bantu.langar', new Set(['c11.chit.bombay']));
-    assert.ok(!travels(before));
-    const after = reach('c11.bantu.langar', new Set(['c11.chit.bombay', 'c11.complete']));
-    assert.ok(after.has('c11.depart'));
+  it('Bantu in the langar offers the ride once the kite is flown, and not before', () => {
+    const bantu = NPCS.find((n) => n.id === 'bantu')!;
+    const away = bantu.visiting!['delhi-langar']!;
+    assert.ok(Array.isArray(away));
+    const pick = (flags: string[]) => away.find((e) => holds(new Set(flags), e.when))!.node;
+    assert.ok(!travels(reach(pick(['c11.chit.bombay']), new Set(['c11.chit.bombay']))));
+    const done = ['c11.chit.bombay', 'c11.complete'];
+    assert.ok(reach(pick(done), new Set(done)).has('c11.depart'));
+    assert.equal(away[away.length - 1]!.when, undefined, 'the row list ends on an unconditional arm');
   });
 });
 

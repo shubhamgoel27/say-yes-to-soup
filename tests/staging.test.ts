@@ -417,7 +417,8 @@ describe('staging: the journal closes a chapter after its goodbye', () => {
     busan: 'c5.sunhee.bye',
     kerala: 'c6.mariamma.blessing',
     delhi: 'c11.yusuf.bye2',
-    zanzibar: 'c7.dawn.bench',
+    // The launch at the jetty's end, after the bench and the waving girl.
+    zanzibar: 'c7.ali.sail',
     sicily: 'c8.depart.horn',
     oaxaca: 'c9.bye',
   };

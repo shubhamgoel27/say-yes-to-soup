@@ -20,6 +20,7 @@ import { Wardrobe } from './art/wardrobe';
 import { Textbox } from './ui/textbox';
 import { JournalUI } from './ui/journal';
 import { Toasts } from './ui/toast';
+import { PrintPop } from './ui/print';
 import { NamingCard, TitleScreen } from './ui/title';
 import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
@@ -3862,6 +3863,10 @@ let pets = 0;
 let sloshes = 0;
 /** White camera-flash timer, in seconds remaining. */
 let flashT = 0;
+/** Chasca's fresh print, shown once per photograph, after the flash. */
+const printPop = new PrintPop($('hud'));
+/** Prints already earned at boot are old news; only a new frame pops. */
+const printsShown = new Set(PHOTOS.filter((p) => state.has(p.flag)).map((p) => p.flag));
 /** Either reduced-motion signal: the in-game calm toggle or the OS setting. */
 const calmFlash = () =>
   document.body.classList.contains('reduce-motion') ||
@@ -4050,6 +4055,12 @@ function endDialogue() {
     state.clearFlag('photo.flash');
     flashT = calmFlash() ? 0.25 : 0.5;
     audio.shutter();
+    // The frame she just caught, as a print that tucks into the journal.
+    const fresh = PHOTOS.find((p) => state.has(p.flag) && !printsShown.has(p.flag));
+    if (fresh) {
+      printsShown.add(fresh.flag);
+      printPop.show(fresh, calmFlash());
+    }
   }
   if (state.has('carry.chicha') && sloshes === 0 && !state.has('chicha.hinted')) {
     state.set('chicha.hinted');
@@ -4244,7 +4255,10 @@ function startNpcDialogue(v: Villager) {
   }
 
   const away = v.def.visiting?.[v.def.map];
-  const entry = away ? { node: away } : v.def.entry.find((e) => state.check(e.when));
+  const entry =
+    typeof away === 'string'
+      ? { node: away }
+      : (away ?? v.def.entry).find((e) => state.check(e.when));
   if (!entry) return;
   // Back to whoever offered a declined card: it may come back after this.
   forgiveDeclinesBy(v.def.id);

@@ -22,8 +22,15 @@ export const DELHI_NPCS: NpcDef[] = [
       hat: '#e8dcc4',
       hatStyle: 'none',
     },
-    // Seated in the evening langar: no lane business from the pangat row.
-    visiting: { 'delhi-langar': 'c11.bantu.langar' },
+    // Seated in the evening langar: no lane business from the pangat row,
+    // except the one errand the thread sends you to him for once the chit
+    // is in hand. The ride is offered from the row; the dusk is no wall.
+    visiting: {
+      'delhi-langar': [
+        { when: { has: ['c11.complete'] }, node: 'c11.bantu.langarRide' },
+        { node: 'c11.bantu.langar' },
+      ],
+    },
     entry: [
       { when: { has: ['c11.complete'] }, node: 'c11.bantu.station' },
       { when: { not: ['c11.met.bantu'] }, node: 'c11.bantu.first' },
@@ -434,17 +441,16 @@ export const DELHI_NODES: NodeMap = {
       { text: 'Bantu has found his place on the long dari, plate held out for the dal.' },
       { who: 'Bantu', text: 'Same dal for the teacher, the uncle and me. Best restaurant in Delhi, and nobody gets a bill.' },
     ],
-    // With the chit in hand the evening is no reason to strand you: the red
-    // thread sends you to him wherever he eats, so the ride is offered here
-    // too, and the rickshaw waits outside the gurdwara gate.
-    choices: [
-      { text: 'Ride to the station', goto: 'c11.bantu.langarGo', when: { has: ['c11.complete'] } },
-      { text: 'Not yet; finish the dal', goto: 'c11.bantu.stay', when: { has: ['c11.complete'] } },
-    ],
   },
-  'c11.bantu.langarGo': {
-    lines: [{ who: 'Bantu', text: 'After the dal. Chalo! The rickshaw is parked at the gate, eating nothing.' }],
-    next: 'c11.depart',
+  'c11.bantu.langarRide': {
+    lines: [
+      { text: 'Bantu is on the long dari, plate held out for the dal. He sees the chit in your hand and sits up.' },
+      { who: 'Bantu', text: 'After the dal, chalo! The rickshaw is parked at the gate, eating nothing.' },
+    ],
+    choices: [
+      { text: 'Ride to the station', goto: 'c11.depart' },
+      { text: 'Not yet; finish the dal', goto: 'c11.bantu.stay' },
+    ],
   },
   'c11.bantu.idle': {
     lines: [
