@@ -57,23 +57,6 @@
       />
     </noscript>
     <style>
-      /* The journal's papers, named once. A browser that can choose takes
-       * AVIF, then WebP (about 330 KB for all four instead of 790 KB of JPG,
-       * which a slow phone road felt); any other keeps the JPGs. */
-      :root {
-        --tx-cream: url('assets/textures/paper-aged-cream.jpg');
-        --tx-weave: url('assets/textures/bookcloth-weave.jpg');
-        --tx-linen: url('assets/textures/linen-soft.jpg');
-        --tx-grain: url('assets/textures/paper-grain-white.jpg');
-      }
-      @supports (background-image: image-set(url('assets/textures/paper-grain-white.avif') type('image/avif'))) {
-        :root {
-          --tx-cream: image-set(url('assets/textures/paper-aged-cream.avif') type('image/avif'), url('assets/textures/paper-aged-cream.webp') type('image/webp'), url('assets/textures/paper-aged-cream.jpg') type('image/jpeg'));
-          --tx-weave: image-set(url('assets/textures/bookcloth-weave.avif') type('image/avif'), url('assets/textures/bookcloth-weave.webp') type('image/webp'), url('assets/textures/bookcloth-weave.jpg') type('image/jpeg'));
-          --tx-linen: image-set(url('assets/textures/linen-soft.avif') type('image/avif'), url('assets/textures/linen-soft.webp') type('image/webp'), url('assets/textures/linen-soft.jpg') type('image/jpeg'));
-          --tx-grain: image-set(url('assets/textures/paper-grain-white.avif') type('image/avif'), url('assets/textures/paper-grain-white.webp') type('image/webp'), url('assets/textures/paper-grain-white.jpg') type('image/jpeg'));
-        }
-      }
       /*
        * The UI conceit: every surface you read is a page of Nani's journal.
        * Fraunces for what is printed, Literata for what is read, Caveat for
@@ -114,6 +97,23 @@
         --fs-hand175: 17.5px;
         /* The small caps that name a hand (NANI, 1974 / YOU / NOW). */
         --fs-label: 10.5px;
+      }
+      /* The journal's papers, named once. A browser that can choose takes
+       * AVIF, then WebP (about 330 KB for all four instead of 790 KB of JPG,
+       * which a slow phone road felt); any other keeps the JPGs. */
+      :root {
+        --tx-cream: url('assets/textures/paper-aged-cream.jpg');
+        --tx-weave: url('assets/textures/bookcloth-weave.jpg');
+        --tx-linen: url('assets/textures/linen-soft.jpg');
+        --tx-grain: url('assets/textures/paper-grain-white.jpg');
+      }
+      @supports (background-image: image-set(url('assets/textures/paper-grain-white.avif') type('image/avif'))) {
+        :root {
+          --tx-cream: image-set(url('assets/textures/paper-aged-cream.avif') type('image/avif'), url('assets/textures/paper-aged-cream.webp') type('image/webp'), url('assets/textures/paper-aged-cream.jpg') type('image/jpeg'));
+          --tx-weave: image-set(url('assets/textures/bookcloth-weave.avif') type('image/avif'), url('assets/textures/bookcloth-weave.webp') type('image/webp'), url('assets/textures/bookcloth-weave.jpg') type('image/jpeg'));
+          --tx-linen: image-set(url('assets/textures/linen-soft.avif') type('image/avif'), url('assets/textures/linen-soft.webp') type('image/webp'), url('assets/textures/linen-soft.jpg') type('image/jpeg'));
+          --tx-grain: image-set(url('assets/textures/paper-grain-white.avif') type('image/avif'), url('assets/textures/paper-grain-white.webp') type('image/webp'), url('assets/textures/paper-grain-white.jpg') type('image/jpeg'));
+        }
       }
       body.text-large {
         --fs-11: 14px;
