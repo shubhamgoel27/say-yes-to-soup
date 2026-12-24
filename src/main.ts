@@ -73,6 +73,10 @@ import { SHIONOURA_STATIONS } from './content/shionoura/stations';
 import { ESCORTS, JUG, LAMP, MEETING } from './content/return/staging';
 import { BLOCKING, CUES, LAMPS_LIT, RELEASES, SEATS, VESSELS, holdOn, type TalkSeat, type Vessel } from './content/staging';
 import { CAIRN_AT, setCairnStone, setJugPoured } from './art/ending';
+import { PapaPop, papasOwed, shelfCell, shelfFlag } from './ui/papapop';
+import { fileJourneyStamp, journeyStripHtml, passport } from './ui/passport';
+import { littleMoreWord } from './ui/littlemore';
+import { charmsWorn, withCharms, type CharmKind } from './art/charms';
 
 // ---------------------------------------------------------------- boot
 
@@ -542,6 +546,17 @@ const title = new TitleScreen(
 const naming = new NamingCard($('cc-card'));
 const albumUI = new AlbumUI($('album'), state, audio);
 const chapterClose = new ChapterCloseUI($('chapterclose'), state);
+journalUI.onSaved = (what) => {
+  audio.shutter();
+  toasts.show(what);
+};
+chapterClose.fx = {
+  select: () => audio.select(),
+  turn: () => audio.pageTurn(),
+  stamp: () => audio.stamp(),
+  shutter: () => audio.shutter(),
+};
+chapterClose.onSaved = (what) => toasts.show(what);
 const pauseMenu = new PauseMenu($('pause'), audio, {
   onTextSpeed: (cps) => textbox.setSpeed(cps),
   onToTitle: () => {
@@ -1121,6 +1136,8 @@ state.on('journal', (id) => {
       (e.id === id || e.rhyme.with === id),
   );
   if (rhymed && !journalClosing()) toasts.show('✦ a margin note of Nani’s has become legible');
+  const more = littleMoreWord(id);
+  if (more && !journalClosing()) toasts.show(`a name for the little more: ${more}`);
 });
 
 /** Mail raised by a `letter:` effect opens once the conversation ends. The
@@ -2889,9 +2906,15 @@ const playerSprite: Sprite = {
 };
 
 function refreshPlayerSheet() {
-  playerSprite.sheet = makeSheet(currentPlayerLook());
+  // The charms the road gave ride on the q'epi on the traveler's back.
+  charmKey = charmsWorn(state.flagSet()).join(',');
+  playerSprite.sheet = withCharms(makeSheet(currentPlayerLook()), charmKey ? (charmKey.split(',') as CharmKind[]) : []);
   playerSprite.bowSheet = makeBowSheet(currentPlayerLook());
 }
+let charmKey = '';
+state.on('changed', () => {
+  if (charmsWorn(state.flagSet()).join(',') !== charmKey) refreshPlayerSheet();
+});
 
 /** ↑↑↓↓←→←→ on the title screen. Some traditions cross all borders. */
 const KONAMI: Dir[] = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right'];
@@ -2923,6 +2946,40 @@ const mounds = DIG_SPOTS.map((spot) => ({
   spot,
   sprite: { actor: new Actor(spot.at[0], spot.at[1], 'down'), sheet: moundSheet, rig: 'animal' } as Sprite,
 }));
+
+/** The papa a dig turns up: held overhead for its line, then up onto the
+ * pirca, where its stone (a dressing on papa.N) keeps it for good. */
+const papaPop = new PapaPop(() => calmFlash(), (i) => {
+  state.set(shelfFlag(i));
+  if (map.id !== 'village') return;
+  audio.plop();
+  const [x, y] = shelfCell(i);
+  renderer.puffAt(x, y);
+});
+let papaClock = 0;
+/** Just over the traveler's head, world px: where a dug papa is held up. */
+function papaHands(): [number, number] {
+  const [px, py] = player.renderPos();
+  return [px + TILE / 2, py - 16];
+}
+/** An undug mound under the traveler's own feet, which the body hides. */
+function moundUnderfoot(): [number, number] | null {
+  const [px, py] = player.occupies();
+  return moundAt(px, py) ? [px, py] : null;
+}
+renderer.setOverlay((ctx, toScreen, scale) =>
+  papaPop.draw(ctx, toScreen, scale, papaHands(), mode === 'play' && !warp ? moundUnderfoot() : null, papaClock, currentPlayerLook().skin),
+);
+function updatePapas(dt: number) {
+  papaClock += dt;
+  papaPop.update(dt, state.talk?.node ?? null, papaHands());
+  // Held up to the camera, the item-get pose: turned to face out.
+  if (papaPop.holding && !player.isMoving && player.dir !== 'down') player.face('down');
+  // Dug before the row was drawn, or a tab closed mid-hop: straight up.
+  for (const i of papasOwed((f) => state.has(f), DIG_SPOTS.map((s) => s.flag), papaPop.inFlight)) {
+    state.set(shelfFlag(i));
+  }
+}
 
 function moundsHere(): Sprite[] {
   if (map.id !== 'village' || !state.has('dig.invite') || state.has('dig.done')) return [];
@@ -3596,6 +3653,8 @@ function updateVillager(v: Villager, dt: number) {
 const IRIS_DUR = 0.3;
 const JOURNEY_OUT = 0.5;
 const JOURNEY_HOLD = 2.6;
+/** When, into the hold, the card's stamp is filed into its passport frame. */
+const JOURNEY_FILE = 1.5;
 const JOURNEY_IN = 0.7;
 
 /** The Route stop that describes arriving at a given map, for journey cards. */
@@ -3609,6 +3668,8 @@ type Warp = {
   phase: 'out' | 'hold' | 'in';
   to: TriggerDef & { type: 'door' };
   style: 'iris' | 'journey';
+  /** The card's stamp has gone into its passport frame. */
+  filed?: boolean;
 };
 let warp: Warp | null = null;
 
@@ -3643,6 +3704,7 @@ function startWarp(trig: TriggerDef & { type: 'door' }) {
       <div>
         <div class="jc-stamp"><div class="jc-name">${dest?.name ?? stop?.name ?? ''}</div></div>
         <div class="jc-hop">${stop?.hop ?? 'onward'}</div>
+        ${journeyStripHtml(stop ? ROUTE.indexOf(stop) : -1, passport(state.flagSet()))}
       </div>`;
   }
 }
@@ -3657,6 +3719,7 @@ function arriveAt(trig: TriggerDef & { type: 'door' }) {
   // A door onto the map you are already on is time passing, not a new place.
   const samePlace = dest === map;
   timePassed = samePlace;
+  papaPop.settle();
   map = dest;
   settleSteps.clear();
   player.placeAt(trig.spawn[0], trig.spawn[1], trig.facing ?? 'down');
@@ -3803,6 +3866,11 @@ function updateWarp(dt: number) {
     }
   } else if (warp.phase === 'hold') {
     fadeEl.style.opacity = '1';
+    // Read, then kept: the stamp shrinks into its frame on the passport strip.
+    if (!warp.filed && warp.t >= JOURNEY_FILE) {
+      warp.filed = true;
+      fileJourneyStamp(journeyEl, calmFlash(), () => audio.stamp());
+    }
     if (warp.t >= JOURNEY_HOLD) {
       journeyEl.classList.remove('show');
       warp = { ...warp, t: 0, phase: 'in' };
@@ -4638,6 +4706,8 @@ function tryDig(near: boolean): boolean {
     player.face(cell[0] > px ? 'right' : cell[0] < px ? 'left' : cell[1] > py ? 'down' : 'up');
   }
   audio.dig();
+  renderer.puffAt(cell[0], cell[1]);
+  papaPop.start(DIG_SPOTS.indexOf(spot), cell, spot.node);
   startNarration(spot.node);
   return true;
 }
@@ -5676,6 +5746,7 @@ function update(dt: number) {
   }
   // The undug mounds glint until they are dug, wherever you stand.
   renderer.setGlints(moundsHere().map((m) => [m.actor.x, m.actor.y]));
+  updatePapas(dt);
   updateSitting(dt);
   updateWarp(dt);
 
@@ -5797,10 +5868,14 @@ function update(dt: number) {
     // Mail from home, read mid-journey.
     if (act || back) letterAdvance();
   } else if (chapterClose.isOpen) {
-    // The chapter-close spread: any affirmative puts it down. Onward.
+    // The chapter-close spread: any affirmative puts it down. Onward. The
+    // arrows reach the postcard, a detour that comes back to this card.
+    if (menuDir) chapterClose.onDir(menuDir);
     if (act || back || pauseKey) {
-      audio.pageFlip();
-      chapterClose.close();
+      if (!(act ? chapterClose.onAction() : chapterClose.onBack())) {
+        audio.pageFlip();
+        chapterClose.close();
+      }
     }
   } else if (!howtoEl.hidden) {
     // The how-to card: begin, or not yet. Either way, no harm done.
@@ -5878,7 +5953,9 @@ function update(dt: number) {
   } else if (journalUI.isOpen) {
     if (menuDir) {
       journalUI.onDir(menuDir);
-      audio.select();
+      // Left and right turn a page of her book; up and down only point.
+      if (menuDir === 'left' || menuDir === 'right') audio.pageTurn();
+      else audio.select();
     }
     if (back || journalKey || act) {
       journalUI.close();
@@ -7039,14 +7116,15 @@ $('letter').addEventListener('click', () => {
 });
 onTouchTap($('letter'), () => title.letterOpen, () => letterAdvance());
 
-$('chapterclose').addEventListener('click', () => {
+$('chapterclose').addEventListener('click', (e) => {
   if (touchActive()) return;
-  if (chapterClose.isOpen) {
+  if (chapterClose.isOpen && !chapterClose.onTap(e.target as HTMLElement)) {
     audio.pageFlip();
     chapterClose.close();
   }
 });
-onTouchTap($('chapterclose'), () => chapterClose.isOpen, () => {
+onTouchTap($('chapterclose'), () => chapterClose.isOpen, (t) => {
+  if (chapterClose.onTap(t)) return;
   audio.pageFlip();
   chapterClose.close();
 });
@@ -7116,9 +7194,14 @@ function journalTap(t: HTMLElement, viaTouch: boolean) {
     audio.pageFlip();
     return;
   }
+  const act = t.closest<HTMLElement>('[data-j-act]');
+  if (act) {
+    journalUI.act(act.dataset.jAct ?? '');
+    return;
+  }
   const tab = t.closest('.j-tab');
   if (tab) {
-    if (steerTo(journalRoot, '.j-tab', tab, (d) => journalUI.onDir(d), 'h')) audio.select();
+    if (steerTo(journalRoot, '.j-tab', tab, (d) => journalUI.onDir(d), 'h')) audio.pageTurn();
     return;
   }
   const item = t.closest('.j-item');

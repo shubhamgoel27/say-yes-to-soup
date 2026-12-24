@@ -121,6 +121,15 @@ export const CHAPTER: ChapterDef = {
         [23, 19, { t: 'pelota', solid: true }],
       ],
     },
+    // Justina's named papas, kept on the pirca for seed: each one hops up
+    // onto its stone when its narration closes (papa.N is raised by the dig
+    // in main, or straight from dig.N for a journey dug before the row was
+    // drawn). They stay for good, and are still there in the Return.
+    ...DIG_SPOTS.map((_s, i) => ({
+      map: 'village',
+      when: { has: [`papa.${i + 1}`] },
+      cells: [[30 + i, 20, { t: `pircapapa${i + 1}`, solid: true }]] as [number, number, { t: string; solid: boolean }][],
+    })),
   ],
   // The gate celebration and dig spots keep their bespoke wiring in main.
 };

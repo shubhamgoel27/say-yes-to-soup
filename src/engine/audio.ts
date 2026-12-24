@@ -700,6 +700,23 @@ export class AudioBus {
   pageFlip() {
     this.thud(1400, 0.1, 0.05, 'highpass');
   }
+  /** A page turned by hand: louder and longer than pageFlip's tick, a
+   * rustle with a soft landing, for the journal's tabs. */
+  pageTurn() {
+    this.thud(2600, 0.16, 0.09, 'highpass');
+    this.thud(1100, 0.12, 0.05, 'bandpass');
+    this.thud(260, 0.06, 0.04);
+  }
+  /** A rubber stamp coming down on paper: a felt thunk, then the lift. */
+  stamp() {
+    this.thud(150, 0.1, 0.16);
+    this.thud(900, 0.05, 0.05, 'bandpass');
+  }
+  /** Something small and round set down on stone. */
+  plop() {
+    this.thud(320, 0.07, 0.08);
+    this.pluck(880, 0.02, 0.04, 0.05);
+  }
   door() {
     this.thud(300, 0.28, 0.09);
     this.thud(700, 0.14, 0.04, 'highpass');
@@ -885,12 +902,6 @@ export class AudioBus {
     this.thud(260, 0.09, 0.1);
     this.thud(1900, 0.05, 0.05, 'bandpass');
     this.pluck(1480, 0.005, 0.035, 0.16);
-  }
-
-  /** The page taking the stamp: a soft ink thump. */
-  stamp() {
-    this.thud(150, 0.12, 0.11);
-    this.thud(2600, 0.03, 0.025, 'highpass');
   }
 
   /** Wood taking a sitter's weight: a few stick-slip ticks, fading. */

@@ -162,6 +162,10 @@ export type TaskDef = {
   who?: string | string[];
   /** Or a fixed spot: [mapId, x, y]. Wins over `who` when both are given. */
   at?: [string, number, number];
+  /** Flags this thread counts: `{tally}` in the text reads "2 of 5", how
+   * many of them are raised. A count the player can see is a task with an
+   * end; "Dig every one" with no count once left a player hunting. */
+  tally?: string[];
 };
 
 /** A screen-space light pass tinting a whole map's mood. */
