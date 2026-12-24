@@ -403,6 +403,10 @@ export const STORY_BOTS: Record<string, () => Bot> = {
       else p.onDir('right');
     };
   },
+  // The karaoke: Space as the ball lands on each word, then once for the cheer.
+  'c3.sing.start': () => (p) => {
+    if (p.phase === 'done' || p.onWord) p.onAction();
+  },
   // The fifth kite asks only to be watched: Space once it has gone west.
   'c11.letgo.start': () => (p) => {
     if (p.phase === 'done') p.onAction();
