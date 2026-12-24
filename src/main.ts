@@ -26,6 +26,7 @@ import { PauseMenu, REPLAY_GAMES } from './ui/pause';
 import { AlbumUI, PHOTOS } from './ui/album';
 import { RUN, everyStar, freshRun, takeCoach, tickPanels, verdictFor } from './ui/games/run';
 import { capUnder } from './ui/games/scene';
+import { type Pointable, routePoint } from './ui/games/point';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
 import { chipHolds } from './ui/taskpage';
@@ -7021,7 +7022,7 @@ journalRoot.addEventListener('wheel', (e) => journalUI.onWheel(e), { passive: fa
 
 function attachPanelPointer(
   root: HTMLElement,
-  panel: { readonly isOpen: boolean; onDir(d: Dir): void; onAction(): void },
+  panel: { readonly isOpen: boolean; onDir(d: Dir): void; onAction(): void } & Pointable,
 ) {
   root.addEventListener('pointerdown', (e) => {
     if (!panel.isOpen || e.button !== 0) return;
@@ -7038,6 +7039,8 @@ function attachPanelPointer(
       else if (!panelResting(panel)) panel.onAction();
       return;
     }
+    // A finger on the art goes where it touched, when the panel listens.
+    if (!panelResting(panel) && routePoint(root, panel, e)) return;
     const card = root.querySelector('.w-panel') ?? root;
     const r = card.getBoundingClientRect();
     const fromLeft = (e.clientX - r.left) / r.width;

@@ -6,6 +6,7 @@ import { Hold, missLine } from './attend';
 /** The start flag, spoken to coach() so the next how-to can pass advice on. */
 const MOLE_FLAG = 'c9.mole.start';
 import { Scene, mountScene, wobble, easeOutCubic, keyCap, calm } from './scene';
+import { CircleStir, type PointPhase, Touch } from './point';
 import { type Surface, Rng, surface, rect, rr, oval, dot, vgrad, shade, glowSpot } from '../../art/pix';
 
 /**
@@ -457,6 +458,45 @@ export class MolePanel {
     this.audio.blip();
     this.scene?.waft(POT_X, POT_Y - 10, 'rgba(250,244,232,0.4)', 10);
     this.hint = 'No shortcuts. The hour is an ingredient. Keep the spoon walking.';
+  }
+
+  // ---- the finger (point.ts): a real circle stirs ----
+  private stir = new CircleStir(POT_X, POT_Y, 22);
+  private finger = new Touch();
+  private fingerOn: 'pot' | null = null;
+
+  /**
+   * On glass a finger drawn round the pot is the spoon: each quarter it
+   * crosses is the stroke the arrows would make, so the same pace, the same
+   * sloshes, the same Chela. A tap on the comal sweeps the chiles off; a tap
+   * in the pot is Space. A pot that is done or scorched answers the compass.
+   */
+  onPoint(u: number, v: number, phase: PointPhase): boolean {
+    const x = u * (this.scene?.W ?? 640);
+    const y = v * (this.scene?.H ?? 340);
+    if (phase === 'down') {
+      this.fingerOn = null;
+      if (this.done || this.failed) return false;
+      if (Math.abs(x - 505) < 78 && Math.abs(y - 245) < 42) {
+        this.onAction();
+        return true;
+      }
+      if (Math.hypot(x - POT_X, y - POT_Y) > 135) return false;
+      this.fingerOn = 'pot';
+      this.finger.begin(x, y);
+      this.stir.begin(x, y);
+      return true;
+    }
+    if (this.fingerOn !== 'pot') return true;
+    this.finger.move(x, y);
+    if (phase === 'move') {
+      const d = this.stir.move(x, y);
+      if (d) this.onDir(d);
+    } else {
+      this.fingerOn = null;
+      if (this.finger.tapped) this.onAction();
+    }
+    return true;
   }
 
   /** One sentence about this run's dominant miss, in the game's warm voice. */

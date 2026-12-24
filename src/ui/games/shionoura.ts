@@ -6,6 +6,7 @@ import type { Surface } from '../../art/pix';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, handWords, calm } from './scene';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold } from './attend';
+import { type PointPhase } from './point';
 
 
 /** The panel chrome inherits line-height 0; give the hint real lines so long copy wraps. */
@@ -301,6 +302,31 @@ export class KingyoPanel {
           ? 'Water, beautifully scooped. The paper darkens.'
           : 'Water, beautifully scooped. The uncle steadies your wrist: "Wait for a pale one under the paper, then dip."';
     }
+  }
+
+  /**
+   * On glass the poi follows the finger along the tub, and lifting the
+   * finger is the dip: the same reach, the same uncle's hand on your wrist
+   * as Space. Between papers a touch on the tub goes on; the won bowl
+   * answers the compass, which rests the press that won.
+   */
+  onPoint(u: number, v: number, phase: PointPhase): boolean {
+    const x = u * this.scene.W;
+    const y = v * this.scene.H;
+    if (phase === 'down') {
+      if (this.phase === 'done') return false;
+      if (x < TUB.x || x > TUB.x + TUB.w || y < TUB.y || y > TUB.y + TUB.h) return false;
+      if (this.phase !== 'scoop') {
+        this.onAction();
+        return true;
+      }
+    }
+    if (this.phase !== 'scoop') return true;
+    this.cx = Math.min(0.96, Math.max(0.04, (x - WATER.x - 12) / (WATER.w - 24)));
+    // A finger is where it is: the paper does not drift in from the last spot.
+    if (phase !== 'move') this.poiX = this.cx;
+    if (phase === 'up') this.onAction();
+    return true;
   }
 
   /** The paper lets go. Four soggy scraps drift where the disc used to be. */

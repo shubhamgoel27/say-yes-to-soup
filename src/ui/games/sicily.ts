@@ -4,6 +4,7 @@ import { Scene, easeInCubic, easeOutBack, easeOutCubic, keyCap, mountScene, squa
 import { Rng, dot, oval, rect, rr, shade, surface } from '../../art/pix';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold, missLine } from './attend';
+import { type PointPhase } from './point';
 
 /**
  * Sicily's three hands-on verbs, each painted as a small moving picture.
@@ -600,6 +601,39 @@ export class ScopaPanel {
 
   private oppSlot(i: number, n: number): { x: number; y: number } {
     return { x: 320 + (i - (n - 1) / 2) * 40, y: 44 };
+  }
+
+  /**
+   * On glass the cards are the buttons: tap a card in your hand to raise
+   * it, tap it again to play it, or tap a table card it would take (the
+   * ringed ones) to play it at them. A table card it cannot take only
+   * thuds; a stray tap never plays the wrong card. His turn ignores the
+   * table; the deal's pauses and the end answer the compass.
+   */
+  onPoint(u: number, v: number, phase: PointPhase): boolean {
+    const sc = this.scene;
+    if (!sc) return false;
+    if (phase !== 'down') return true;
+    if (this.phase === 'wait') return true;
+    if (this.phase !== 'play') return false;
+    const x = u * sc.W;
+    const y = v * sc.H;
+    const on = (t: { x: number; y: number }) => Math.abs(x - t.x) <= CW / 2 + 6 && Math.abs(y - t.y) <= CH / 2 + 8;
+    const n = this.hand.length;
+    const hi = this.hand.findIndex((_, i) => on(this.handSlot(i, n)));
+    if (hi >= 0) {
+      if (hi === this.cursor) this.onAction();
+      else this.cursor = hi;
+      return true;
+    }
+    const ti = this.table.findIndex((_, i) => on(this.tableSlot(i, this.table.length)));
+    if (ti < 0) return false;
+    const card = this.table[ti];
+    // The rings are drawn for the raised card as it stands now.
+    this.refreshMarks();
+    if (card && this.marks.has(ckey(card))) this.onAction();
+    else this.audio.bump();
+    return true;
   }
 
   private vfxDeal() {

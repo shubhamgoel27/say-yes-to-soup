@@ -3,6 +3,7 @@ import type { AudioBus } from '../../engine/audio';
 import { surface, rect, rr, oval, dot, vgrad, shade, glowSpot, softShadow, Rng, type Surface } from '../../art/pix';
 import { Scene, mountScene, easeInCubic, easeOutCubic, wobble, calm } from './scene';
 import { RUN, coach, freshRun } from './run';
+import { type PointPhase, nearestWithin } from './point';
 
 /**
  * The highlands' hands-on verb: the watia earth oven, built with Justina at
@@ -746,6 +747,39 @@ export class WatiaPanel {
       this.onDone = null;
       done?.();
     }
+  }
+
+  /**
+   * On glass the finger is the cursor: touch a gap in the dome and lifting
+   * sets the clod in it (Space's rules, hard telling's footings and all);
+   * touch the heap where it steams and lifting digs there. While the fire
+   * or the collapse wants a beat, a touch anywhere on the scene is Space,
+   * landing on the touch, as a heartbeat should. A finished oven answers
+   * the compass.
+   */
+  onPoint(u: number, v: number, phase: PointPhase): boolean {
+    const x = u * this.scene.W;
+    const y = v * this.scene.H;
+    const stage = this.phase;
+    if (stage === 'fire' || stage === 'collapse' || stage === 'heap') {
+      if (phase === 'down') this.onAction();
+      return true;
+    }
+    if (stage === 'stack') {
+      const i = nearestWithin(SLOTS.map((_, k) => slotPx(k)), x, y, 60);
+      if (phase === 'down' && i < 0) return false;
+      if (i >= 0) this.cursor = i;
+      if (phase === 'up' && i >= 0) this.onAction();
+      return true;
+    }
+    if (stage === 'dig') {
+      const k = nearestWithin(DIG_ORDER.map((_, j) => digPx(j)), x, y, 45);
+      if (phase === 'down' && k < 0) return false;
+      if (k >= 0) this.digCur = k;
+      if (phase === 'up' && k >= 0) this.onAction();
+      return true;
+    }
+    return false;
   }
 
   /** End a hard run short: record the lesson, cool the scene, wait for Space. */

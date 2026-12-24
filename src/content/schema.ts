@@ -218,6 +218,8 @@ export type GamePanel = {
   open(onDone: () => void): void;
   onDir(dir: 'up' | 'down' | 'left' | 'right'): void;
   onAction(): void;
+  /** Optional: a finger on the panel's art (src/ui/games/point.ts). */
+  onPoint?(u: number, v: number, phase: 'down' | 'move' | 'up'): boolean;
   tick?(dt: number): void;
 };
 
