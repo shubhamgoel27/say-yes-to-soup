@@ -242,7 +242,11 @@ describe('the ceviche, a late pull', () => {
   for (const hard of [false, true]) {
     it(`${hard ? 'hard' : 'story'}: a pull past the bright zone is answered, not ignored`, () => {
       const p = opened('c2.cook.start', hard);
-      while (p.step !== 'lime') p.onAction();
+      while (p.step !== 'lime') {
+        // The knife cuts only as it rocks down; ride it there first.
+        while (p.step === 'cut' && !p.knifeDown) p.tick(1 / 60);
+        p.onAction();
+      }
       while (p.kiss < p.zoneHi + 0.02) p.tick(1 / 60);
       const before = p.hint;
       p.onAction();
