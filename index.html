@@ -3183,8 +3183,12 @@
         #title[hidden], #letter[hidden], #chapterclose[hidden], #cc-card[hidden] { display: none; }
         .t-card, .letter-fold, .cx-card, .cc-paper { margin: auto; }
         .cx-card { max-height: none; }
-        /* Lying down, a phone's home indicator sits along this edge. */
-        #textbox { bottom: calc(8px + env(safe-area-inset-bottom)); }
+        /* Lying down, a phone's home indicator sits along this edge, and its
+         * notch along one side: the box clears both, text and all. */
+        #textbox {
+          bottom: calc(8px + env(safe-area-inset-bottom));
+          width: min(92vw, 860px, calc(100vw - 32px - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))));
+        }
       }
 
       /* The phone tier proper. */

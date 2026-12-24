@@ -169,3 +169,13 @@ describe('the line to sign rises above the keyboard', () => {
     assert.equal(liftFor(40, 342), 0);
   });
 });
+
+/** The notch and the home bar (phone lens r1, #10). */
+describe('the traveler stands clear of the home indicator', () => {
+  it('rises only as far as the feet need', async () => {
+    const { homeBarLift } = await import('../src/ui/insets');
+    assert.equal(homeBarLift(300, 342, 21), 0, 'well clear');
+    assert.equal(homeBarLift(330, 342, 21), 330 - (342 - 21 - 4));
+    assert.equal(homeBarLift(340, 342, 0), 0, 'a desk has no home bar');
+  });
+});

@@ -28,6 +28,7 @@ import { RUN, everyStar, freshRun, takeCoach, tickPanels, verdictFor } from './u
 import { type KeyGlyph, capUnder } from './ui/games/scene';
 import { type Pointable, routePoint } from './ui/games/point';
 import { attachHaptics } from './ui/haptic';
+import { homeBarLift, safeBottom } from './ui/insets';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
 import { chipHolds } from './ui/taskpage';
@@ -5923,6 +5924,7 @@ function update(dt: number) {
     const [ppx, ppy] = endFocus(rpx, rpy);
     camera.follow(ppx, ppy, map.w, map.h, 1 - endFrameK());
     fitCameraToCrop(ppx, ppy);
+    clearHomeBar(ppy);
     liftForWords(dt);
   }
 
@@ -6206,6 +6208,16 @@ function worldToScreen(wx: number, wy: number): [number, number] {
  * desktops the crop is zero and this never fires; the threshold also spares
  * mild ratios (16:10, 21:9) so their camera lead stays exactly as it was.
  */
+/**
+ * At a map's south edge the camera stops and the traveler's feet stood
+ * under a phone's home indicator. The view rises past the edge (into the
+ * frame's own dark margin) just enough to keep them clear. Zero on a desk.
+ */
+function clearHomeBar(py: number) {
+  const lift = homeBarLift(worldToScreen(0, py + TILE)[1], window.innerHeight, safeBottom());
+  if (lift > 0) camera.y += lift / viewScale();
+}
+
 function fitCameraToCrop(tx: number, ty: number) {
   const s = viewScale();
   const cropX = (VIEW_W - window.innerWidth / s) / 2;
