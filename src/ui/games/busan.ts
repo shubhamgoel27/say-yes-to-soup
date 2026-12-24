@@ -65,6 +65,9 @@ const FLAT_RATE = 0.8; // of the ring per second, while held
 const RING_LO = 0.86;
 const RING_HI = 1.14;
 const FLAT_MAX = 1.45;
+/** How far the pressed dough widens past the plate, per unit of spread (drawing only). */
+const OOZE_X = 0.3;
+const OOZE_Y = 0.15;
 
 /** A press just past gold still reads as "late"; further out it is a burn. */
 const LATE_GRACE = 0.16;
@@ -1078,7 +1081,9 @@ export class HotteokPanel {
       const sy = 0.62 + 0.38 * easeOutElastic(clamp01(this.ballLandT / 0.5));
       const hot = this.flattened && this.t >= this.lo && this.t <= this.hi;
       const tone = this.phase === 'press' && this.flattened ? this.edgeT(this.t) : 0;
-      squashed(g, DX, DY + 10, 1 + (1 - sy) * 0.6, sy, (gg) => {
+      // Under the press the dough oozes wide, out past the plate toward the ring.
+      const ooze = Math.min(FLAT_MAX, this.flat);
+      squashed(g, DX, DY + 10, (1 + (1 - sy) * 0.6) * (1 + OOZE_X * ooze), sy * (1 + OOZE_Y * ooze), (gg) => {
         doughBall(gg, DX, DY, this.flatK(), edgeTone(tone), hot ? 1 : 0, tm);
       });
     } else if (this.ballDrop >= 0) {
@@ -1105,8 +1110,8 @@ export class HotteokPanel {
    * the dough nears it and warms to gold while the spread sits inside it.
    */
   private paintRing(g: CanvasRenderingContext2D, tm: number) {
-    const rx = 30 + 16 * 1.0;
-    const ry = (24 - 3) * 0.9;
+    const rx = (30 + 16) * (1 + OOZE_X);
+    const ry = (24 - 3) * 0.9 * (1 + OOZE_Y);
     const inBand = this.flat >= RING_LO && this.flat <= RING_HI;
     g.save();
     g.setLineDash([5, 5]);
