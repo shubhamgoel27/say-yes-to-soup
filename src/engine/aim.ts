@@ -21,6 +21,9 @@ export type AimBody<T> = {
    * moved. Leave it out for someone walking with purpose (a scene's walk to
    * its mark): a click on the floor behind them is a click on the floor. */
   left?: { cell: [number, number]; ago: number }[];
+  /** Knee-high and agreeable (the dog): drawn inside its own cell, and it
+   * yields any click that also lands on a person. "TALK TO THE BOY." */
+  small?: boolean;
 };
 
 /** How long a body is still "there" after stepping off, in ms: a hand's lag. */
@@ -30,9 +33,11 @@ export const AIM_NEAR = 2;
 /** A near miss still counts within this many world px of the drawn body. */
 export const AIM_SLOP = 3;
 
-/** The drawn body's box, from the top of the hat to the feet. */
-function inBody(wx: number, wy: number, x: number, y: number, slop: number): boolean {
-  return wx >= x + 2 - slop && wx <= x + TILE - 2 + slop && wy >= y - 13 - slop && wy <= y + TILE + slop;
+/** The drawn body's box, from the top of the hat to the feet (a small one
+ * stands inside its own cell). */
+function inBody(wx: number, wy: number, x: number, y: number, slop: number, small = false): boolean {
+  const top = small ? y + 2 : y - 13;
+  return wx >= x + 2 - slop && wx <= x + TILE - 2 + slop && wy >= top - slop && wy <= y + TILE + slop;
 }
 
 const centreDist = (wx: number, wy: number, x: number, y: number) =>
@@ -43,7 +48,7 @@ export function aimedAt<T>(wx: number, wy: number, bodies: AimBody<T>[]): T | un
   // 2. The place someone was drawn a moment ago.
   // 3. A near miss on someone drawn now.
   const tiers: ((b: AimBody<T>) => [number, number] | null)[] = [
-    (b) => (inBody(wx, wy, b.at[0], b.at[1], 0) ? b.at : null),
+    (b) => (inBody(wx, wy, b.at[0], b.at[1], 0, b.small) ? b.at : null),
     (b) => {
       for (const l of b.left ?? []) {
         if (l.ago > AIM_LAG_MS) continue;
@@ -51,20 +56,25 @@ export function aimedAt<T>(wx: number, wy: number, bodies: AimBody<T>[]): T | un
         if (Math.abs(b.at[0] / TILE - l.cell[0]) + Math.abs(b.at[1] / TILE - l.cell[1]) > AIM_NEAR) continue;
         const lx = l.cell[0] * TILE;
         const ly = l.cell[1] * TILE;
-        if (inBody(wx, wy, lx, ly, 0)) return [lx, ly];
+        if (inBody(wx, wy, lx, ly, 0, b.small)) return [lx, ly];
       }
       return null;
     },
-    (b) => (inBody(wx, wy, b.at[0], b.at[1], AIM_SLOP) ? b.at : null),
+    (b) => (inBody(wx, wy, b.at[0], b.at[1], AIM_SLOP, b.small) ? b.at : null),
   ];
   for (const tier of tiers) {
     let best: T | undefined;
     let bestD = Infinity;
+    let bestSmall = true;
     for (const b of bodies) {
       const at = tier(b);
       if (!at) continue;
       const d = centreDist(wx, wy, at[0], at[1]);
-      if (d < bestD) {
+      const small = !!b.small;
+      // A person under the pointer outranks the dog, however close its centre.
+      if (best !== undefined && small && !bestSmall) continue;
+      if (best === undefined || (bestSmall && !small) || d < bestD) {
+        bestSmall = small;
         best = b.who;
         bestD = d;
       }

@@ -96,3 +96,79 @@ describe('every shutter leaves a print', () => {
     assert.ok(known.has('photo.c11.kites'));
   });
 });
+
+describe('the errand chip holds one place and writes its changes in', () => {
+  const fake = () => {
+    const classes = new Set<string>();
+    const el = {
+      offsetWidth: 0,
+      classList: {
+        add: (c: string) => void classes.add(c),
+        remove: (c: string) => void classes.delete(c),
+        contains: (c: string) => classes.has(c),
+      },
+    } as unknown as HTMLElement;
+    return { el, classes };
+  };
+
+  it('a changed errand is written in once the HUD can show it, with one turn of paper', async () => {
+    const { ChipFold, CHIP_WRITE_MS } = await import('../src/ui/responsive');
+    const { el, classes } = fake();
+    let papers = 0;
+    const chip = new ChipFold(el, () => papers++);
+    chip.note('Find Rosa.');
+    chip.tick(false, 0);
+    assert.equal(papers, 0, 'the first errand of a session is not a change');
+    chip.note('Take the bundle to Justina.');
+    chip.tick(true, 100);
+    assert.ok(!classes.has('writing'), 'not written behind a hushed HUD');
+    chip.tick(false, 200);
+    assert.ok(classes.has('writing'));
+    assert.equal(papers, 1);
+    chip.tick(false, 200 + CHIP_WRITE_MS);
+    assert.ok(!classes.has('writing'));
+    chip.note('Take the bundle to Justina.');
+    chip.tick(false, 2000);
+    assert.equal(papers, 1, 'the same words are not written twice');
+  });
+
+  it('a tap opens the folded chip for a while, then it folds again', async () => {
+    const { ChipFold } = await import('../src/ui/responsive');
+    const { el, classes } = fake();
+    const chip = new ChipFold(el);
+    chip.open(6000, 1000);
+    chip.tick(false, 6999);
+    assert.ok(classes.has('open'));
+    chip.tick(false, 7000);
+    assert.ok(!classes.has('open'));
+  });
+
+  it('clamps at two lines everywhere and never jumps to another corner', async () => {
+    const { readFileSync } = await import('node:fs');
+    const html = readFileSync('index.html', 'utf8');
+    const base = html.slice(html.indexOf('#errand {'), html.indexOf('#errand[hidden]'));
+    assert.match(base, /-webkit-line-clamp: 2;/);
+    assert.ok(!html.includes('face-moved'), 'the chip no longer moves for a face');
+    assert.match(html, /#errand\.fresh, #errand\.open, #errand:hover \{ -webkit-line-clamp: unset; \}/);
+    assert.ok(!readFileSync('src/main.ts', 'utf8').includes('face-moved'));
+  });
+});
+
+describe('the dog never steals the conversation', () => {
+  it('a click on a person wins over the dog at their feet; the dog alone is still petted', async () => {
+    const { aimedAt } = await import('../src/engine/aim');
+    const { TILE } = await import('../src/engine/config');
+    const bantu = { who: 'bantu', at: [5 * TILE, 5 * TILE] as [number, number] };
+    // The dog sits a cell below, its centre nearer the click on Bantu's feet.
+    const dog = { who: 'allqu', at: [5 * TILE, 6 * TILE - 6] as [number, number], small: true };
+    assert.equal(aimedAt(5 * TILE + 8, 6 * TILE - 2, [dog, bantu]), 'bantu');
+    assert.equal(aimedAt(5 * TILE + 8, 5 * TILE - 8, [dog, bantu]), 'bantu', 'his head');
+    assert.equal(aimedAt(5 * TILE + 8, 6 * TILE + 6, [dog]), 'allqu');
+    // Knee-high: the cell above the dog is not the dog.
+    assert.equal(aimedAt(5 * TILE + 8, 6 * TILE - 14, [{ ...dog, at: [5 * TILE, 6 * TILE] as [number, number] }]), undefined);
+  });
+
+  it('the pet lines are all still there', () => {
+    for (const n of ['allqu.pet1', 'allqu.pet2', 'allqu.pet3', 'allqu.pet4', 'allqu.pet5']) assert.ok(NODES[n], n);
+  });
+});

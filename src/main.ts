@@ -1280,6 +1280,14 @@ const villagers: Villager[] = NPCS.map((def) => {
 for (const v of villagers) if (v.def.sits) v.actor.pose = 'sit';
 
 const dog = villagers.find((v) => v.def.id === 'allqu');
+/**
+ * People talked to since the player came onto this map. The dog answers a
+ * press only when nobody else is there to, or when that somebody has
+ * already had their say this visit: in Delhi three presses at Bantu went
+ * "You pet the dog. The tail concurs." Only the first one was funny.
+ */
+const talkedHere = new Set<string>();
+
 const paca = villagers.find((v) => v.def.id === 'paca');
 
 // ---------------------------------------------------------------- village rhythm
@@ -3353,6 +3361,32 @@ function updateVillager(v: Villager, dt: number) {
     const dy = player.y - v.actor.y;
     const dist = Math.abs(dx) + Math.abs(dy);
     let intent: Dir | null = null;
+    // Stopped beside someone, the player is about to talk: the dog steps
+    // off their feet and out of the cell the player faces, and waits a
+    // tile or two off instead of pressing back in.
+    const company = player.isMoving ? null : personBesidePlayer();
+    if (company) {
+      const [cx, cy] = company.actor.occupies();
+      const [fx, fy] = player.facingCell();
+      const inTheWay = (x: number, y: number) => Math.abs(x - cx) + Math.abs(y - cy) <= 1 || (x === fx && y === fy);
+      const [ax, ay] = v.actor.occupies();
+      if (!v.actor.isMoving && inTheWay(ax, ay)) {
+        const blocked = blockedFor(v.actor);
+        const steps: [Dir, number, number][] = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
+        const out = steps.find(([, sx, sy]) => {
+          const nx = ax + sx;
+          const ny = ay + sy;
+          return !blocked(nx, ny) && !inTheWay(nx, ny) && (nx !== player.x || ny !== player.y) &&
+            Math.abs(nx - player.x) + Math.abs(ny - player.y) <= 3;
+        });
+        intent = out?.[0] ?? null;
+      } else if (dist > 3) {
+        intent = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      }
+      const [px, py] = player.occupies();
+      v.actor.update(dt, { intent, blocked: (x, y) => map.solid(x, y) || (x === px && y === py) || inTheWay(x, y) });
+      return;
+    }
     if (dist > 1) {
       intent =
         Math.abs(dx) >= Math.abs(dy)
@@ -3651,6 +3685,7 @@ function arriveAt(trig: TriggerDef & { type: 'door' }) {
   camera.resetLead();
   // The thread stays on the floor it was laid on; a door winds it back in.
   renderer.clearThread();
+  if (!samePlace) talkedHere.clear();
   const [px, py] = player.renderPos();
   camera.follow(px, py, map.w, map.h);
   state.place = { map: map.id, x: player.x, y: player.y, dir: player.dir };
@@ -3854,6 +3889,43 @@ function takeTravel(): boolean {
   startWarp({ at: [player.x, player.y], type: 'door', to: d.map, spawn, facing });
   return true;
 }
+/**
+ * The person the dog is standing in front of: whoever is on the next cell
+ * past it, along the way the player faces, or else beside the player (the
+ * thread's person, the errand's lead, then anyone). Null when the dog is
+ * the only one there, or the person has already been talked to this visit.
+ */
+/** Someone (not the dog, not a llama) standing still right beside the player. */
+function personBesidePlayer(): Villager | null {
+  const [px, py] = player.occupies();
+  return (
+    villagersHere().find((n) => {
+      if (n === dog || n.def.sprite || n.fade <= 0.02 || n.actor.isMoving) return false;
+      const [ox, oy] = n.actor.occupies();
+      return Math.abs(ox - px) + Math.abs(oy - py) === 1;
+    }) ?? null
+  );
+}
+
+function personPastDog(): Villager | null {
+  const [px, py] = player.occupies();
+  const [fx, fy] = player.facingCell();
+  const beyond: [number, number] = [fx + (fx - px), fy + (fy - py)];
+  const people = villagersHere().filter((n) => n !== dog && !n.def.sprite && n.fade > 0.02 && !talkedHere.has(n.def.id));
+  const at = (c: [number, number]) =>
+    people.find((n) => {
+      const [ox, oy] = n.actor.occupies();
+      return ox === c[0] && oy === c[1];
+    });
+  const past = at(beyond);
+  if (past) return past;
+  const beside = people.filter((n) => {
+    const [ox, oy] = n.actor.occupies();
+    return Math.abs(ox - px) + Math.abs(oy - py) === 1;
+  });
+  return beside.find((n) => n === threadAim) ?? beside.find((n) => n.def.id === taskLead()) ?? beside[0] ?? null;
+}
+
 /** Session pet counter for the dog. Resets on reload; affection does not. */
 let pets = 0;
 /** Sloshes taken while carrying Teófilo's caporal. */
@@ -4251,6 +4323,13 @@ function startNpcDialogue(v: Villager) {
     return;
   }
 
+  if (v !== dog) talkedHere.add(v.def.id);
+  // Asked past the dog, the person turns to you wherever you stand beside them.
+  {
+    const [ox, oy] = v.actor.occupies();
+    const [px, py] = player.occupies();
+    if (Math.abs(ox - px) + Math.abs(oy - py) === 1) player.face(ox > px ? 'right' : ox < px ? 'left' : oy > py ? 'down' : 'up');
+  }
   const away = v.def.visiting?.[v.def.map];
   const entry =
     typeof away === 'string'
@@ -4542,7 +4621,7 @@ function tryInteract(aimFirst = true): boolean {
   });
   if (v) {
     if (v === threadAim) threadAim = null;
-    startNpcDialogue(v);
+    startNpcDialogue(v === dog ? (personPastDog() ?? v) : v);
     return true;
   }
   const aside = steppedAsideFrom(fx, fy);
@@ -6591,6 +6670,7 @@ function villagerAtPoint(wx: number, wy: number): Villager | undefined {
       .map((v) => ({
         who: v,
         at: v.actor.renderPos(),
+        small: v === dog,
         left:
           stagedControls(v) || stationControls(v)
             ? undefined
