@@ -6,7 +6,7 @@ import type { RouteStop } from '../content/route';
 import { makeDishArt } from '../art/dishes';
 import { makePhotoArt } from '../art/albumart';
 import { PHOTOS } from './album';
-import { openTasks } from '../content/guide';
+import { openTasks, taskText } from '../content/guide';
 import { taskPage, type ChapterLeaf } from './taskpage';
 import { keysOrTaps, lastDevice } from './responsive';
 
@@ -242,7 +242,7 @@ export class JournalUI {
 
   /** Every open thread, in priority order. */
   activeTasks(): string[] {
-    return this.activeTaskDefs().map((t) => t.text);
+    return this.activeTaskDefs().map((t) => taskText(t, this.state));
   }
 
   /**

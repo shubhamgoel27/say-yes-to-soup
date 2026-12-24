@@ -388,6 +388,13 @@ export type Sprite = {
   greetId?: string;
 };
 
+/** See Renderer.setOverlay. */
+export type WorldOverlay = (
+  ctx: CanvasRenderingContext2D,
+  toScreen: (wx: number, wy: number) => [number, number],
+  scale: number,
+) => void;
+
 /** The species of ambient flier a mood invites across its sky. */
 type FlierKind = 'gull' | 'songbird' | 'pigeon' | 'butterfly';
 /** One passing flock: screen-space, timed, gone when it exits. */
@@ -1545,6 +1552,16 @@ export class Renderer {
   }
   private glints: [number, number][] = [];
 
+  /**
+   * A world-space layer over the figures, for small moments a module owns
+   * (the dig's papa, the ring round a mound underfoot). It is handed the
+   * frame's context, a world-to-device mapping, and the art scale.
+   */
+  setOverlay(fn: WorldOverlay | null) {
+    this.overlay = fn;
+  }
+  private overlay: WorldOverlay | null = null;
+
   /** Pop a little thought bubble over someone's head. */
   emote(actor: Actor, kind: '!' | '♥' | '♪' | '?') {
     this.emotes = this.emotes.filter((e) => e.actor !== actor);
@@ -2248,6 +2265,7 @@ export class Renderer {
 
     this.drawPuffs(cam);
     this.drawParty(cam);
+    this.overlay?.(ctx, (wx, wy) => [(wx - cam.x) * A, (wy - cam.y) * A], A);
     this.drawEmotes(cam);
     this.drawSmoke(map, cam);
     this.drawPotSteam(map, cam);

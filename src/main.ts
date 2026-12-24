@@ -70,6 +70,7 @@ import { SHIONOURA_STATIONS } from './content/shionoura/stations';
 import { ESCORTS, JUG, LAMP, MEETING } from './content/return/staging';
 import { BLOCKING, CUES, LAMPS_LIT, RELEASES, SEATS, VESSELS, holdOn, type TalkSeat, type Vessel } from './content/staging';
 import { CAIRN_AT, setCairnStone, setJugPoured } from './art/ending';
+import { PapaPop, papasOwed, shelfCell, shelfFlag } from './ui/papapop';
 
 // ---------------------------------------------------------------- boot
 
@@ -2873,6 +2874,40 @@ const mounds = DIG_SPOTS.map((spot) => ({
   sprite: { actor: new Actor(spot.at[0], spot.at[1], 'down'), sheet: moundSheet, rig: 'animal' } as Sprite,
 }));
 
+/** The papa a dig turns up: held overhead for its line, then up onto the
+ * pirca, where its stone (a dressing on papa.N) keeps it for good. */
+const papaPop = new PapaPop(() => calmFlash(), (i) => {
+  state.set(shelfFlag(i));
+  if (map.id !== 'village') return;
+  audio.plop();
+  const [x, y] = shelfCell(i);
+  renderer.puffAt(x, y);
+});
+let papaClock = 0;
+/** Just over the traveler's head, world px: where a dug papa is held up. */
+function papaHands(): [number, number] {
+  const [px, py] = player.renderPos();
+  return [px + TILE / 2, py - 16];
+}
+/** An undug mound under the traveler's own feet, which the body hides. */
+function moundUnderfoot(): [number, number] | null {
+  const [px, py] = player.occupies();
+  return moundAt(px, py) ? [px, py] : null;
+}
+renderer.setOverlay((ctx, toScreen, scale) =>
+  papaPop.draw(ctx, toScreen, scale, papaHands(), mode === 'play' && !warp ? moundUnderfoot() : null, papaClock, currentPlayerLook().skin),
+);
+function updatePapas(dt: number) {
+  papaClock += dt;
+  papaPop.update(dt, state.talk?.node ?? null, papaHands());
+  // Held up to the camera, the item-get pose: turned to face out.
+  if (papaPop.holding && !player.isMoving && player.dir !== 'down') player.face('down');
+  // Dug before the row was drawn, or a tab closed mid-hop: straight up.
+  for (const i of papasOwed((f) => state.has(f), DIG_SPOTS.map((s) => s.flag), papaPop.inFlight)) {
+    state.set(shelfFlag(i));
+  }
+}
+
 function moundsHere(): Sprite[] {
   if (map.id !== 'village' || !state.has('dig.invite') || state.has('dig.done')) return [];
   return mounds.filter((m) => !state.has(m.spot.flag)).map((m) => m.sprite);
@@ -3606,6 +3641,7 @@ function arriveAt(trig: TriggerDef & { type: 'door' }) {
   // A door onto the map you are already on is time passing, not a new place.
   const samePlace = dest === map;
   timePassed = samePlace;
+  papaPop.settle();
   map = dest;
   settleSteps.clear();
   player.placeAt(trig.spawn[0], trig.spawn[1], trig.facing ?? 'down');
@@ -4504,6 +4540,8 @@ function tryDig(near: boolean): boolean {
     player.face(cell[0] > px ? 'right' : cell[0] < px ? 'left' : cell[1] > py ? 'down' : 'up');
   }
   audio.dig();
+  renderer.puffAt(cell[0], cell[1]);
+  papaPop.start(DIG_SPOTS.indexOf(spot), cell, spot.node);
   startNarration(spot.node);
   return true;
 }
@@ -5541,6 +5579,7 @@ function update(dt: number) {
   }
   // The undug mounds glint until they are dug, wherever you stand.
   renderer.setGlints(moundsHere().map((m) => [m.actor.x, m.actor.y]));
+  updatePapas(dt);
   updateSitting(dt);
   updateWarp(dt);
 

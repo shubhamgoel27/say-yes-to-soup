@@ -464,6 +464,8 @@ export class WatiaPanel {
   private flare = 1;
   private popped = false;
   private papaPop = 0;
+  /** Each dug papa's hop onto the cloth (0 in the heap, 1 on the cloth), and where it left the heap. */
+  private clothHop: { t: number; x: number; y: number }[] = [];
   private doneT = 0;
   private emberAcc = 0;
   private shimmerAcc = 0;
@@ -527,6 +529,7 @@ export class WatiaPanel {
     this.flare = 1;
     this.popped = false;
     this.papaPop = 0;
+    this.clothHop = [];
     this.doneT = 0;
     this.emberAcc = this.shimmerAcc = this.steamAcc = 0;
     this.graceUntil = 0;
@@ -719,12 +722,18 @@ export class WatiaPanel {
       if (this.buried.has(spot)) {
         this.buried.delete(spot);
         this.found++;
+        // Out of the heap and onto the cloth with a hop, so the cloth fills
+        // one find at a time instead of standing there before the dig.
+        const hop = { t: calm() ? 1 : 0, x: f.x, y: f.y };
+        this.clothHop.push(hop);
+        if (!calm()) this.scene.tween(0, 1, 0.45, easeOutCubic, (v) => (hop.t = v));
         this.audio.dig();
         this.audio.weaveNote(this.found + 2);
         this.scene.burst(f.x, f.y, { n: calm() ? 4 : 10, kind: 'puff', color: 'rgba(255,250,240,0.6)', speed: 50, grav: -50, life: 0.8, size: 5 });
         if (!calm()) this.scene.thump(2, 0.02);
         if (this.found >= DIG_PAPAS) {
           this.stage = 'done';
+          this.popTithe();
           this.audio.weaveDone();
           this.scene.flash('#ffd98a', 0.3);
           this.hint =
@@ -823,14 +832,21 @@ export class WatiaPanel {
       });
     }
     this.scene.flash('#ffdf9a', 0.35);
-    // After the dust, one papa tumbles out for the cook's tithe.
+    // After the dust, one papa tumbles out for the cook's tithe. In the
+    // story the heap keeps all of them for the dig (a papa already on the
+    // cloth said "no need to dig"); Justina breaks hers open at the end.
     this.scene.tween(0, 1, 1.05, easeInCubic, () => {}, () => {
-      this.popped = true;
-      this.scene.flash('#ffd98a', 0.4);
-      if (!calm()) this.scene.thump(3, 0.04);
-      this.scene.burst(316, 288, { n: calm() ? 5 : 12, kind: 'spark', color: '#ffd75e', speed: 110, grav: 140, life: 0.7, size: 2.6 });
-      this.scene.tween(0, 1, 0.6, easeOutCubic, (v) => (this.papaPop = v));
+      if (this.hard) this.popTithe();
     });
+  }
+
+  /** The golden reveal: one papa out and split, steaming. */
+  private popTithe() {
+    this.popped = true;
+    this.scene.flash('#ffd98a', 0.4);
+    if (!calm()) this.scene.thump(3, 0.04);
+    this.scene.burst(316, 288, { n: calm() ? 5 : 12, kind: 'spark', color: '#ffd75e', speed: 110, grav: 140, life: 0.7, size: 2.6 });
+    this.scene.tween(0, 1, 0.6, easeOutCubic, (v) => (this.papaPop = v));
   }
 
   private emit(sdt: number) {
@@ -927,8 +943,13 @@ export class WatiaPanel {
     oval(g, 470, 318, 46, 11, '#b8443a');
     oval(g, 470, 316, 42, 9, '#d0603f');
     for (let k = 0; k < this.found; k++) {
-      oval(g, 446 + k * 24, 311, 10, 7, '#3b2a1e');
-      oval(g, 444 + k * 24, 309, 4.5, 2.6, '#6a5240');
+      const hop = this.clothHop[k];
+      const t = hop?.t ?? 1;
+      const tx = 446 + k * 24;
+      const x = hop ? hop.x + (tx - hop.x) * t : tx;
+      const y = hop ? hop.y + (311 - hop.y) * t - Math.sin(Math.PI * t) * 40 : 311;
+      oval(g, x, y, 10, 7, '#3b2a1e');
+      oval(g, x - 2, y - 2, 4.5, 2.6, '#6a5240');
     }
   }
 

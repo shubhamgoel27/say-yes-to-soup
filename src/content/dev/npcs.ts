@@ -984,7 +984,8 @@ export const NODES: NodeMap = {
   'dig.finish': {
     lines: [
       { who: 'Justina', text: 'Five names, five faces. You know this field better than most cousins now.' },
-      { text: 'She gathers the harvest into her shawl and knots the corners, the knobbly one on top like a warning.' },
+      { text: 'She knots the rest of the harvest into her shawl, a second knobbly one on top like a warning.' },
+      { who: 'Justina', text: 'Those five stay on the wall. Seed for next year; they come up again with the same names.' },
     ],
     effects: ['set:dig.done', 'journal:dishes.llumchuy'],
   },
@@ -1564,6 +1565,22 @@ export const NODES: NodeMap = {
       { text: 'A pirca, field stones stacked without mortar. Every stone got picked up twice: once to clear the field, once to become the wall.' },
     ],
   },
+  // The named papas on the pirca, one look each, in Justina's register.
+  'ex.papa.puma': {
+    lines: [{ text: 'Puma maki, the puma’s paw, sunning its toes on the pirca. Seed for next year; it came up on the first ask.' }],
+  },
+  'ex.papa.yana': {
+    lines: [{ text: 'Yana wayru, still faintly glowing against the stones. Saved for a wedding, or for showing off.' }],
+  },
+  'ex.papa.wira': {
+    lines: [{ text: 'Wira pasña sits on the wall as if she owns it. Do not look at Justina; she did not name her.' }],
+  },
+  'ex.papa.puka': {
+    lines: [{ text: 'Puka ñawi pasña, the red-eyed girl, faced toward the stream. She will be up late again.' }],
+  },
+  'ex.papa.llumchuy': {
+    lines: [{ text: 'Llumchuy waqachi, at the end of the row where it can glare at everyone. Nobody has volunteered to peel it.' }],
+  },
   'ex.michi': {
     lines: [
       { text: 'On the warmest stone, a cat folded into a perfect circle. Off duty. Never on duty.' },
@@ -1847,6 +1864,11 @@ export const EXAMINES: Record<string, ExamineArm[]> = {
   ],
   // The background life, all of it with something to say.
   pirca: [{ node: 'ex.pirca' }],
+  pircapapa1: [{ node: 'ex.papa.puma' }],
+  pircapapa2: [{ node: 'ex.papa.yana' }],
+  pircapapa3: [{ node: 'ex.papa.wira' }],
+  pircapapa4: [{ node: 'ex.papa.puka' }],
+  pircapapa5: [{ node: 'ex.papa.llumchuy' }],
   pircamichi: [
     { when: { has: ['michi.seen'] }, node: 'ex.michi.again' },
     { node: 'ex.michi' },
