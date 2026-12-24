@@ -61,7 +61,7 @@ export function paintPaper(g: CanvasRenderingContext2D, w: number, h: number, se
 
 /** Put a module's styles on the page once, the first time they are needed. */
 export function ensureCss(id: string, css: string) {
-  if (typeof document === 'undefined' || document.getElementById(id)) return;
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || document.getElementById(id)) return;
   const style = document.createElement('style');
   style.id = id;
   style.textContent = css;

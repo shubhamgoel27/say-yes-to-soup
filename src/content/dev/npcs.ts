@@ -424,6 +424,12 @@ export const NODES: NodeMap = {
     ],
     effects: ['set:bag.done'],
   },
+  // Once the traveler has written home, the pocket holds both stacks.
+  'ex.bag.yours': {
+    lines: [
+      { text: 'Your cards ride on top of hers now, in the same pocket, in the same order: where you were, and who fed you.' },
+    ],
+  },
   'ex.bag.after': {
     lines: [{ text: 'The bag waits, packed for a short trip. You both know better now.' }],
   },
@@ -1918,6 +1924,7 @@ export const EXAMINES: Record<string, ExamineArm[]> = {
     { map: 'village', when: { not: ['bag.card2'] }, node: 'ex.bag.card2' },
     { map: 'village', when: { not: ['bag.card3'] }, node: 'ex.bag.card3' },
     { map: 'village', when: { not: ['bag.done'] }, node: 'ex.bag.card4' },
+    { map: 'village', when: { has: ['postcard.written'] }, node: 'ex.bag.yours' },
     { map: 'village', node: 'ex.bag.after' },
     { node: 'ex.qepi' },
   ],
