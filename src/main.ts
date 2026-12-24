@@ -73,6 +73,7 @@ import { CAIRN_AT, setCairnStone, setJugPoured } from './art/ending';
 import { PapaPop, papasOwed, shelfCell, shelfFlag } from './ui/papapop';
 import { fileJourneyStamp, journeyStripHtml, passport } from './ui/passport';
 import { littleMoreWord } from './ui/littlemore';
+import { charmsWorn, withCharms, type CharmKind } from './art/charms';
 
 // ---------------------------------------------------------------- boot
 
@@ -508,6 +509,13 @@ journalUI.onSaved = (what) => {
   audio.shutter();
   toasts.show(what);
 };
+chapterClose.fx = {
+  select: () => audio.select(),
+  turn: () => audio.pageTurn(),
+  stamp: () => audio.stamp(),
+  shutter: () => audio.shutter(),
+};
+chapterClose.onSaved = (what) => toasts.show(what);
 const pauseMenu = new PauseMenu($('pause'), audio, {
   onTextSpeed: (cps) => textbox.setSpeed(cps),
   onToTitle: () => {
@@ -2848,8 +2856,14 @@ const playerSprite: Sprite = {
 };
 
 function refreshPlayerSheet() {
-  playerSprite.sheet = makeSheet(currentPlayerLook());
+  // The charms the road gave ride on the q'epi on the traveler's back.
+  charmKey = charmsWorn(state.flagSet()).join(',');
+  playerSprite.sheet = withCharms(makeSheet(currentPlayerLook()), charmKey ? (charmKey.split(',') as CharmKind[]) : []);
 }
+let charmKey = '';
+state.on('changed', () => {
+  if (charmsWorn(state.flagSet()).join(',') !== charmKey) refreshPlayerSheet();
+});
 
 /** ↑↑↓↓←→←→ on the title screen. Some traditions cross all borders. */
 const KONAMI: Dir[] = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right'];
@@ -5719,10 +5733,14 @@ function update(dt: number) {
     // Mail from home, read mid-journey.
     if (act || back) letterAdvance();
   } else if (chapterClose.isOpen) {
-    // The chapter-close spread: any affirmative puts it down. Onward.
+    // The chapter-close spread: any affirmative puts it down. Onward. The
+    // arrows reach the postcard, a detour that comes back to this card.
+    if (menuDir) chapterClose.onDir(menuDir);
     if (act || back || pauseKey) {
-      audio.pageFlip();
-      chapterClose.close();
+      if (!(act ? chapterClose.onAction() : chapterClose.onBack())) {
+        audio.pageFlip();
+        chapterClose.close();
+      }
     }
   } else if (!howtoEl.hidden) {
     // The how-to card: begin, or not yet. Either way, no harm done.
@@ -5800,7 +5818,9 @@ function update(dt: number) {
   } else if (journalUI.isOpen) {
     if (menuDir) {
       journalUI.onDir(menuDir);
-      audio.select();
+      // Left and right turn a page of her book; up and down only point.
+      if (menuDir === 'left' || menuDir === 'right') audio.pageTurn();
+      else audio.select();
     }
     if (back || journalKey || act) {
       journalUI.close();
@@ -6958,14 +6978,15 @@ $('letter').addEventListener('click', () => {
 });
 onTouchTap($('letter'), () => title.letterOpen, () => letterAdvance());
 
-$('chapterclose').addEventListener('click', () => {
+$('chapterclose').addEventListener('click', (e) => {
   if (touchActive()) return;
-  if (chapterClose.isOpen) {
+  if (chapterClose.isOpen && !chapterClose.onTap(e.target as HTMLElement)) {
     audio.pageFlip();
     chapterClose.close();
   }
 });
-onTouchTap($('chapterclose'), () => chapterClose.isOpen, () => {
+onTouchTap($('chapterclose'), () => chapterClose.isOpen, (t) => {
+  if (chapterClose.onTap(t)) return;
   audio.pageFlip();
   chapterClose.close();
 });
@@ -7042,7 +7063,7 @@ function journalTap(t: HTMLElement, viaTouch: boolean) {
   }
   const tab = t.closest('.j-tab');
   if (tab) {
-    if (steerTo(journalRoot, '.j-tab', tab, (d) => journalUI.onDir(d), 'h')) audio.select();
+    if (steerTo(journalRoot, '.j-tab', tab, (d) => journalUI.onDir(d), 'h')) audio.pageTurn();
     return;
   }
   const item = t.closest('.j-item');

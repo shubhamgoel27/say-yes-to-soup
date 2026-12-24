@@ -7,9 +7,13 @@ import { makeDishArt } from '../art/dishes';
 import { makePhotoArt } from '../art/albumart';
 import { PHOTOS } from './album';
 import { openTasks, taskText } from '../content/guide';
-import { taskPage, type ChapterLeaf } from './taskpage';
+import { currentChapter, taskPage, type ChapterLeaf } from './taskpage';
+import { CHAPTERS } from '../content/world';
+import { ROUTE } from '../content/route';
 import { keysOrTaps, lastDevice } from './responsive';
-import { passport, passportHtml, paintPassport } from './passport';
+import { PASSPORT_CSS, passport, passportHtml, paintPassport } from './passport';
+import { BAG_CSS, bagHtml, mountBagArt } from './bagpage';
+import { paintPostcardPicture, postcardFor } from './postcards';
 import { ensureCss, fileSlug, fontsReady, saveCanvas } from './keepsave';
 import { LITTLE_MORE_CSS, littleMoreCount, littleMoreHtml } from './littlemore';
 
@@ -41,7 +45,7 @@ const EPHEMERA: Record<string, { src: string; alt: string; caption: string }> = 
   },
 };
 
-const TABS: { id: JournalTab | 'tasks' | 'route' | 'photos' | 'stamps'; label: string }[] = [
+const TABS: { id: JournalTab | 'tasks' | 'route' | 'photos' | 'bag' | 'stamps'; label: string }[] = [
   { id: 'tasks', label: 'Tasks' },
   { id: 'route', label: 'Route' },
   { id: 'words', label: 'Words' },
@@ -50,6 +54,8 @@ const TABS: { id: JournalTab | 'tasks' | 'route' | 'photos' | 'stamps'; label: s
   { id: 'customs', label: 'Customs' },
   { id: 'her', label: 'Her' },
   { id: 'photos', label: 'Photos' },
+  // What rides on your back: her postcards, yours, the charms.
+  { id: 'bag', label: 'Q’epi' },
   // The inside back cover: her route, one stamp per stop.
   { id: 'stamps', label: 'Stamps' },
 ];
@@ -88,6 +94,66 @@ function hintLine(kind: 'pages' | 'photos' | 'flat' | 'stamps'): string {
   }
   return keysOrTaps('&#8592;&#8594; sections &nbsp; J close', 'tap a tab for sections &nbsp; &#9998; closes', COARSE);
 }
+
+/** Either reduced-motion signal: the in-game calm toggle or the OS setting. */
+function calmNow(): boolean {
+  return (
+    (typeof document !== 'undefined' && document.body?.classList.contains('reduce-motion')) ||
+    (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+  );
+}
+
+/** The chapter the journal is in, and how much of it is written. */
+export function chapterCount(
+  hasPage: (id: string) => boolean,
+  s: { has(flag: string): boolean },
+  hereMap?: string,
+): { place: string; found: number; total: number } {
+  const i = currentChapter(s, hereMap);
+  const pages = CHAPTERS[i]?.journal ?? [];
+  const name = ROUTE[i]?.name ?? '';
+  return {
+    place: name.charAt(0).toUpperCase() + name.slice(1),
+    found: pages.filter((e) => hasPage(e.id)).length,
+    total: pages.length,
+  };
+}
+
+/** The cover swing and the page turn, carried by the book that does them. */
+const JOURNAL_FEEL_CSS = `
+  #journal .j-book { position: relative; perspective: 1400px; }
+  #journal .j-book.opening { animation: jSpine 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); transform-origin: 0 50%; }
+  @keyframes jSpine {
+    from { transform: perspective(1400px) rotateY(-28deg) scaleX(0.82); opacity: 0.35; }
+    to { transform: none; opacity: 1; }
+  }
+  .j-cover {
+    position: absolute; inset: -2px; z-index: 5; pointer-events: none; border-radius: 4px 6px 6px 4px;
+    background:
+      radial-gradient(120% 90% at 30% 20%, rgba(255,230,190,0.16), rgba(0,0,0,0) 60%),
+      repeating-linear-gradient(90deg, rgba(0,0,0,0.05) 0 2px, rgba(0,0,0,0) 2px 5px),
+      linear-gradient(135deg, #7a3a2e, #5a271e);
+    border: 2px solid #3d1a14; box-shadow: inset 14px 0 0 rgba(0,0,0,0.22);
+    display: grid; place-content: center; text-align: center; color: #f2e1bd;
+    transform-origin: 0 50%; backface-visibility: hidden;
+    animation: jCover 0.42s cubic-bezier(0.5, 0, 0.6, 1) 0.08s forwards;
+  }
+  .j-cover-name { font-family: var(--display); font-weight: 600; font-size: 26px; letter-spacing: 0.04em; }
+  .j-cover-count { font-family: var(--hand); font-size: 22px; color: #e5c992; margin-top: 4px; }
+  @keyframes jCover {
+    from { transform: perspective(1400px) rotateY(0deg); opacity: 1; }
+    70% { opacity: 1; }
+    to { transform: perspective(1400px) rotateY(-118deg); opacity: 0; visibility: hidden; }
+  }
+  .j-body.j-turn-on { animation: jTurnOn 0.16s ease-out; transform-origin: 0 50%; }
+  .j-body.j-turn-back { animation: jTurnBack 0.16s ease-out; transform-origin: 100% 50%; }
+  @keyframes jTurnOn { from { transform: translateX(26px) skewY(-1.2deg); opacity: 0.25; } to { transform: none; opacity: 1; } }
+  @keyframes jTurnBack { from { transform: translateX(-26px) skewY(1.2deg); opacity: 0.25; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    #journal .j-book.opening, .j-body.j-turn-on, .j-body.j-turn-back { animation: none; }
+    .j-cover { display: none; }
+  }
+`;
 
 /** One key per rhyme regardless of which half the player is looking at. */
 function threadKey(a: string, b: string): string {
@@ -301,6 +367,7 @@ export class JournalUI {
   open() {
     this.root.hidden = false;
     this.cursor = 0;
+    this.turning = 0;
     // The book-open flourish belongs to opening; re-renders (tab switches,
     // cursor moves) must not replay it or the whole screen blinks.
     this.opening = true;
@@ -316,13 +383,15 @@ export class JournalUI {
     if (dir === 'left') {
       this.tab = (this.tab + TABS.length - 1) % TABS.length;
       this.cursor = 0;
+      this.turning = -1;
     } else if (dir === 'right') {
       this.tab = (this.tab + 1) % TABS.length;
       this.cursor = 0;
+      this.turning = 1;
     } else {
       // The flat pages (tasks, route) have no cursor: the arrows read down
       // the page instead, so a keyboard can reach the folded places.
-      const flat = this.root.querySelector<HTMLElement>('.j-tasks, .j-route, .j-pass');
+      const flat = this.root.querySelector<HTMLElement>('.j-tasks, .j-route, .j-pass, .j-bag');
       if (flat) {
         flat.scrollBy({ top: dir === 'down' ? 80 : -80, behavior: 'smooth' });
         return;
@@ -354,7 +423,7 @@ export class JournalUI {
     const mode = e.deltaMode;
     const t = e.target as HTMLElement | null;
     if (!t || typeof t.closest !== 'function') return;
-    if (t.closest('.j-route, .j-tasks, .j-pass')) return;
+    if (t.closest('.j-route, .j-tasks, .j-pass, .j-bag')) return;
     if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) {
       if (!t.closest('.j-tabs')) e.preventDefault();
       return;
@@ -371,7 +440,7 @@ export class JournalUI {
 
   private tabEntries(): JournalEntry[] {
     const t = TABS[this.tab]?.id;
-    if (t === 'tasks' || t === 'route' || t === 'stamps') return [];
+    if (t === 'tasks' || t === 'route' || t === 'stamps' || t === 'bag') return [];
     return this.entries.filter((e) => e.tab === t);
   }
 
@@ -401,12 +470,27 @@ export class JournalUI {
   private headHtml(found: number, total: number, tabsHtml: string): string {
     const n = this.stitchedCount();
     const threads = n > 0 ? `${n} thread${n > 1 ? 's' : ''} &middot; ` : '';
-    return `<div class="j-head">
+    // The count is this place's, not the whole book's: "0 / 254" read as a
+    // chore. The book's own total is on its cover (see coverHtml).
+    const here = chapterCount((id) => this.state.hasPage(id), this.state, this.state.place?.map);
+    const cover = this.opening ? this.coverHtml(found, total) : '';
+    return `${cover}<div class="j-head">
           <div class="j-name">Nani&rsquo;s Journal</div>
-          <div class="j-progress">${threads}${found} / ${total} pages</div>
+          <div class="j-progress" title="${found} of ${total} pages in the whole book">${threads}${here.place}: ${here.found} of ${here.total} pages</div>
           <button class="j-close" type="button" aria-label="close the journal">&#9998;</button>
         </div>
         <div class="j-tabrow"><div class="j-tabs">${tabsHtml}</div></div>`;
+  }
+
+  /**
+   * Her book's cover, swinging open from the spine as the journal opens, with
+   * the whole book's count on it the way a name is written on a cover. Only
+   * where motion is welcome: held still, it would hide the page.
+   */
+  private coverHtml(found: number, total: number): string {
+    if (calmNow()) return '';
+    return `<div class="j-cover" aria-hidden="true"><div class="j-cover-name">Nani&rsquo;s Journal</div>
+      <div class="j-cover-count">${found} of ${total} pages</div></div>`;
   }
 
   /**
@@ -444,11 +528,23 @@ export class JournalUI {
    * the page, while a hover or a tap (whose row is already under the
    * pointer) leaves the list exactly where it was.
    */
+  /** The way the last tab change turned the page: -1 back, 1 on, 0 none. */
+  private turning = 0;
+
   private render() {
+    ensureCss('journal-feel-css', JOURNAL_FEEL_CSS);
     const prev = this.root.querySelector<HTMLElement>('.j-tabs')?.scrollLeft ?? 0;
     const same = this.drawnTab === this.tab;
     const kept = same ? (this.root.querySelector<HTMLElement>('.j-list, .j-ph-grid')?.scrollTop ?? 0) : 0;
     this.renderTab();
+    // A tab change is a page turned by hand: the new page slides in from the
+    // side it was turned from, with a little skew, and is still.
+    const turned = !same && !this.opening && this.turning !== 0 && this.drawnTab >= 0;
+    if (turned) {
+      const body = this.root.querySelector<HTMLElement>('.j-body');
+      body?.classList.add(this.turning > 0 ? 'j-turn-on' : 'j-turn-back');
+    }
+    this.turning = 0;
     this.drawnTab = this.tab;
     this.fitTabs(prev);
     const list = this.root.querySelector<HTMLElement>('.j-list, .j-ph-grid');
@@ -503,6 +599,10 @@ export class JournalUI {
     }
     if (TABS[this.tab]?.id === 'stamps') {
       this.renderStamps();
+      return;
+    }
+    if (TABS[this.tab]?.id === 'bag') {
+      this.renderBag();
       return;
     }
     const all = this.tabEntries();
@@ -684,6 +784,24 @@ export class JournalUI {
       </div>`;
   }
 
+  /** The Q'epi tab: the bag on your back, opened on the table. */
+  private renderBag() {
+    ensureCss('passport-css', PASSPORT_CSS);
+    ensureCss('bag-css', BAG_CSS);
+    const tabsHtml = TABS.map(
+      (t, i) => `<span class="j-tab${i === this.tab ? ' on' : ''}">${t.label}</span>`,
+    ).join('');
+    const total = this.entries.length;
+    const found = this.entries.filter((e) => this.state.hasPage(e.id)).length;
+    this.root.innerHTML = `
+      <div class="j-book${this.opening ? ' opening' : ''}">
+        ${this.headHtml(found, total, tabsHtml)}
+        <div class="j-body">${bagHtml(this.state.flagSet())}</div>
+        <div class="j-hint">${hintLine('flat')}</div>
+      </div>`;
+    mountBagArt(this.root, (id) => this.state.hasPage(id), this.state.flagSet());
+  }
+
   /**
    * A button on a page (data-j-act), or its key. The keepsakes leave the
    * book as pictures; nothing here goes anywhere but the player's own disk.
@@ -693,6 +811,15 @@ export class JournalUI {
       void fontsReady().then(() => {
         const cv = paintPassport(passport(this.state.flagSet()), this.state.playerName);
         if (saveCanvas(cv, `soup-stamps-${fileSlug(this.state.playerName)}.png`)) this.onSaved?.('the stamps, saved as a picture');
+      });
+      return true;
+    }
+    if (what.startsWith('save-postcard:')) {
+      const w = postcardFor(this.state.flagSet(), what.slice('save-postcard:'.length));
+      if (!w) return false;
+      void fontsReady().then(() => {
+        const cv = paintPostcardPicture(w, this.state.playerName, (id) => this.state.hasPage(id));
+        if (saveCanvas(cv, `soup-postcard-${w.chapter}-${fileSlug(this.state.playerName)}.png`)) this.onSaved?.('the postcard, saved as a picture');
       });
       return true;
     }
