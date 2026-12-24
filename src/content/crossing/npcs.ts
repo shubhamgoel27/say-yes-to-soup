@@ -361,7 +361,7 @@ export const CROSSING_NODES: NodeMap = {
     lines: [
       { who: 'Mang Ben', text: 'And since you are fed: favor na, anak. Joseph has the watch and forgot his night lunch again.' },
       { text: 'He tucks a cloth around a covered plate the way you tuck a blanket around a child.' },
-      { who: 'Mang Ben', text: 'Port rail, forward. Walk it steady and it stays warm. Sige.' },
+      { who: 'Mang Ben', text: 'Port rail, forward. Go now, before it cools. Sige.' },
     ],
     effects: ['set:c3.baon', 'errand:ben-baon', 'set:errand.ben-baon'],
   },

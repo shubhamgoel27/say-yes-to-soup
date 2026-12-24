@@ -993,7 +993,7 @@ export const KERALA_NODES: NodeMap = {
   },
   'c6.chasca.photo': {
     lines: [
-      { text: 'She stands at the jetty’s end under a big black umbrella, dry as an idea, while the monsoon roars.' },
+      { text: 'She stands at the jetty’s end under a big black umbrella, dry as an idea, while the rain keeps its appointment.' },
       { who: 'Chasca', text: 'PERFECT. Rain behind you, channel silver. Every chapter you stand where the land runs out; have you noticed? Say fuzzy pickles!' },
     ],
     effects: ['set:met.chascaC6', 'set:photo.flash', 'set:photo.c6.jetty'],

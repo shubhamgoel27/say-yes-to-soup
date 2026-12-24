@@ -207,7 +207,7 @@ export const CROSSING_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c3.shellback'], not: ['joseph.letter'] },
-    text: 'Joseph has been patting his jacket pocket like it holds something that wants a road. Find him at the port rail.',
+    text: 'Joseph has been patting his jacket pocket like it holds something that wants a road. Find him, wherever the watch has put him tonight.',
     who: 'joseph',
   },
   {
@@ -259,7 +259,7 @@ export const CROSSING_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c3.arrived'], not: ['c3.complete'] },
-    text: 'Somewhere under the deckhouse, garlic is frying; the galley is the ship’s front door. After that, walk the rail all the way round. Two dozen people live on this deck, and every one of them has a watch to keep.',
+    text: 'Somewhere under the deckhouse, garlic is frying; the galley is the ship’s front door. After that, walk the rail all the way round. Everyone who lives on this deck has a watch to keep.',
     who: ['mangben', 'joseph', 'hanaC3', 'olena', 'bosun', 'riosC3'],
   },
 ];
