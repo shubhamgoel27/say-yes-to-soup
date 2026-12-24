@@ -353,7 +353,7 @@ export const CROSSING_NODES: NodeMap = {
       { text: 'Rice, fried fish, coffee strong enough to stand the spoon up. He watches you eat like the evening news.' },
       { who: 'Mang Ben', text: 'Mang Ben. Kumusta? No, eat first, answer after. House rule two.' },
     ],
-    effects: ['journal:dishes.galleycoffee'],
+    effects: ['bowl:dishes.galleycoffee@0', 'journal:dishes.galleycoffee'],
     // House rule three, said with your mouth still full: fed hands carry.
     next: 'c3.ben.baon',
   },

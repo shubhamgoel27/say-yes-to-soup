@@ -522,7 +522,7 @@ export const SICILY_NODES: NodeMap = {
       { who: 'Alfio', text: 'Tear the hat off first and dip. Not optional.' },
       { text: 'Cold, sweet, bitter, warm bread. The heat stops being your enemy.' },
     ],
-    effects: ['set:c8.granita', 'journal:dishes.granitabrioche'],
+    effects: ['set:c8.granita', 'bowl:dishes.granitabrioche@0', 'journal:dishes.granitabrioche'],
   },
   'c8.alfio.lunch': {
     lines: [{ who: 'Alfio', text: 'Back at the right hour! The fryer just sang. You want one, of course you want one.' }],

@@ -386,6 +386,8 @@ export type Sprite = {
   species?: 'dog' | 'llama' | 'llamaBrown';
   /** Roster id for the greeting nod; paired with the met-check from setMet. */
   greetId?: string;
+  /** The two-handed bow, one cell per direction (the player's yes). */
+  bowSheet?: HTMLCanvasElement;
 };
 
 /** The species of ambient flier a mood invites across its sky. */
@@ -464,6 +466,16 @@ const STEAMY_KINDS = new Set(['stall', 'eomukcart', 'hotteokcart', 'steamvent'])
  * line of text tells the player to follow or names as "going". Unlike
  * chimney smoke these never wait for the hearth hours.
  */
+/** The settle onto a seat, as [t, scaleX, scaleY] keys: three beats of weight. */
+const SIT_SETTLE: [number, number, number][] = [
+  [0, 1, 1],
+  [0.05, 1.08, 0.88],
+  [0.11, 0.97, 1.04],
+  [0.17, 1.01, 0.98],
+  [0.24, 1, 1],
+];
+/** The bow of a yes: down, a held beat, up. */
+const BOW_DUR = 0.8;
 const POT_STEAM_KINDS = new Set(['olla', 'stove']);
 
 /** What a map offers its set-pieces to hang from, scanned once per map. */
@@ -588,6 +600,8 @@ export class Renderer {
   private spriteXY = new Float64Array(64);
   /** Greeting waves and happy hops, keyed by actor, counted down in tick. */
   private waves = new Map<Actor, number>();
+  /** Bows in progress, seconds remaining of BOW_DUR. */
+  private bows = new Map<Actor, number>();
   private bounces = new Map<Actor, number>();
   /** Whoever is mid-sentence bobs gently. */
   private speaker: Actor | null = null;
@@ -644,7 +658,7 @@ export class Renderer {
   /** Per-map anchor scan: water cells, market stalls, the open-sea lane. */
   private anchorCache = new Map<string, RegionAnchors>();
   /** Per map: logical-pixel points steam rises from, with a strength each. */
-  private potCache = new Map<string, [number, number][]>();
+  private potCache = new Map<string, [number, number, number][]>();
   /** Debug knob (`?ambient=1`): keep rare set-pieces (condor, sail) on screen. */
   private ambientDebug = false;
 
@@ -1364,6 +1378,10 @@ export class Renderer {
       }
     }
     this.party = this.party.filter((p) => p.t < p.life);
+    for (const [a, t] of this.bows) {
+      if (t - dt <= 0) this.bows.delete(a);
+      else this.bows.set(a, t - dt);
+    }
     for (const [a, t] of this.waves) {
       if (t - dt <= 0) this.waves.delete(a);
       else this.waves.set(a, t - dt);
@@ -1401,6 +1419,16 @@ export class Renderer {
   /** A raised-arm hello, played as dialogue opens. */
   wave(actor: Actor) {
     this.waves.set(actor, 0.9);
+  }
+
+  /** The small two-handed bow of saying yes to a bowl. */
+  bow(actor: Actor) {
+    this.bows.set(actor, BOW_DUR);
+  }
+
+  /** True while a bow is being made. */
+  isBowing(actor: Actor): boolean {
+    return (this.bows.get(actor) ?? 0) > 0;
   }
 
   /** A happy little hop (petting, gifts, good news). */
@@ -3238,11 +3266,18 @@ export class Renderer {
     }
     if (this.reduceMotion) return null;
     if (a.pose === 'sit') {
-      if (st.t >= 0.22) return null;
-      const k = st.t / 0.22;
-      // Squash deepest early, then ease out through a whisper of overshoot.
-      const squash = Math.sin(Math.PI * k) * 0.07 * (1 - k * 0.35);
-      return { dx: 0, dy: 0, sx: 1 + squash * 0.6, sy: 1 - squash };
+      // Three beats of weight: down wide onto the seat, back up a touch
+      // tall, a last small give, then still.
+      const keys = SIT_SETTLE;
+      const end = keys[keys.length - 1]![0];
+      if (st.t >= end) return null;
+      let i = 1;
+      while (i < keys.length - 1 && keys[i]![0] <= st.t) i++;
+      const [t0, x0, y0] = keys[i - 1]!;
+      const [t1, x1, y1] = keys[i]!;
+      const k = (st.t - t0) / (t1 - t0);
+      const e = k * k * (3 - 2 * k);
+      return { dx: 0, dy: 0, sx: x0 + (x1 - x0) * e, sy: y0 + (y1 - y0) * e };
     }
     if (st.t >= 0.3) return null;
     const k = st.t / 0.3;
@@ -3403,6 +3438,19 @@ export class Renderer {
       col = 6; // blink
     }
     if (idle && (this.waves.get(s.actor) ?? 0) > 0) col = 8;
+    const bowT = this.bows.get(s.actor) ?? 0;
+    if (bowT > 0 && s.bowSheet) {
+      // Down into the bow, a held beat, and up: the dip rides on the bow cell
+      // itself, so the joined hands stay where they are while the head goes.
+      const k = 1 - bowT / BOW_DUR;
+      const dip = this.reduceMotion ? 0 : Math.sin(Math.PI * Math.min(1, k * 1.25)) * 4;
+      const split = 18 * A;
+      const sheet = s.bowSheet;
+      const bx = s.actor.pose === 'sit' ? AW : 0;
+      ctx.drawImage(sheet, bx, row * AH, AW, split, dx, dy + lift + dip, AW, split);
+      ctx.drawImage(sheet, bx, row * AH + split, AW, AH - split, dx, dy + lift + split, AW, AH - split);
+      return;
+    }
     if (s.actor.pose === 'sit') {
       mirror(7);
       drawLit(7, lift);
@@ -3893,7 +3941,7 @@ export class Renderer {
       for (let y = 0; y < map.h; y++) {
         for (let x = 0; x < map.w; x++) {
           const o = map.object(x, y);
-          if (o && POT_STEAM_KINDS.has(o.t)) pots.push([x * TILE + TILE / 2, y * TILE + 4]);
+          if (o && POT_STEAM_KINDS.has(o.t)) pots.push([x * TILE + TILE / 2, y * TILE + 4, o.t === 'olla' ? 1 : 0]);
         }
       }
       this.potCache.set(map.id, pots);
@@ -3905,10 +3953,12 @@ export class Renderer {
     // and a tall column: "follow the steam" has to be seen from the plaza,
     // over a roof, by a player who has never been told where the pot is.
     const indoor = this.mood === 'interior';
-    const rise = indoor ? 80 : 330;
-    const n = indoor ? 5 : 9;
     for (let i = 0; i < pots.length; i++) {
-      const [lx, ly] = pots[i]!;
+      const [lx, ly, olla] = pots[i]!;
+      // Rosa's olla is the first thing the game asks you to find: its column
+      // climbs high enough to stand in the frame the village opens on.
+      const rise = indoor ? 80 : olla ? 560 : 330;
+      const n = indoor ? 5 : olla ? 13 : 9;
       const bx = (lx - cam.x) * A;
       const by = (ly - cam.y) * A;
       if (bx < -80 || bx > W + 80 || by < -40 || by > H + rise + 60) continue;

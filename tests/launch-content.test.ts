@@ -188,7 +188,8 @@ describe('a journal closed mid-conversation does not strand the story', () => {
     // Each catch-up re-enters lines whose effects only raise flags, fill
     // pages (a page already held is not filled twice), name the errand
     // already named, or unfold a letter not yet read: nothing counts up,
-    // nothing is handed out twice, wherever the scene goes from there.
+    // nothing is handed out twice, wherever the scene goes from there. A
+    // bowl lands once per node (ui/yes.ts marks it), so it may come again.
     const reentered = [
       'rosa.bundle', 'justina.watia', 'c11.jog.meal', 'c8.alfio.first',
       'mar.simon.first', 'c3.ben.first2', 'c6.mariamma.waitread', 'c6.mariamma.kitchen2', 'c6.shaji.chaya',
@@ -202,7 +203,7 @@ describe('a journal closed mid-conversation does not strand the story', () => {
       assert.ok(armNodes.has(start), `${start} is no longer opened by any arm; update this list`);
       for (const id of reach(start)) {
         for (const eff of NODES[id]!.effects ?? []) {
-          assert.match(eff, /^(set|journal|errand|letter):/, `${start} reaches ${id}: ${eff} is not safe to apply twice`);
+          assert.match(eff, /^(set|journal|errand|letter|bowl):/, `${start} reaches ${id}: ${eff} is not safe to apply twice`);
         }
       }
     }

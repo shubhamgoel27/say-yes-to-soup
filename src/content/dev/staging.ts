@@ -28,8 +28,25 @@ const DECIDED: Cond = {
 /** On the well's lip, in front of its posts. */
 export const AURELIO_AT_WELL: [number, number] = [22, 15];
 
+/**
+ * Rosa's first soup is sat down for: "Sit, sit" seats you on the low stool
+ * across the olla from her, and the bowl lands there (ui/ceremony.ts). Until
+ * you have met, she keeps to her pot, so the stool, the pot and the cook
+ * make one picture instead of a wander three cells off.
+ */
+export const ROSA_AT_POT: [number, number] = [15, 28];
+export const ROSA_STOOL: [number, number] = [13, 28];
+
+/** Teófilo's kept stool, at the corner of his table beside his own; you are sat on it. */
+export const KEPT_STOOL: [number, number] = [4, 4];
+
 export const STAGING: Staging = {
+  seats: [
+    { nodes: ['rosa.first', 'rosa.coins', 'rosa.thanks'], map: 'village', at: ROSA_STOOL, dir: 'right' },
+    { nodes: ['teofilo.first', 'teofilo.drink', 'teofilo.watch'], map: 'chicheria', at: KEPT_STOOL, dir: 'up' },
+  ],
   blocking: [
+    { id: 'rosa', when: { not: ['met.rosa'] }, map: 'village', at: ROSA_AT_POT, dir: 'left' },
     { id: 'aurelio', when: DECIDED, map: 'village', at: AURELIO_AT_WELL, dir: 'down', sit: true },
     // At her loom, the Return's own mark; she still turns to whoever talks
     // to her (in the Return she does not look up, and that is later).

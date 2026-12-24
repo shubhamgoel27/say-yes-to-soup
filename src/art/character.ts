@@ -141,6 +141,39 @@ export function makeSheet(look: Look): HTMLCanvasElement {
 }
 
 /**
+ * The traveler's two-handed bow, standing and seated, one row per direction: hands together in
+ * front, head dipped, eyes shut. Only the player says yes, so only the
+ * player's look gets this little sheet (one column, not a tenth on every
+ * villager's).
+ */
+export const BOW_FRAME = 9;
+/** The same bow from a seat: the legs folded as frame 7 folds them. */
+export const SEATED_BOW_FRAME = 10;
+export function makeBowSheet(look: Look): HTMLCanvasElement {
+  const { cv, g } = surface(AW * 2, AH * 4);
+  for (const dir of ['down', 'up', 'left', 'right'] as const) {
+    for (const [col, frame] of [[0, BOW_FRAME], [1, SEATED_BOW_FRAME]] as const) {
+      g.save();
+      g.translate(col * AW, DIR_ROW[dir] * AH);
+      g.beginPath();
+      g.rect(0, 0, AW, AH);
+      g.clip();
+      if (dir === 'right') {
+        g.translate(AW, 0);
+        g.scale(-1, 1);
+        drawPose(g, look, 'left', frame);
+      } else {
+        drawPose(g, look, dir, frame);
+      }
+      g.restore();
+    }
+  }
+  const inked = outlineSheet(cv, AW, AH);
+  release(cv);
+  return inked;
+}
+
+/**
  * One pose. Walk beats (0-5): contact, down, pass / contact, down, pass with
  * alternating legs; frame 6 is a blink. All coordinates in the 80x128 cell,
  * feet on the baseline at y=124.
@@ -163,14 +196,15 @@ function drawPose(g: CanvasRenderingContext2D, look: Look, dir: 'down' | 'up' | 
   }
   const garb = garbOf(look);
   const andean = garb === 'poncho' || garb === 'lliclla';
-  const blink = frame === 6;
-  const sit = frame === 7;
+  const bow = frame === BOW_FRAME || frame === SEATED_BOW_FRAME;
+  const blink = frame === 6 || bow;
+  const sit = frame === 7 || frame === SEATED_BOW_FRAME;
   const wave = frame === 8;
   const f = frame >= 6 ? 0 : frame;
   const BOB = [0, -3, 0, 0, -3, 0] as const;
-  const bob = sit ? 4 : (BOB[f] ?? 0);
+  const bob = sit ? 4 : bow ? 2 : (BOB[f] ?? 0);
   const SWING = [1, 0, -1, -1, 0, 1] as const;
-  const swing = sit || wave ? 0 : (SWING[f] ?? 0);
+  const swing = sit || wave || bow ? 0 : (SWING[f] ?? 0);
 
   // Sitting settles the whole figure toward the bench.
   if (sit) g.translate(0, 10);
@@ -346,7 +380,16 @@ function drawPose(g: CanvasRenderingContext2D, look: Look, dir: 'down' | 'up' | 
     dot(g, 0, 28, 4.4, skinShade); // hand
     g.restore();
   };
-  if (wave) {
+  if (bow) {
+    // Both hands come together in front, the way a bowl is taken: with both.
+    if (dir === 'left') {
+      drawArm(cx - 2, 0.75, clothDark);
+    } else {
+      const tone = dir === 'up' ? clothDark : shade(look.cloth, -0.08);
+      drawArm(cx - 19, -0.5, tone);
+      drawArm(cx + 19, 0.5, tone);
+    }
+  } else if (wave) {
     // One arm up in greeting, palm open; the other rests.
     if (dir === 'left') {
       drawArm(cx - 2, 2.6, clothDark);
@@ -369,6 +412,8 @@ function drawPose(g: CanvasRenderingContext2D, look: Look, dir: 'down' | 'up' | 
   // Stooped: the head comes forward and down off the shoulders.
   const stoop = look.build === 'stooped';
   if (stoop) g.translate(dir === 'left' ? -4 : 0, 3);
+  // The bow is in the neck: the head dips forward over the joined hands.
+  if (bow) g.translate(dir === 'left' ? -5 : 0, 6);
   const hy = 36 + bob; // head center
   const hr = 21;
   const covered = coversHair(look);
