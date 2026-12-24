@@ -36,7 +36,7 @@ const WALKING: Cond = { has: ['c8.walking'], not: ['c8.walk.done'] };
  * stands laid in the piazza (row 12, x 18 to 22) with Concetta at its head
  * waiting for Sunday; when you sit down to it the cast comes out of the
  * lanes and takes the benches either side, so every course is said to a
- * full table. You take the foot, opposite her. After it, the table goes.
+ * full table. You sit at her right hand. After it, the table goes.
  */
 const SUNDAY: Cond = { has: ['c8.pranzo.invite'], not: ['c8.pranzo', 'c8.walking'] };
 // Never during the passeggiata, which comes after Sunday and uses the same piazza.
@@ -71,13 +71,14 @@ export const STAGING: Staging = {
     { when: WALKING, on: ['sicily', 'circolo'], min: 0.585, max: 0.6 },
     { when: SEEING_OFF, on: ['sicily', 'circolo'], min: 0.585, max: 0.62 },
   ],
-  // The foot of the table, opposite Concetta, for every course.
+  // At her right hand, the guest's place, for every course: the first
+  // bench on the near side, a step from wherever you greeted her.
   seats: [
     {
       nodes: ['c8.concetta.pranzo', 'c8.pranzo.antipasti', 'c8.pranzo.primo', 'c8.pranzo.listen', 'c8.pranzo.band', 'c8.pranzo.refuse', 'c8.pranzo.eat2', 'c8.pranzo.push', 'c8.pranzo.end'],
       map: 'sicily',
-      at: [23, 12],
-      dir: 'left',
+      at: [18, 13],
+      dir: 'up',
     },
   ],
   blocking: [
