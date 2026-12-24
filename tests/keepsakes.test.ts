@@ -102,3 +102,23 @@ describe('the stamp passport', () => {
     assert.ok(p[3]?.here);
   });
 });
+
+describe('the little more', () => {
+  it('one name per stop on her route, each carried by a real page', async () => {
+    const { LITTLE_MORE, littleMoreCount, littleMoreWord } = await import('../src/ui/littlemore');
+    const { JOURNAL } = await import('../src/content/world');
+    const ids = new Set(JOURNAL.map((e) => e.id));
+    assert.deepEqual(LITTLE_MORE.map((m) => m.stop), ROUTE.map((_r, i) => i));
+    for (const m of LITTLE_MORE) {
+      assert.ok(ids.has(m.page), `${m.page} is a journal page`);
+      if (m.also) assert.ok(ids.has(m.also.page), `${m.also.page} is a journal page`);
+      assert.ok(!/—/.test(m.gloss), 'no em dashes');
+    }
+    assert.equal(littleMoreWord('words.deom'), 'deom');
+    assert.equal(littleMoreWord('words.jeong'), 'jeong');
+    assert.equal(littleMoreWord('words.wawa'), null);
+    // An old journal simply counts what it already holds.
+    const held = new Set(['words.yapa', 'words.jeong']);
+    assert.equal(littleMoreCount((id) => held.has(id)), 2);
+  });
+});

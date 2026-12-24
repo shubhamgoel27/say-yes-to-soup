@@ -72,6 +72,7 @@ import { BLOCKING, CUES, LAMPS_LIT, RELEASES, SEATS, VESSELS, holdOn, type TalkS
 import { CAIRN_AT, setCairnStone, setJugPoured } from './art/ending';
 import { PapaPop, papasOwed, shelfCell, shelfFlag } from './ui/papapop';
 import { fileJourneyStamp, journeyStripHtml, passport } from './ui/passport';
+import { littleMoreWord } from './ui/littlemore';
 
 // ---------------------------------------------------------------- boot
 
@@ -1084,6 +1085,8 @@ state.on('journal', (id) => {
       (e.id === id || e.rhyme.with === id),
   );
   if (rhymed && !journalClosing()) toasts.show('✦ a margin note of Nani’s has become legible');
+  const more = littleMoreWord(id);
+  if (more && !journalClosing()) toasts.show(`a name for the little more: ${more}`);
 });
 
 /** Mail raised by a `letter:` effect opens once the conversation ends. The

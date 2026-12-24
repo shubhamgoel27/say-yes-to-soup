@@ -10,7 +10,8 @@ import { openTasks, taskText } from '../content/guide';
 import { taskPage, type ChapterLeaf } from './taskpage';
 import { keysOrTaps, lastDevice } from './responsive';
 import { passport, passportHtml, paintPassport } from './passport';
-import { fileSlug, fontsReady, saveCanvas } from './keepsave';
+import { ensureCss, fileSlug, fontsReady, saveCanvas } from './keepsave';
+import { LITTLE_MORE_CSS, littleMoreCount, littleMoreHtml } from './littlemore';
 
 export type { TaskDef };
 
@@ -327,7 +328,7 @@ export class JournalUI {
         return;
       }
       const count =
-        TABS[this.tab]?.id === 'photos' ? this.earnedPhotos().length : this.unlockedInTab().length;
+        TABS[this.tab]?.id === 'photos' ? this.earnedPhotos().length : this.unlockedInTab().length + this.leadRows();
       if (count === 0) return;
       if (dir === 'up') this.cursor = (this.cursor + count - 1) % count;
       else this.cursor = (this.cursor + 1) % count;
@@ -372,6 +373,13 @@ export class JournalUI {
     const t = TABS[this.tab]?.id;
     if (t === 'tasks' || t === 'route' || t === 'stamps') return [];
     return this.entries.filter((e) => e.tab === t);
+  }
+
+  /** Pages that head a tab without being an entry: the Words tab opens on
+   * "the little more" once the road has given it a first name. */
+  private leadRows(): number {
+    if (TABS[this.tab]?.id !== 'words') return 0;
+    return littleMoreCount((id) => this.state.hasPage(id)) > 0 ? 1 : 0;
   }
 
   private unlockedInTab(): JournalEntry[] {
@@ -500,7 +508,10 @@ export class JournalUI {
     const all = this.tabEntries();
     const unlocked = this.unlockedInTab();
     const locked = all.length - unlocked.length;
-    const sel = unlocked[Math.min(this.cursor, Math.max(unlocked.length - 1, 0))];
+    const lead = this.leadRows();
+    const at = Math.min(this.cursor, Math.max(unlocked.length - 1 + lead, 0));
+    const moreSel = lead > 0 && at === 0;
+    const sel = moreSel ? undefined : unlocked[at - lead];
     const total = this.entries.length;
     const found = this.entries.filter((e) => this.state.hasPage(e.id)).length;
 
@@ -513,7 +524,10 @@ export class JournalUI {
     // words, once the list spans more than one.
     const places = new Set(unlocked.map((e) => this.placeOf(e.id)));
     let lastPlace: string | undefined;
+    const moreRow =
+      lead > 0 ? `<div class="j-item j-more${moreSel ? ' sel' : ''}">${moreSel ? '&#9656; ' : ''}&#10022; The little more</div>` : '';
     const listHtml =
+      moreRow +
       unlocked
         .map((e) => {
           const place = this.placeOf(e.id);
@@ -542,7 +556,11 @@ export class JournalUI {
       ? `<div class="j-eph"><img src="${eph.src}" alt="${eph.alt}" loading="lazy">` +
         `<div class="j-eph-cap">${eph.caption}</div></div>`
       : '';
-    const detailHtml = sel
+    if (lead > 0) ensureCss('littlemore-css', LITTLE_MORE_CSS);
+    const reached = (i: number) => passport(this.state.flagSet())[i]?.inked === true;
+    const detailHtml = moreSel
+      ? littleMoreHtml((id) => this.state.hasPage(id), reached)
+      : sel
       ? `<div class="j-title">${sel.title}${sel.script ? ` <span class="j-native">${sel.script}</span>` : ''}</div>` +
         (sel.sub ? `<div class="j-sub">${sel.sub}</div>` : '') +
         (sel.tab === 'dishes' ? `<div class="j-dishart"></div>` : '') +
