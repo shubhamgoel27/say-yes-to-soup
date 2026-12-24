@@ -2281,6 +2281,42 @@
         margin-bottom: 10px;
         text-wrap: balance;
       }
+      /* Somebody in the scene talks: a bubble on the painting's top edge that
+       * fades by itself, so the caption below stays what the hands do. */
+      .g-stage { position: relative; }
+      .w-say {
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: 72%;
+        padding: 5px 12px 6px;
+        border: 1.5px solid rgba(43, 33, 24, 0.75);
+        border-radius: 12px;
+        background: #f6eedb;
+        box-shadow: 0 2px 0 rgba(43, 33, 24, 0.2);
+        font-size: var(--fs-13);
+        font-style: italic;
+        line-height: 1.35;
+        text-wrap: balance;
+        color: var(--ink);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .w-say:empty { display: none; }
+      .w-say.on { animation: sayLine var(--hold, 4s) ease-out forwards; }
+      @keyframes sayLine {
+        0% { opacity: 0; transform: translate(-50%, 4px); }
+        7%, 88% { opacity: 1; transform: translate(-50%, 0); }
+        100% { opacity: 0; transform: translate(-50%, 0); }
+      }
+      body.reduce-motion .w-say.on { animation-name: sayLineStill; }
+      @keyframes sayLineStill {
+        0% { opacity: 0; }
+        5%, 90% { opacity: 1; }
+        100% { opacity: 0; }
+      }
       /* The key legend: the how-to card leaves, the keys stay. One row, the
        * same shape in every panel, quiet enough to sit under the painting. */
       .w-legend {

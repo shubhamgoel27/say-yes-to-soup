@@ -99,6 +99,8 @@ export class Scene {
   private flashT = 0;
   private flashColor = '#fff7e0';
   private hitstopT = 0;
+  /** Finish layers (a plate, a crowd) painted over the panel's own scene. */
+  private overlays: Overlay[] = [];
 
   constructor(w = 640, h = 340) {
     this.W = w;
@@ -123,7 +125,38 @@ export class Scene {
     this.time = 0;
     this.tweens.length = 0;
     this.parts.length = 0;
+    this.overlays.length = 0;
     this.shakeT = this.wobT = this.flashT = this.hitstopT = 0;
+  }
+
+  /** Lay a finish layer over the scene until the panel (re)opens. */
+  overlay(o: Overlay) {
+    this.overlays.push(o);
+  }
+
+  /**
+   * Petals (or paper, or marigolds) drifting down from the top edge over the
+   * whole frame: the soft rain of a finish. Reduced motion lets three fall.
+   */
+  petalRain(palette: readonly string[] = PETAL_NEUTRALS, n = 14) {
+    const count = calm() ? 3 : n;
+    for (let i = 0; i < count; i++) {
+      this.parts.push({
+        x: ((i + fxRandom()) / count) * this.W,
+        y: -6 - fxRandom() * 40,
+        vx: (fxRandom() - 0.5) * 24,
+        vy: 26 + fxRandom() * 26,
+        life: 2.4 + fxRandom() * 1.2,
+        age: 0,
+        size: 2.8 + fxRandom() * 1.6,
+        color: palette[i % palette.length] ?? '#e8c86a',
+        grav: 14,
+        drag: 0.3,
+        kind: 'petal',
+        spin: (fxRandom() - 0.5) * 7,
+        rot: fxRandom() * Math.PI * 2,
+      });
+    }
   }
 
   /** Animate a value; apply receives the eased value every frame. */
@@ -265,6 +298,11 @@ export class Scene {
       g.translate(Math.sin(this.wobT * 30) * this.wobAmp * k, 0);
     }
     paint(g);
+    for (let i = 0; i < this.overlays.length; i++) {
+      const o = this.overlays[i]!;
+      if (o.tick(dt) === false) this.overlays.splice(i--, 1);
+      else o.paint(g);
+    }
 
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i]!;
@@ -395,20 +433,38 @@ export function mountScene(
   title: string,
   scene: Scene,
   legend?: readonly LegendItem[],
-): { setHint: (h: string) => void; setLegend: (l: readonly LegendItem[]) => void } {
+): PanelChrome {
   root.innerHTML = `
     <div class="w-panel">
       <div class="w-title">${title}</div>
-      <div class="g-stage"></div>
+      <div class="g-stage"><div class="w-say" aria-live="polite"></div></div>
       <div class="w-hint"></div>
       <div class="w-legend"${legend ? '' : ' style="display:none"'}>${legendHtml(legend ?? [])}</div>
     </div>`;
   root.querySelector('.g-stage')?.appendChild(scene.cv);
   const hintEl = root.querySelector('.w-hint') as HTMLElement | null;
   const legendEl = root.querySelector('.w-legend') as HTMLElement | null;
+  const sayEl = root.querySelector('.w-say') as HTMLElement | null;
   let last = '';
   let lastLegend = legend;
   return {
+    /**
+     * Somebody in the scene talks: a small bubble at the painting's top
+     * edge that fades on its own, so the caption under the painting can stay
+     * what the hands do. The net's gossip and Hana's sky lines used to take
+     * the caption's place while you were steering by it. Call it when they
+     * speak; the same line said twice is said twice.
+     */
+    setSay(text: string) {
+      if (!sayEl) return;
+      // The fade is a CSS animation, so a pause or a virtual clock holds it.
+      sayEl.classList.remove('on');
+      if (!text) return;
+      sayEl.innerHTML = text;
+      sayEl.style.setProperty('--hold', `${sayHold(text)}s`);
+      void sayEl.offsetWidth; // restart the animation for a new line
+      sayEl.classList.add('on');
+    },
     setHint(h: string) {
       if (h === last || !hintEl) return;
       last = h;
@@ -427,13 +483,29 @@ export function mountScene(
   };
 }
 
+/** What a panel's chrome lets it say: the cue, a villager's line, the keys. */
+export type PanelChrome = {
+  setHint: (h: string) => void;
+  setSay: (text: string) => void;
+  setLegend: (l: readonly LegendItem[]) => void;
+};
+
+/** Seconds a spoken line stays up: long enough to read twice at a glance. */
+export function sayHold(text: string): number {
+  const words = text.replace(/<[^>]*>/g, '').trim().split(/\s+/).length;
+  return Math.min(7, 2.2 + words * 0.32);
+}
+
 function legendHtml(legend: readonly LegendItem[]): string {
-  return legend
+  const keys = legend
     .map(
       (it) =>
         `<span class="w-key">${it.keys.map((k) => `<i>${k === 'space' ? keysOrTaps('space', TAP_MARK) : (GLYPH[k] ?? k)}</i>`).join('')}${it.does}</span>`,
     )
     .join('');
+  // The how-to card no longer stands in front of a first meeting; it is one
+  // key away instead, for a keyboard (glass has no ? to press).
+  return legend.length && !isCoarseTouch() ? `${keys}<span class="w-key w-help"><i>?</i>how to</span>` : keys;
 }
 
 // ------------------------------------------------------------- painted keys
@@ -736,4 +808,480 @@ export class PressMarks {
     });
     g.globalAlpha = a0;
   }
+}
+
+// ------------------------------------------------------------- the finish kit
+//
+// A finish should feel like a celebration, and it should be done, not told.
+// Every panel's won payoff can lay one of these over its own scene: the
+// plate moment for a cooked dish, a crowd that comes to its feet where the
+// text says a crowd roars, two old hands on a card table. Each is short
+// (under 2 s to land), never takes input, and stays put while the payoff is
+// up; Space closes the panel through it exactly as before.
+
+/** A layer the scene paints over the panel's own picture, every frame. */
+export type Overlay = {
+  /** Return false when the layer is spent and should go. */
+  tick(dt: number): boolean | void;
+  paint(g: CanvasRenderingContext2D): void;
+};
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** A cream ceramic plate seen at a low angle, centred on (0, 0). */
+export function plateUnder(g: CanvasRenderingContext2D, w = 150) {
+  const h = w * 0.3;
+  g.fillStyle = 'rgba(14,9,4,0.35)';
+  g.beginPath();
+  g.ellipse(0, h * 0.28, w * 0.52, h * 0.55, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#efe6d2';
+  g.beginPath();
+  g.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#e2d6bb';
+  g.beginPath();
+  g.ellipse(0, h * 0.04, w * 0.36, h * 0.34, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(255,252,240,0.75)';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.ellipse(0, -h * 0.02, w * 0.47, h * 0.42, 0, Math.PI * 1.05, Math.PI * 1.95);
+  g.stroke();
+}
+
+export type PlateSpec = {
+  /** The dish's own name, written in Nani's hand ("adobong manok"). */
+  name: string;
+  /** Paints the dish centred on (0, 0), about 150 wide. Absent when the
+   * panel's own picture is already the hero (the folded sadya leaf): then
+   * only the name, the petals and the pen come. */
+  dish?: (g: CanvasRenderingContext2D) => void;
+  /** Where the name's slip sits when there is no dish, in scene units. */
+  nameY?: number;
+  /** Where the dish slides in from, in scene units; defaults to below centre. */
+  from?: readonly [number, number];
+  /** Draw a plate under the dish (default true; a pot or a glass may not want one). */
+  plate?: boolean;
+  /** The region's petals, for the soft rain. */
+  petals?: readonly string[];
+  /** Steam off the dish (default true). */
+  steam?: boolean;
+  /** Called once as the pen starts writing: the scratch. */
+  onWrite?: () => void;
+  /** Size of the dish on its plate, 1 = as painted. */
+  size?: number;
+};
+
+const PLATE_DIM = 0.36;
+const PLATE_SLIDE = 0.36;
+const PLATE_SETTLE = 0.66;
+const PLATE_WRITE: readonly [number, number] = [0.45, 1.15];
+const PLATE_PEN: readonly [number, number] = [1.2, 1.75];
+
+/**
+ * The plate moment: the kitchen dims, the dish slides to the centre and
+ * lands with a squash (0.85, 1.06, 1.0), steam rises, the region's petals
+ * fall, and the dish's own name writes itself on a slip of Nani's paper
+ * before a small pen flies off to the journal's corner. Kamla's tawa did
+ * this alone; now every cooked finish does. Reduced motion keeps the
+ * picture and the name and drops the travel.
+ */
+export function platePop(scene: Scene, spec: PlateSpec): void {
+  const still = calm();
+  const cx = scene.W / 2;
+  const cy = scene.H * 0.44;
+  const [fx, fy] = spec.from ?? [cx, scene.H + 60];
+  const size = spec.size ?? 1.2;
+  let t = 0;
+  let wrote = false;
+  let steamAt = 0.2;
+  let rained = false;
+  const slip = nameSlip(spec.name);
+  let baked: HTMLCanvasElement | null = null;
+  scene.overlay({
+    tick(dt) {
+      t += dt;
+      if (!rained && t >= 0.3) {
+        rained = true;
+        scene.petalRain(spec.petals);
+      }
+      if (!wrote && t >= PLATE_WRITE[0]) {
+        wrote = true;
+        spec.onWrite?.();
+      }
+      if (spec.dish && spec.steam !== false && t >= steamAt && t < 6) {
+        steamAt = t + (still ? 0.6 : 0.22);
+        scene.waft(cx + (fxRandom() - 0.5) * 50 * size, cy - 18 * size, 'rgba(255,252,244,0.42)', 7);
+      }
+    },
+    paint(g) {
+      if (spec.dish) paintDish(g, t);
+      // The name, written left to right on its slip.
+      const w = clamp01((t - PLATE_WRITE[0]) / (PLATE_WRITE[1] - PLATE_WRITE[0]));
+      if (w > 0) paintName(g, w, t);
+    },
+  });
+
+  function paintDish(g: CanvasRenderingContext2D, t: number) {
+    const dimK = clamp01(t / 0.25);
+    g.fillStyle = `rgba(16,10,6,${(PLATE_DIM * dimK).toFixed(3)})`;
+    g.fillRect(-20, -20, scene.W + 40, scene.H + 40);
+    // A pool of warm light where the dish is going to land.
+    const hw = 190 * size;
+    g.globalAlpha = 0.55 * dimK;
+    g.drawImage(halo(), cx - hw, cy - hw * 0.62, hw * 2, hw * 1.24);
+    g.globalAlpha = 1;
+    const k = still ? 1 : easeOutCubic(clamp01(t / PLATE_SLIDE));
+    const x = fx + (cx - fx) * k;
+    const y = fy + (cy - fy) * k;
+    // The landing: squashed flat on arrival, a little tall, then home.
+    let sy = 1;
+    if (!still && t >= PLATE_SLIDE && t < PLATE_SETTLE) {
+      const u = (t - PLATE_SLIDE) / (PLATE_SETTLE - PLATE_SLIDE);
+      sy = u < 0.4 ? 0.85 + (1.06 - 0.85) * (u / 0.4) : 1.06 - 0.06 * ((u - 0.4) / 0.6);
+    }
+    const sx = 1 / Math.sqrt(sy);
+    baked ??= bakeDish(spec);
+    const bw = (baked.width / DISH_SS) * size;
+    const bh = (baked.height / DISH_SS) * size;
+    squashed(g, x, y + 16 * size, sx, sy, (g2) => g2.drawImage(baked!, x - bw / 2, y - bh / 2, bw, bh));
+  }
+
+  function paintName(g: CanvasRenderingContext2D, w: number, t: number) {
+    const sw = slip.paper.width / CAP_SS;
+    const sh = slip.paper.height / CAP_SS;
+    const nx = cx - sw / 2;
+    const ny = spec.dish ? cy + 62 * size : (spec.nameY ?? scene.H * 0.7);
+    g.save();
+    g.globalAlpha = clamp01(w * 4);
+    g.translate(cx, ny + sh / 2);
+    g.rotate(-0.025);
+    g.translate(-cx, -(ny + sh / 2));
+    // The paper first, then the ink as far as the pen has got.
+    g.drawImage(slip.paper, nx, ny, sw, sh);
+    const inkW = still ? 1 : easeInOutSine(w);
+    if (inkW > 0) g.drawImage(slip.ink, 0, 0, slip.ink.width * inkW, slip.ink.height, nx, ny, sw * inkW, sh);
+    g.restore();
+    // The pen leaves the slip for the journal's corner.
+    const p = clamp01((t - PLATE_PEN[0]) / (PLATE_PEN[1] - PLATE_PEN[0]));
+    if (p > 0 && p < 1) {
+      const q = still ? 0 : easeInCubic(p);
+      const px = nx + sw + 4 + (scene.W - 22 - (nx + sw + 4)) * q;
+      const py = ny + 8 + (20 - (ny + 8)) * q - Math.sin(Math.PI * q) * 30;
+      g.save();
+      g.globalAlpha = still ? 1 - p : p < 0.85 ? 1 : (1 - p) / 0.15;
+      g.font = "600 20px Literata, Georgia, serif";
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(30,20,10,0.7)';
+      g.strokeText('✎', px, py);
+      g.fillStyle = '#fff1cf';
+      g.fillText('✎', px, py);
+      g.restore();
+    }
+  }
+}
+
+let haloCv: HTMLCanvasElement | null = null;
+
+/** The plate moment's warm light, one radial gradient baked for good. */
+function halo(): HTMLCanvasElement {
+  if (haloCv) return haloCv;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  if (!g) throw new Error('2d context unavailable');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,214,150,0.9)');
+  grad.addColorStop(0.5, 'rgba(255,196,120,0.35)');
+  grad.addColorStop(1, 'rgba(255,190,110,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  haloCv = cv;
+  return cv;
+}
+
+const DISH_SS = 2;
+const DISH_W = 240;
+const DISH_H = 180;
+
+/** The dish on its plate, painted once at twice the size it is shown. */
+function bakeDish(spec: PlateSpec): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = DISH_W * DISH_SS;
+  cv.height = DISH_H * DISH_SS;
+  const g = cv.getContext('2d');
+  if (!g) throw new Error('2d context unavailable');
+  g.scale(DISH_SS, DISH_SS);
+  g.translate(DISH_W / 2, DISH_H / 2);
+  if (spec.plate !== false) {
+    g.save();
+    g.translate(0, 12);
+    plateUnder(g, 170);
+    g.restore();
+  }
+  spec.dish?.(g);
+  return cv;
+}
+
+type Slip = { paper: HTMLCanvasElement; ink: HTMLCanvasElement };
+const slipCache = new Map<string, Slip>();
+
+/** A torn slip of journal paper and, apart, the name in Caveat; baked once. */
+function nameSlip(name: string): Slip {
+  const hit = slipCache.get(name);
+  if (hit) return hit;
+  const font = "600 28px Caveat, 'Segoe Script', cursive";
+  const probe = document.createElement('canvas').getContext('2d');
+  if (!probe) throw new Error('2d context unavailable');
+  probe.font = font;
+  const w = Math.ceil(probe.measureText(name).width) + 34;
+  const h = 40;
+  const sheet = (draw: (g: CanvasRenderingContext2D) => void) => {
+    const cv = document.createElement('canvas');
+    cv.width = w * CAP_SS;
+    cv.height = h * CAP_SS;
+    const g = cv.getContext('2d');
+    if (!g) throw new Error('2d context unavailable');
+    g.scale(CAP_SS, CAP_SS);
+    draw(g);
+    return cv;
+  };
+  const slip = {
+    paper: sheet((g) => {
+      g.fillStyle = 'rgba(14,9,4,0.35)';
+      g.fillRect(3, 4, w - 4, h - 4);
+      g.fillStyle = '#f4ead2';
+      g.beginPath();
+      // A ragged right edge, as if torn from the back of the book.
+      g.moveTo(1, 1);
+      g.lineTo(w - 6, 1);
+      for (let y = 1; y < h - 2; y += 4) g.lineTo(w - 3 - ((y * 7) % 5), y + 2);
+      g.lineTo(w - 6, h - 2);
+      g.lineTo(1, h - 2);
+      g.closePath();
+      g.fill();
+    }),
+    ink: sheet((g) => {
+      g.fillStyle = '#2b2118';
+      g.font = font;
+      g.textBaseline = 'middle';
+      g.fillText(name, 14, h / 2 + 1);
+    }),
+  };
+  slipCache.set(name, slip);
+  return slip;
+}
+
+/**
+ * A painted thing that drops into place over the scene at `at` seconds and
+ * lands with a squash: a slate, a sign, a second dish. Baked once.
+ */
+export function popIn(
+  scene: Scene,
+  spec: { draw: (g: CanvasRenderingContext2D) => void; x: number; y: number; at?: number; size?: number },
+): void {
+  const still = calm();
+  const at = spec.at ?? 0.5;
+  const size = spec.size ?? 1;
+  let baked: HTMLCanvasElement | null = null;
+  let t = 0;
+  scene.overlay({
+    tick(dt) {
+      t += dt;
+    },
+    paint(g) {
+      const u = t - at;
+      if (u <= 0) return;
+      baked ??= bakeDish({ name: '', dish: spec.draw, plate: false });
+      const k = still ? 1 : easeOutBack(clamp01(u / 0.32));
+      const bw = (baked.width / DISH_SS) * size;
+      const bh = (baked.height / DISH_SS) * size;
+      g.save();
+      g.globalAlpha = clamp01(u / 0.12);
+      squashed(g, spec.x, spec.y + bh * 0.3, 1 / Math.sqrt(k || 0.01), k, (g2) =>
+        g2.drawImage(baked!, spec.x - bw / 2, spec.y - bh / 2, bw, bh),
+      );
+      g.restore();
+    },
+  });
+}
+
+export type CrowdSpec = {
+  /** The stretch of bank, beach, or roofline the crowd stands along. */
+  x0: number;
+  x1: number;
+  /** Where their feet are. A number, or a function of x for a sloped roofline. */
+  y: number | ((x: number) => number);
+  /** 6 to 10 is a crowd; fewer is a family. */
+  n?: number;
+  /** Height of a grown figure in scene units. */
+  height?: number;
+  /** Silhouette inks, cycled. */
+  inks?: readonly string[];
+  /** Seconds before the first one comes up. */
+  delay?: number;
+  /** Seconds they stay before sitting back down; forever when absent. */
+  life?: number;
+};
+
+/**
+ * A crowd where the text says one roars: simple silhouettes that come up
+ * to their feet, hop twice with their arms up (each a beat after the last,
+ * so it ripples), squash on landing, and keep waving. Reduced motion stands
+ * them up with their arms raised and leaves it there.
+ */
+export function crowd(scene: Scene, spec: CrowdSpec): void {
+  const still = calm();
+  const n = spec.n ?? 8;
+  const H0 = spec.height ?? 26;
+  const inks = spec.inks ?? ['rgba(30,22,30,0.88)', 'rgba(44,30,34,0.88)', 'rgba(26,28,38,0.88)'];
+  const folk = Array.from({ length: n }, (_, i) => {
+    const x = spec.x0 + ((i + 0.5 + (fxRandom() - 0.5) * 0.6) / n) * (spec.x1 - spec.x0);
+    return {
+      x,
+      y: typeof spec.y === 'number' ? spec.y : spec.y(x),
+      h: H0 * (0.82 + fxRandom() * 0.34) * (i % 4 === 3 ? 0.72 : 1), // a child in every few
+      at: (spec.delay ?? 0) + i * 0.07 + fxRandom() * 0.08,
+      ink: inks[i % inks.length] ?? 'rgba(30,22,30,0.88)',
+      wave: fxRandom() * Math.PI * 2,
+    };
+  });
+  let t = 0;
+  const life = spec.life ?? Number.POSITIVE_INFINITY;
+  scene.overlay({
+    tick(dt) {
+      t += dt;
+      return t < life + 0.5;
+    },
+    paint(g) {
+      for (const f of folk) {
+        const u = t - f.at;
+        if (u <= 0) continue;
+        // Up onto their feet from behind the bank line, and down again after.
+        const down = clamp01((t - life) / 0.3);
+        const rise = (still ? 1 : easeOutCubic(clamp01(u / 0.22))) * (1 - down);
+        const hopT = u - 0.22;
+        let lift = 0;
+        let sy = 1;
+        if (!still && hopT > 0 && hopT < 0.72) {
+          const hop = hopT % 0.36;
+          if (hop < 0.28) lift = Math.sin((Math.PI * hop) / 0.28) * f.h * 0.32;
+          else sy = 0.86;
+        }
+        const arms = still ? 1 : hopT < 0.72 ? 1 : 0.65 + 0.35 * Math.sin(t * 5 + f.wave);
+        g.save();
+        g.beginPath();
+        g.rect(f.x - f.h, f.y - f.h * 2, f.h * 2, f.h * 2); // the bank hides their feet as they rise
+        g.clip();
+        squashed(g, f.x, f.y, 1 / Math.sqrt(sy), sy, (g2) => figure(g2, f.x, f.y + (1 - rise) * f.h - lift, f.h, arms, f.ink));
+        g.restore();
+      }
+    },
+  });
+}
+
+/** One cheering silhouette with its feet at (x, y). `arms` 1 = straight up. */
+function figure(g: CanvasRenderingContext2D, x: number, y: number, h: number, arms: number, ink: string) {
+  g.fillStyle = ink;
+  g.strokeStyle = ink;
+  g.beginPath();
+  g.roundRect(x - h * 0.17, y - h * 0.64, h * 0.34, h * 0.64, [h * 0.14, h * 0.14, h * 0.04, h * 0.04]);
+  g.fill();
+  g.beginPath();
+  g.arc(x, y - h * 0.79, h * 0.14, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = Math.max(1.6, h * 0.09);
+  g.lineCap = 'round';
+  const reach = h * (0.18 + 0.2 * arms);
+  for (const side of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(x + side * h * 0.13, y - h * 0.58);
+    g.lineTo(x + side * (h * 0.2 + reach * 0.35), y - h * 0.58 - reach);
+    g.stroke();
+  }
+}
+
+export type SlapSpec = {
+  /** The table edge the palms come down on. */
+  table: number;
+  /** Where each hand lands. */
+  left: number;
+  right: number;
+  skin?: string;
+  sleeve?: string;
+  /** Each palm landing: the thump and its sound. */
+  onSlap?: () => void;
+};
+
+/**
+ * Two old hands come in from the table's edges and slap it, one and then
+ * the other: the circolo's applause, which is louder than clapping.
+ */
+export function slapHands(scene: Scene, spec: SlapSpec): void {
+  const still = calm();
+  const hits = [0.28, 0.52];
+  let t = 0;
+  let next = 0;
+  scene.overlay({
+    tick(dt) {
+      t += dt;
+      while (next < hits.length && t >= (hits[next] ?? 0)) {
+        next++;
+        spec.onSlap?.();
+        if (!still) scene.thump(4, 0.04);
+      }
+    },
+    paint(g) {
+      // In from the edge and hovering, then down on its beat, then resting.
+      const pose = (land: number) => ({
+        k: still ? 1 : easeOutCubic(clamp01(t / 0.22)),
+        up: still || t >= land ? 0 : 14 * clamp01((land - t) / 0.12),
+      });
+      hand(g, scene, spec, -1, pose(hits[0] ?? 0.28));
+      hand(g, scene, spec, 1, pose(hits[1] ?? 0.52));
+    },
+  });
+}
+
+function hand(
+  g: CanvasRenderingContext2D,
+  scene: Scene,
+  spec: SlapSpec,
+  side: -1 | 1,
+  p: { k: number; up: number },
+) {
+  const edge = side < 0 ? -30 : scene.W + 30;
+  const land = side < 0 ? spec.left : spec.right;
+  const hx = edge + (land - edge) * p.k;
+  const hy = spec.table - p.up;
+  g.save();
+  g.lineCap = 'round';
+  g.strokeStyle = spec.sleeve ?? '#3b3242';
+  g.lineWidth = 22;
+  g.beginPath();
+  g.moveTo(edge, spec.table + 26);
+  g.lineTo(hx - side * 22, hy + 4);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,248,236,0.5)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(hx - side * 30, hy - 2);
+  g.lineTo(hx - side * 22, hy + 14);
+  g.stroke();
+  g.fillStyle = spec.skin ?? '#b98663';
+  g.beginPath();
+  g.ellipse(hx, hy + 2, 17, 9, side * 0.12, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(70,40,24,0.55)';
+  g.lineWidth = 1.2;
+  for (let i = -1; i <= 1; i++) {
+    g.beginPath();
+    g.moveTo(hx + side * 5, hy + i * 3.5);
+    g.lineTo(hx + side * 15, hy + 1 + i * 3.8);
+    g.stroke();
+  }
+  g.restore();
 }

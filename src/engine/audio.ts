@@ -556,9 +556,9 @@ export class AudioBus {
   }
 
   /** A short noise burst through a filter: the percussion family. */
-  private thud(freq: number, dur: number, vol: number, type: BiquadFilterType = 'lowpass') {
+  private thud(freq: number, dur: number, vol: number, type: BiquadFilterType = 'lowpass', when = 0) {
     if (!this.ctx || !this.master || !this.sharedNoise) return;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime + when;
     const src = this.ctx.createBufferSource();
     src.buffer = this.sharedNoise;
     const f = this.ctx.createBiquadFilter();
@@ -1013,6 +1013,17 @@ export class AudioBus {
     back(this.musicGain, this.musicLevel());
     back(this.ambGain, this.mix.ambience);
     back(this.windGain, this.windGain?.gain.value ?? 0);
+  }
+
+  /** A pen across paper: three small scratches, the name going into the book. */
+  pen() {
+    for (let i = 0; i < 3; i++) this.thud(2600 + Math.random() * 900, 0.05, 0.035, 'bandpass', i * 0.09 + Math.random() * 0.03);
+  }
+
+  /** A palm on a wooden table: elders agreeing loudly. */
+  slap() {
+    this.thud(150, 0.14, 0.16);
+    this.thud(1800, 0.04, 0.06, 'highpass');
   }
 
   /** One low, satisfied "mm" from somebody who has eaten well. */

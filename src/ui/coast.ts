@@ -1,6 +1,8 @@
 import type { Dir } from '../engine/input';
 import type { AudioBus } from '../engine/audio';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, keyCap, paperTag, PressMarks, offBy } from './games/scene';
+import { platePop, crowd, type PanelChrome } from './games/scene';
+import { PETALS, paintCeviche } from './games/plates';
 import { surface, type Surface, Rng, dot, oval, rect, rr, vgrad, shade, mute, glowSpot } from '../art/pix';
 import { PAL } from '../engine/config';
 import { RUN, coach, freshRun, tip } from './games/run';
@@ -362,7 +364,7 @@ export class WavePanel {
 
   // Visual state only; game logic never reads these.
   private scene: Scene | null = null;
-  private ui: { setHint: (h: string) => void } | null = null;
+  private ui: PanelChrome | null = null;
   private lunge = 0; // forward surge offset after a punch
   private paddleK = 1; // paddle stroke animation, 0 at strike
   private leanV = 0; // smoothed lean during the ride
@@ -535,6 +537,10 @@ export class WavePanel {
       if (this.rideT >= this.rideNeed) {
         this.stage = 'done';
         this.audio.served(!this.hard && this.set === 1 ? 'plain' : 'crowd');
+        // "The village whoops": the village, on the sand behind the horse.
+        if (this.scene && (this.hard || this.set !== 1)) {
+          crowd(this.scene, { x0: 552, x1: 636, y: 252, n: 6, height: 30, delay: 0.3 });
+        }
         this.hint =
           !this.hard && this.set === 1
             ? 'The wave sets you down on the sand like a parcel. The boys on the beach are already pointing past you at the next set, bigger: "Otra, otra." Space to paddle out again.'
@@ -939,7 +945,7 @@ export class NetPanel {
 
   // Visual state only.
   private scene: Scene | null = null;
-  private ui: { setHint: (h: string) => void } | null = null;
+  private ui: PanelChrome | null = null;
   private torn = new Set<number>(); // the holes as first found, for new-rope color
   private vx = 0;
   private vy = 0;
@@ -1033,6 +1039,13 @@ export class NetPanel {
     this.ui?.setHint(hintHtml(this.hint));
   }
 
+  /** What the hands do here, held still while the talk moves on. */
+  private cue(): string {
+    return this.hard
+      ? 'Arrows walk, Space ties; a knot wasted on whole mesh spends the dusk faster.'
+      : 'Walk the shuttle with the arrows. Space ties a hole shut.';
+  }
+
   onDir(dir: Dir) {
     if (this.done || this.lost || this.between) return;
     const x = this.cur % NET_W;
@@ -1077,9 +1090,11 @@ export class NetPanel {
         const c = this.cellCenter(this.cur);
         sc.burst(c[0], c[1], { n: 7, color: 'rgba(230,214,178,0.9)', speed: 55, grav: 90, size: 2, life: 0.5 });
       }
-      this.hint = ['A cousin in Lima...', 'Prices, weather...', 'That pelican again...', 'Knot by knot.'][
+      // The circle's talk drifts over the net; the caption keeps the hands' job.
+      this.ui?.setSay(['A cousin in Lima...', 'Prices, weather...', 'That pelican again...', 'Knot by knot.'][
         this.holes.size % 4
-      ] as string;
+      ] as string);
+      this.hint = this.cue();
       if (this.holes.size === 0 && !this.hard && this.stretch === 1) {
         // Whole, for now. The story circle hands you the next stretch.
         this.between = true;
@@ -1544,7 +1559,7 @@ export class CevichePanel {
 
   // Visual state only.
   private scene: Scene | null = null;
-  private ui: { setHint: (h: string) => void } | null = null;
+  private ui: PanelChrome | null = null;
   private chopT = 1; // knife stroke, 0 at the cut
   private dropAt = -1; // scene.time when cubes tumbled in
   private saltAt = -1;
@@ -1807,6 +1822,10 @@ export class CevichePanel {
         if (sc) {
           this.pourAt = sc.time;
           sc.flash('#ffe9c0', 0.3);
+        }
+        // The last glass out is the plate moment; the first only hands back the board.
+        if (sc && (this.hard || this.plate !== 1)) {
+          platePop(sc, { name: 'ceviche', dish: paintCeviche, petals: PETALS.caleta, onWrite: () => this.audio.pen() });
         }
         this.hint =
           !this.hard && this.plate === 1

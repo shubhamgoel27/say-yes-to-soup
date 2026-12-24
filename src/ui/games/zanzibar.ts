@@ -1,6 +1,8 @@
 import type { Dir } from '../../engine/input';
 import type { AudioBus } from '../../engine/audio';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutElastic, squashed, keyCap, handWords, calm } from './scene';
+import { platePop, crowd, popIn } from './scene';
+import { PETALS, paintUrojo, paintSlate } from './plates';
 import { Rng, blob, dot, oval, rect, rr, surface, vgrad, glowSpot, softShadow } from '../../art/pix';
 import { RUN, coach, freshRun, tip, takeCoach } from './run';
 import { Hold } from './attend';
@@ -407,14 +409,16 @@ export class SailPanel {
         this.audio.served('crowd');
         this.scene.flash('#ffe9b8', 0.3);
         if (!calm()) this.scene.thump(3, 0.04);
+        // The village's children, out on the jetty and the sand to meet the boat.
+        crowd(this.scene, { x0: 398, x1: 560, y: 140, n: 7, height: 15, delay: 0.2, inks: ['#5a3524', '#2f4a5a', '#7a2f2a'] });
         this.hint = 'Bakari puts the tiller over and the village swings back into view. Press Space to come ashore.';
       }
     }
     this.animate(dt);
     this.scene.frame(dt, (g) => this.paint(g));
-    const pct = Math.min(100, Math.round((this.dist / this.need) * 100));
-    const tide = this.hard ? ` ${Math.max(0, Math.ceil(this.tideLeft))} breaths of tide left.` : '';
-    this.setHint(this.phase === 'sail' ? `${this.hint} <em>${pct}% of the reach sailed.${tide}</em>` : this.hint);
+    // How far is the village growing on the bow (paintLandfall), not a number.
+    const tide = this.hard ? ` <em>${Math.max(0, Math.ceil(this.tideLeft))} breaths of tide left.</em>` : '';
+    this.setHint(this.phase === 'sail' ? `${this.hint}${tide}` : this.hint);
     if (devEnv?.DEV) {
       // The dev desk's window into the reach, so automation can crew honestly.
       (globalThis as unknown as { __soupSail?: object }).__soupSail = {
@@ -1560,6 +1564,7 @@ export class UrojoPanel {
         this.audio.served('clink');
         this.scene.flash('#ffe9b8', 0.3);
         this.scene.burst(BOWL_X, BOWL_Y - 30, { n: calm() ? 6 : 14, color: '#f2d98a', speed: 90, grav: 140, size: 3, life: 0.8 });
+        this.fedLine();
         this.hint =
           !this.hard && this.answered === UROJO_ROUNDS.length
             ? 'The line is fed, every bowl the bowl they asked for. Zuberi chalks your name on the slate under his own. Press Space to come out.'
@@ -1572,6 +1577,20 @@ export class UrojoPanel {
       const done = this.onDone;
       this.onDone = null;
       done?.();
+    }
+  }
+
+  /**
+   * The corner, fed, shown: the bowl in the middle, the three who ordered
+   * it cheering at the cart's edge, and, when every bowl was the bowl they
+   * asked for, Zuberi's slate with your name chalked under his.
+   */
+  private fedLine() {
+    const sc = this.scene;
+    platePop(sc, { name: 'urojo', dish: paintUrojo, plate: false, from: [BOWL_X, BOWL_Y], petals: PETALS.zanzibar, onWrite: () => this.audio.pen() });
+    crowd(sc, { x0: 452, x1: 612, y: 236, n: 3, height: 58, delay: 0.25, inks: ['#a8432c', '#2f6a73', '#b88a2a'] });
+    if (!this.hard && this.answered === UROJO_ROUNDS.length) {
+      popIn(sc, { draw: paintSlate('Zuberi', RUN.who ?? 'and you'), x: 540, y: 112, at: 0.9, size: 0.78 });
     }
   }
 

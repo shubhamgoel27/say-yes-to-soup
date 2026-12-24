@@ -1,6 +1,7 @@
 import type { Dir } from '../../engine/input';
 import type { AudioBus } from '../../engine/audio';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, PressMarks, offBy, calm } from './scene';
+import { crowd } from './scene';
 import { RUN, coach, freshRun, tip } from './run';
 import { Rng, dot, oval, rr, shade, surface, vgrad, softShadow } from '../../art/pix';
 
@@ -1662,6 +1663,9 @@ function hazeFar(): HTMLCanvasElement {
   return cv;
 }
 
+/** The mohalla on its roofs, along the near roofline, in the dusk's plum. */
+const ROOF_CROWD = { x0: 14, x1: 626, y: 250, n: 10, height: 17, delay: 0.05, inks: ['#4a2f40', '#3b2a3c', '#553447'] } as const;
+
 let hazeMidCache: HTMLCanvasElement | null = null;
 function hazeMid(): HTMLCanvasElement {
   if (hazeMidCache) return hazeMidCache;
@@ -2415,9 +2419,10 @@ export class PatangPanel {
     // The CUT: the sky gets one kite lighter and one roar louder.
     const s = this.scene;
     const look = this.looks[this.rivalIdx] ?? { paper: '#332b36', patch: '#8a7f98' };
-    // "Woh kata!" from every roof on the block.
+    // "Woh kata!" from every roof on the block, and the block is on its roofs.
     this.audio.cheer(0.8);
     if (s) {
+      crowd(s, { ...ROOF_CROWD, life: 1.9 });
       s.flash('#ffe4b8', 0.3);
       if (!calm()) s.thump(7, 0.07);
       const cross = this.crossing() ?? [this.rkx, this.rky + 30];
@@ -2511,6 +2516,7 @@ export class PatangPanel {
         this.audio.served('crowd');
         this.hint = `The patang comes down hand over hand, polite as a guest. ${this.verdict()} Press Space.`;
         s?.flash('#ffe9c0', 0.3);
+        if (s) crowd(s, ROOF_CROWD);
       } else {
         this.phase = 'duel';
         // The next rival meets the same opening breath, not whatever was
@@ -2531,6 +2537,7 @@ export class PatangPanel {
       this.audio.served('crowd');
       this.hint = `The sky opens properly. Nobody leaves the roofs; the kites come down and the kulhads come out. ${this.verdict()} Press Space.`;
       if (s) {
+        crowd(s, ROOF_CROWD);
         s.flash('#fff3d8', 0.35);
         if (!calm()) s.thump(3, 0.03);
       }

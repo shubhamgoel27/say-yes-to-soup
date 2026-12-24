@@ -3,6 +3,8 @@ import type { AudioBus } from '../../engine/audio';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold, missLine } from './attend';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, easeInOutSine, PressMarks, offBy, calm } from './scene';
+import { platePop, crowd, type PanelChrome } from './scene';
+import { PETALS } from './plates';
 import { Rng, dot, oval, rr, shade, surface, vgrad, softShadow, glowSpot, type Surface } from '../../art/pix';
 
 /**
@@ -115,6 +117,9 @@ function palm(g: CanvasRenderingContext2D, x: number, y: number, h: number, c: s
   }
 }
 
+/** The bank in its festival whites and golds, softened by the rain. */
+const BANK_INKS = ['#efe6cf', '#b8492c', '#d9b43a', '#3e5a77', '#efe6cf'] as const;
+
 let rowBack: Surface | null = null;
 function rowBackdrop(): Surface {
   if (rowBack) return rowBack;
@@ -195,7 +200,7 @@ export class RowPanel {
 
   // Visual state only; game logic above is untouched.
   private scene: Scene | null = null;
-  private hints: { setHint: (h: string) => void } | null = null;
+  private hints: PanelChrome | null = null;
   private strokeT = 0;
   private surge = 0;
   private rippleE = 0;
@@ -285,6 +290,11 @@ export class RowPanel {
     this.hints?.setHint(this.hint);
   }
 
+  /** The hands' one job, said the same way every stroke. */
+  private cue(): string {
+    return RUN.hard ? 'Race tempo. Space on the call, inside the blade-wide lane.' : 'Space as the beat reaches the blades.';
+  }
+
   onDir(_dir: Dir) {
     // The song sets the course; you only have to be on time.
   }
@@ -348,13 +358,16 @@ export class RowPanel {
         this.speed += this.tune.speedInc;
         this.audio.slosh();
         this.call = (this.call + 1) % CALLS.length;
-        this.hint = `${CALLS[this.call]} A hundred blades bite as one, and the boat SURGES.`;
+        // The singer's call rides above the boat; the caption keeps the beat.
+        this.hints?.setSay(CALLS[this.call] ?? '');
+        this.hint = this.cue();
         if (this.tune === ROW_EASY && !this.rival && this.progress >= RIVAL_AT) {
           // The race's twist: a rival chundan noses level, and the singer
           // answers by doubling the song. Quicker, never narrower.
           this.rival = true;
           this.speed += 0.14;
-          this.hint = 'A rival chundan noses level on the right, its own song loud across the water. Raghavan answers by doubling ours: quicker now, same lane.';
+          this.hints?.setSay('A rival chundan noses level on the right, its own song loud across the water. Raghavan answers by doubling ours.');
+          this.hint = 'Quicker now, same lane. Space as the beat reaches the blades.';
         }
         // The whole crew pulls: spray at every blade, a lurch, ripples in the reflections.
         this.strokeT = 1;
@@ -404,6 +417,9 @@ export class RowPanel {
             sc.thump(6, 0.06);
             sc.burst(320, 180, { n: 22, color: '#f6e3b0', speed: 150, grav: 120, size: 3, life: 0.9, kind: 'spark' });
           }
+          // The whole bank, roaring, where the text always said it was.
+          crowd(sc, { x0: 30, x1: 490, y: 126, n: 10, height: 22, delay: 0.1, inks: BANK_INKS });
+          crowd(sc, { x0: 515, x1: 630, y: 128, n: 3, height: 22, delay: 0.35, inks: BANK_INKS });
         }
       }
     } else {
@@ -1368,7 +1384,11 @@ export class SadyaPanel {
     } else if (this.phase === 'gag') {
       this.phase = 'done';
       this.audio.served();
-      if (sc) sc.flash('#ffe9b0', 0.4);
+      if (sc) {
+        sc.flash('#ffe9b0', 0.4);
+        // The folded leaf is already the picture: the name and the petals come to it.
+        platePop(sc, { name: 'sadya', nameY: 252, petals: PETALS.kerala, onWrite: () => this.audio.pen() });
+      }
       this.hint =
         !this.hard && this.misses === 0
           ? '"Your whole family folds it wrong and has since 1951," someone adds. Auntie Leela pats your hand: "Served like one of this house, kunje. Come for Onam." Press Space.'
@@ -1986,7 +2006,11 @@ export class ChayaPanel {
     if (this.phase === 'serve') {
       this.phase = 'done';
       this.audio.served('clink');
-      if (sc) sc.flash('#ffe9b0', 0.4);
+      if (sc) {
+        sc.flash('#ffe9b0', 0.4);
+        // The pulled glass is already the picture: the name and the petals come to it.
+        platePop(sc, { name: 'chaya', nameY: 250, petals: PETALS.kerala, onWrite: () => this.audio.pen() });
+      }
       if (!this.hard) {
         this.hint =
           this.serve === 'under'

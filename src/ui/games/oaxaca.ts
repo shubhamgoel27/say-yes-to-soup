@@ -6,6 +6,8 @@ import { Hold, missLine } from './attend';
 /** The start flag, spoken to coach() so the next how-to can pass advice on. */
 const MOLE_FLAG = 'c9.mole.start';
 import { Scene, mountScene, wobble, easeOutCubic, keyCap, calm } from './scene';
+import { platePop } from './scene';
+import { PETALS, paintMole } from './plates';
 import { type Surface, Rng, surface, rect, rr, oval, dot, vgrad, shade, glowSpot } from '../../art/pix';
 
 /**
@@ -406,6 +408,7 @@ export class MolePanel {
           this.done = true;
           this.audio.served('bell');
           sc?.flash('#ffdda8', 0.3);
+          if (sc) platePop(sc, { name: 'mole negro', dish: paintMole, from: [POT_X, POT_Y], petals: PETALS.oaxaca, onWrite: () => this.audio.pen() });
           this.hint =
             !this.hard && this.hurries >= 8
               ? 'The mole turns glossy and goes quiet, in spite of the hurry. Chela tastes it off the spoon: "Next hour, slower. The pot heard every one of those." Press Space.'

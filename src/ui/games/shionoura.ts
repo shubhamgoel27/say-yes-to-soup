@@ -4,6 +4,8 @@ import { PAL } from '../../engine/config';
 import { Rng, dot, oval, rr, rect, shade, surface, vgrad, glowSpot, softShadow } from '../../art/pix';
 import type { Surface } from '../../art/pix';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, handWords, calm } from './scene';
+import { platePop } from './scene';
+import { PETALS, paintOnigiri } from './plates';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold } from './attend';
 
@@ -1250,6 +1252,7 @@ export class DashiPanel {
             this.phase = 'done';
             this.audio.served();
             this.scene.flash('#ffd9a0', 0.35);
+            platePop(this.scene, { name: 'onigiri', dish: paintOnigiri, petals: PETALS.shionoura, onWrite: () => this.audio.pen() });
             this.hint =
               'Two onigiri, pressed firm and kind, a tuck of umeboshi in each heart. Fumi wraps them while the miso blooms in the dashi. Space.';
           } else {

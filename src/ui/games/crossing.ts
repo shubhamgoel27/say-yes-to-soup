@@ -1,6 +1,8 @@
 import type { Dir } from '../../engine/input';
 import type { AudioBus } from '../../engine/audio';
 import { Scene, mountScene, wobble, easeInOutSine, easeOutBack, easeOutCubic, paperTag, calm } from './scene';
+import { platePop, type PanelChrome } from './scene';
+import { PETALS, paintAdobo } from './plates';
 import { Rng, dot, oval, rect, rr, shade, surface, vgrad } from '../../art/pix';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold } from './attend';
@@ -632,6 +634,7 @@ export class GalleyPanel {
     });
     this.sc.waft(POT_X - 32, POT_MOUTH_Y, 'rgba(255,252,244,0.4)', 9);
     this.sc.waft(POT_X + 32, POT_MOUTH_Y, 'rgba(255,252,244,0.4)', 9);
+    platePop(this.sc, { name: 'adobong manok', dish: paintAdobo, from: [POT_X, POT_MOUTH_Y], petals: PETALS.crossing, onWrite: () => this.audio.pen() });
     this.hint =
       this.misses === 0
         ? 'Off the heat on exactly the right breath, dark and glossy. Ben looks at you with suspicion: "You have aunties, anak?" Press Space.'
@@ -1483,7 +1486,7 @@ export class StarPanel {
   private onDone: (() => void) | null = null;
 
   private sc = new Scene(SCENE_W, SCENE_H);
-  private ui: { setHint: (h: string) => void } | null = null;
+  private ui: PanelChrome | null = null;
   private rx = 0;
   private ry = 0;
   private foundP = [0, 0, 0, 0];
@@ -1592,7 +1595,8 @@ export class StarPanel {
       this.beginFound(this.target - 1);
       const next = this.target < this.count ? TARGETS[this.target] : undefined;
       if (next) {
-        this.hint = `${t.found} ${next.ask}`;
+        this.ui?.setSay(t.found);
+        this.hint = next.ask;
       } else {
         this.done = true;
         this.audio.served('bell');
@@ -1623,16 +1627,16 @@ export class StarPanel {
           const offX = fx < x0 ? 'to starboard' : fx > x1 ? 'to port' : '';
           const offY = fy < y0 ? 'lower' : fy > y1 ? 'higher' : '';
           const big = Math.abs((m?.dx ?? 0) / n) >= Math.abs((m?.dy ?? 0) / n) ? offX || offY : offY || offX;
-          this.hint = big ? `Hana relents, once. "Look ${big}."` : 'Hana almost smiles. "Close. Say it like you mean it."';
+          this.ui?.setSay(big ? `Hana relents, once. "Look ${big}."` : 'Hana almost smiles. "Close. Say it like you mean it."');
         } else {
-          this.hint = HARD_SILENCE[(this.missesTotal - 1) % HARD_SILENCE.length] ?? '';
+          this.ui?.setSay(HARD_SILENCE[(this.missesTotal - 1) % HARD_SILENCE.length] ?? '');
         }
       } else {
         // The story telling only warms you up; the sky is not going anywhere.
         const dx = fx < x0 ? 'more to starboard' : fx > x1 ? 'more to port' : '';
         const dy = fy < y0 ? 'lower' : fy > y1 ? 'higher' : '';
         const nudge = [dy, dx].filter(Boolean).join(' and ');
-        this.hint = `Hana tilts her head. "Warm. Look ${nudge || 'again, slower'}."`;
+        this.ui?.setSay(`Hana tilts her head. "Warm. Look ${nudge || 'again, slower'}."`);
       }
       this.missT = 0;
       this.sc.tween(0, 1, 0.4, easeOutCubic, (v) => {
