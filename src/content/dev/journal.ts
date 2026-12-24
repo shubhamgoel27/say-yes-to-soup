@@ -297,7 +297,8 @@ export const TASKS: TaskDef[] = [
   },
   {
     when: { has: ['dig.invite'], not: ['dig.done'] },
-    text: 'Justina pointed out glinting mounds among the terrace rows. Dig every one; she promises each papa has a name worth hearing.',
+    text: 'Dig every glinting mound in Justina\'s terrace rows ({tally}). She promises each papa has a name worth hearing.',
+    tally: ['dig.1', 'dig.2', 'dig.3', 'dig.4', 'dig.5'],
     at: ['village', 35, 21],
   },
   {

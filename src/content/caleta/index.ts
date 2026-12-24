@@ -36,7 +36,7 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'mar.mended',
       title: 'The net circle',
       howTo: [
-        handWords('The arrows walk the shuttle along the mesh. Space ties a hole shut wherever a gap gapes.'),
+        handWords('The arrows walk the shuttle along the mesh. On a gap, Space loops the twine round; the arrow it points along pulls the knot tight.'),
         'No timer, no losing. The talk mends the evening while you mend the net.',
       ],
       hardHow:
@@ -48,7 +48,7 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'mar.cook.finish',
       title: 'Behind the pots',
       howTo: [
-        handWords('Space walks the dish through: cut, salt, the lime kiss, onion, the rest.'),
+        handWords('Space walks the dish through: cut as the knife rocks down, salt, the lime kiss, onion, the rest.'),
         'Pull the fish while the bar burns bright. The lime kisses, it does not marry; overcook and Petro eats the proof.',
         'Pull too soon and Petro takes the bowl back for a second.',
       ],

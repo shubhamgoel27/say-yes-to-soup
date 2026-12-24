@@ -192,8 +192,9 @@ export const NPCS: NpcDef[] = [
     id: 'teofilo',
     name: 'Don Teófilo',
     map: 'chicheria',
-    // On his own stool at the table, the kept one empty below it. He pats
-    // it; standing, he once patted the air.
+    // On his own stool at the table, the kept one empty at its corner. He pats
+    // it; standing, he once patted the air. His first talk sits you on it
+    // (dev/staging.ts), and he says whose it is.
     pos: [3, 3],
     range: 0,
     sits: 'right',
@@ -424,6 +425,12 @@ export const NODES: NodeMap = {
     ],
     effects: ['set:bag.done'],
   },
+  // Once the traveler has written home, the pocket holds both stacks.
+  'ex.bag.yours': {
+    lines: [
+      { text: 'Your cards ride on top of hers now, in the same pocket, in the same order: where you were, and who fed you.' },
+    ],
+  },
   'ex.bag.after': {
     lines: [{ text: 'The bag waits, packed for a short trip. You both know better now.' }],
   },
@@ -440,6 +447,8 @@ export const NODES: NodeMap = {
     lines: [
       { who: 'Don Aurelio', text: 'Allillanmi! Ha. You said it like a sneeze.' },
       { who: 'Don Aurelio', text: 'But you said it. Here, the well is full and the soup is on. There is room.' },
+      { text: 'His eyes drop to the journal in your hands, to the red stitch down its spine, and stay there a breath too long.' },
+      { who: 'Don Aurelio', text: '...That stitch. Hm. Drink some water.' },
     ],
     effects: ['set:met.aurelio', 'journal:words.allillanchu', 'journal:people.aurelio'],
   },
@@ -447,7 +456,8 @@ export const NODES: NodeMap = {
     lines: [
       { who: 'Don Aurelio', text: 'Mm. First: did you sleep warm? Your family is well? No rain on the pass?' },
       { text: 'By the third answer you have forgotten your question.' },
-      { who: 'Don Aurelio', text: 'Now. What did you want to ask?' },
+      { text: 'His eyes drop to the journal in your hands, to the red stitch down its spine, and stay there a breath too long.' },
+      { who: 'Don Aurelio', text: '...That stitch. Hm. Now. What did you want to ask?' },
     ],
     effects: ['set:met.aurelio', 'journal:customs.warmup', 'journal:people.aurelio'],
     next: 'aurelio.chaska',
@@ -472,7 +482,7 @@ export const NODES: NodeMap = {
       { who: 'Rosa', text: 'Sit, sit, {name}. The soup is hot and you look like wind.' },
       { text: 'A bowl lands in front of you before you can say anything else. Steam. Potatoes. Something green and sharp.' },
     ],
-    effects: ['journal:dishes.rosasoup'],
+    effects: ['bowl:dishes.rosasoup', 'journal:dishes.rosasoup'],
     choices: [
       { text: 'Offer a few coins', goto: 'rosa.coins' },
       { text: 'Just say thank you', goto: 'rosa.thanks' },
@@ -667,6 +677,7 @@ export const NODES: NodeMap = {
     lines: [
       { who: 'Don Teófilo', text: 'Ah! The bundle-carrier. Rosa told the whole room before you reached the door.' },
       { text: 'He pats the stool beside his, the one he has kept free for fifty years, and slides you a glass of cloudy chicha.' },
+      { who: 'Don Teófilo', text: 'Zoila’s. I keep it in case she is only late.' },
     ],
     choices: [
       { text: 'Drink up', goto: 'teofilo.drink' },
@@ -984,7 +995,8 @@ export const NODES: NodeMap = {
   'dig.finish': {
     lines: [
       { who: 'Justina', text: 'Five names, five faces. You know this field better than most cousins now.' },
-      { text: 'She gathers the harvest into her shawl and knots the corners, the knobbly one on top like a warning.' },
+      { text: 'She knots the rest of the harvest into her shawl, a second knobbly one on top like a warning.' },
+      { who: 'Justina', text: 'Those five stay on the wall. Seed for next year; they come up again with the same names.' },
     ],
     effects: ['set:dig.done', 'journal:dishes.llumchuy'],
   },
@@ -1564,6 +1576,22 @@ export const NODES: NodeMap = {
       { text: 'A pirca, field stones stacked without mortar. Every stone got picked up twice: once to clear the field, once to become the wall.' },
     ],
   },
+  // The named papas on the pirca, one look each, in Justina's register.
+  'ex.papa.puma': {
+    lines: [{ text: 'Puma maki, the puma’s paw, sunning its toes on the pirca. Seed for next year; it came up on the first ask.' }],
+  },
+  'ex.papa.yana': {
+    lines: [{ text: 'Yana wayru, still faintly glowing against the stones. Saved for a wedding, or for showing off.' }],
+  },
+  'ex.papa.wira': {
+    lines: [{ text: 'Wira pasña sits on the wall as if she owns it. Do not look at Justina; she did not name her.' }],
+  },
+  'ex.papa.puka': {
+    lines: [{ text: 'Puka ñawi pasña, the red-eyed girl, faced toward the stream. She will be up late again.' }],
+  },
+  'ex.papa.llumchuy': {
+    lines: [{ text: 'Llumchuy waqachi, at the end of the row where it can glare at everyone. Nobody has volunteered to peel it.' }],
+  },
   'ex.michi': {
     lines: [
       { text: 'On the warmest stone, a cat folded into a perfect circle. Off duty. Never on duty.' },
@@ -1847,6 +1875,11 @@ export const EXAMINES: Record<string, ExamineArm[]> = {
   ],
   // The background life, all of it with something to say.
   pirca: [{ node: 'ex.pirca' }],
+  pircapapa1: [{ node: 'ex.papa.puma' }],
+  pircapapa2: [{ node: 'ex.papa.yana' }],
+  pircapapa3: [{ node: 'ex.papa.wira' }],
+  pircapapa4: [{ node: 'ex.papa.puka' }],
+  pircapapa5: [{ node: 'ex.papa.llumchuy' }],
   pircamichi: [
     { when: { has: ['michi.seen'] }, node: 'ex.michi.again' },
     { node: 'ex.michi' },
@@ -1896,6 +1929,7 @@ export const EXAMINES: Record<string, ExamineArm[]> = {
     { map: 'village', when: { not: ['bag.card2'] }, node: 'ex.bag.card2' },
     { map: 'village', when: { not: ['bag.card3'] }, node: 'ex.bag.card3' },
     { map: 'village', when: { not: ['bag.done'] }, node: 'ex.bag.card4' },
+    { map: 'village', when: { has: ['postcard.written'] }, node: 'ex.bag.yours' },
     { map: 'village', node: 'ex.bag.after' },
     { node: 'ex.qepi' },
   ],

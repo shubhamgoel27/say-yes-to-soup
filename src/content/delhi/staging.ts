@@ -23,5 +23,6 @@ export const YUSUF_AT_CHARKHI: [number, number] = [12, 4];
 
 export const STAGING: Staging = {
   blocking: [{ id: 'yusuf', when: BYE, map: 'delhi-rooftop', at: YUSUF_AT_CHARKHI, dir: 'down' }],
-  releases: [{ node: 'c11.yusuf.bye2', goals: [0.4, 0.86, 1] }],
+  // The kite's release is played in its own panel now (the fifth kite), so
+  // the world no longer flies a second one over the same words.
 };

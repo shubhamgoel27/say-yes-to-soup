@@ -10,8 +10,8 @@ import { Rng, dot, oval, rr, shade, surface, vgrad, softShadow } from '../../art
  *
  * ParanthaPanel: Kamla Chachi's griddle. Roll the disc even, cup the
  * stuffing, seal without tearing, and flip on the sound the tawa makes, not
- * on the clock. Three paranthas, rising in ambition: aloo, mooli, and the
- * rabri graduation. Success is measured in a customer's silence.
+ * on the clock. Two paranthas on a first evening: aloo, and the rabri
+ * graduation. Success is measured in a customer's silence.
  *
  * PatangPanel: the rooftop, a patang on plain cotton dor. Two verbs only:
  * kheench (pull, Up) when the line is taut, dheel (slack, Down) when the
@@ -116,6 +116,11 @@ type Course = {
   flecks: string[];
 };
 
+/**
+ * The story tawa: aloo, then rabri. Mooli, the middle rung, waits for the
+ * replay card (the dinner rush opens on it), so a first evening in Delhi is
+ * two paranthas and a graduation, not a ladder.
+ */
 const COURSES: Course[] = [
   {
     name: 'aloo parantha',
@@ -125,15 +130,6 @@ const COURSES: Course[] = [
     intro: 'Aloo first. Everyone begins at aloo; it forgives like a grandmother.',
     fill: '#d9a441',
     flecks: ['#3d5226', '#b5432f'],
-  },
-  {
-    name: 'mooli parantha',
-    stuffing: 'grated radish, squeezed dry, ajwain',
-    zone: 0.22,
-    flips: 3,
-    intro: 'Mooli now. Wet radish tears the dough; Kamla has squeezed it so you cannot fail her. Only yourself.',
-    fill: '#e8e0cc',
-    flecks: ['#4d7440', '#8a6238'],
   },
   {
     name: 'rabri parantha',
@@ -626,6 +622,8 @@ export class ParanthaPanel {
   private rolled = 0;
   /** Missed singing windows on THIS parantha. The second one burns it. */
   private overheld = 0;
+  private earlyRun = 0; // story: early flips in a row, for Kamla's hands
+  private handsHeld = false; // story: Kamla had to hold them this evening
   private burnt = 0; // burnt paranthas, for the caption's honest arithmetic
   private hint = '';
   private onDone: (() => void) | null = null;
@@ -668,7 +666,7 @@ export class ParanthaPanel {
     return !this.root.hidden;
   }
 
-  /** The batch on tonight's slate: the story's three, or the rush's four. */
+  /** The batch on tonight's slate: the story's two, or the rush's four. */
   private get courses(): Course[] {
     return this.hard ? HARD_COURSES : COURSES;
   }
@@ -877,10 +875,18 @@ export class ParanthaPanel {
     if (this.phase === 'tawa') {
       const onTheWord = this.sizzle >= this.winLo && this.sizzle <= this.winHi;
       const early = this.sizzle < this.winLo;
+      if (early && !this.hard && this.earlyRun >= 3) {
+        // Story: a hand that keeps flipping too soon is taken in Kamla's, and
+        // she does not let it flip until the ghee sings. Slower, never stuck.
+        this.hint = 'Kamla takes your hands in hers and holds them still. "Wait. Listen. Now it sings."';
+        this.handsHeld = true;
+        return;
+      }
       const off = (early ? this.sizzle - this.winLo : this.sizzle - this.winHi) / this.climb();
       this.tawaMarks.add(this.sizzle, onTheWord);
       this.sizzle = 0;
       if (onTheWord) {
+        this.earlyRun = 0;
         this.audio.slosh();
         this.startFlip();
         this.landFlip(c, false);
@@ -890,6 +896,7 @@ export class ParanthaPanel {
         // that acted is always answered. Only ignoring the tawa can burn.
         this.audio.bump();
         this.fault(early ? 'early' : 'late');
+        this.earlyRun = early ? this.earlyRun + 1 : 0;
         this.hint = this.howFar(off, early ? OOPS_EARLY : OOPS_LATE);
         if (s) {
           if (!calm()) s.thump(2, 0.02);
@@ -913,7 +920,9 @@ export class ParanthaPanel {
       this.audio.served('hush');
       this.hint = this.hard
         ? 'Silence, four plates deep, in the middle of a dinner rush. Kamla will be telling this one for a week. Press Space.'
-        : 'Silence, the good kind, three plates deep. In this gali that is a standing ovation. Press Space.';
+        : this.handsHeld
+          ? 'Silence, two plates deep, and half of it was Kamla\'s hands. "Tomorrow you listen alone, beta." Press Space.'
+          : 'Silence, the good kind, two plates deep. In this gali that is a standing ovation. Press Space.';
       this.scene?.flash('#fff3d8', 0.35);
       this.render();
       return;
@@ -968,6 +977,8 @@ export class ParanthaPanel {
     this.flipsDone = 0;
     this.sizzle = 0;
     this.overheld = 0;
+    this.earlyRun = 0;
+    this.handsHeld = false;
     this.burnT = 0;
     this.flipA = 1;
     this.landSq = 1;
@@ -1028,6 +1039,7 @@ export class ParanthaPanel {
       this.phase = 'roll';
       this.rolled = 0;
       this.overheld = 0;
+      this.earlyRun = 0;
       this.meter = 0;
       this.dir = 1;
       this.brownUp = 0;
@@ -1046,7 +1058,7 @@ export class ParanthaPanel {
     this.phase = 'served';
     this.hint = this.hard
       ? 'The last rabri goes up the stairs by name, and word comes back down that the ustad stopped mid-couplet. Kamla unfolds her arms. Press Space.'
-      : 'The rabri parantha goes to the porter in the corner. He takes one bite and stops talking entirely. Kamla nods once. Press Space.';
+      : 'The rabri parantha goes to the porter in the corner. He takes one bite and stops talking entirely. Kamla wipes the tawa once, slowly. Press Space.';
     this.servedT = 0;
     if (s) {
       s.flash('#ffe9c0', 0.3);
@@ -1504,15 +1516,36 @@ const PRACTICE_RIVALS: Rival[] = [
 ];
 
 /**
- * The story roof's second kite: the black one's owner sends up his nephew's
- * patang to defend the family name. Story only; the hard telling's practice
- * is one waxed rival and that is plenty.
+ * The roof's own words for the weather and the pull, one set for the practice
+ * roof and one for the tournament, so the tournament is not the practice
+ * read aloud a second time. Pulls take turns; the sky's calls are its own.
  */
-const PRACTICE_SECOND: Rival = {
-  name: 'the black roof\'s nephew, flying a little white patang',
-  need: 5,
-  line: 'The little white one tumbles off toward the masjid domes. The nephew waves both arms, delighted to have been in a duel at all.',
-};
+const SKY_WORDS = {
+  practice: {
+    birds: 'PIGEONS. A flock crosses your line, wings everywhere. Dheel, Down, give the sky back. Yusuf is watching.',
+    gust: 'A gust leans hard on the line. Dheel, Down; let her drink some slack.',
+    steady: 'The line comes taut and steady. Kheench, Up: saw, saw, the cotton knows its work.',
+    honored: 'You give ground; the flock pours past your slack line, close enough to hear. Yusuf clicks his tongue once, which on this roof is applause.',
+    pulls: [
+      'The dor bites. You feel the other line through your fingers like a pulse.',
+      'Another stroke; the cotton hums against his.',
+      'Saw, and saw. His patang twitches like it heard you.',
+      'The glass on the dor catches the light as it bites.',
+    ],
+  },
+  tournament: {
+    birds: 'A whole coop lifts off the next roof in one sheet of wings. Dheel, Down: the birds have right of way, even today.',
+    gust: 'The monsoon air shoulders in sideways. Dheel, Down; give her line to climb on.',
+    steady: 'Taut again, and the near roofs go quiet for you. Kheench, Up.',
+    honored: 'The flock pours through your slack line. On the next roof an old man lifts his cap to you, then to the birds.',
+    pulls: [
+      'Kheench, and the whole roof leans with you.',
+      'The dor bites through the noise of fifty roofs.',
+      'A stroke, and somewhere a neighbor gasps on your behalf.',
+      'Saw. The twins on the far roof stop arguing to watch.',
+    ],
+  },
+} as const;
 
 /**
  * The story sky's weather, by the pull: after this many good pulls against
@@ -1521,7 +1554,7 @@ const PRACTICE_SECOND: Rival = {
  * are learned by flying, not by reading. Practice rivals, then tournament.
  */
 const STORY_CUES: Record<'practice' | 'tournament', Partial<Record<number, Wind>>[]> = {
-  practice: [{ 2: 'gust', 4: 'birds' }, { 2: 'birds', 4: 'gust' }],
+  practice: [{ 2: 'gust', 4: 'birds' }],
   // Every cue sits below its rival's need, or the cut would come first.
   tournament: [{ 1: 'gust', 3: 'birds' }, { 2: 'birds', 4: 'gust' }, { 2: 'gust', 4: 'birds' }],
 };
@@ -1573,6 +1606,7 @@ const HARD_OPEN_AIR = 0.6;
 type KFault = 'pigeon' | 'gust' | 'slack' | 'sawed';
 const K_FAULTS: KFault[] = ['pigeon', 'gust', 'slack', 'sawed'];
 
+const capFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const timesWord = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 /** One warm specific sentence per fault, in the roof's own voice. */
@@ -1992,8 +2026,12 @@ export class PatangPanel {
     // The hard telling flies waxed dor on every rival roof: two more passes
     // of the saw per cut, which is two more turns of weather to survive.
     if (this.hard) return base.map((r) => ({ ...r, need: r.need + 2 }));
-    // The story roof flies a second practice kite; the tournament already has three.
-    return this.tournament ? base : [...base, PRACTICE_SECOND];
+    // One practice kite, so the tournament's three are the step up.
+    return base;
+  }
+
+  private get words() {
+    return SKY_WORDS[this.tournament ? 'tournament' : 'practice'];
   }
 
   private get looks() {
@@ -2132,16 +2170,16 @@ export class PatangPanel {
     if (w === 'birds') {
       this.flockHonored = false;
       this.windDur = this.hard ? 2 : 2.4;
-      this.hint = 'PIGEONS. A flock crosses your line, wings everywhere. Dheel, Down, give the sky back. Yusuf is watching.';
+      this.hint = this.words.birds;
     } else if (w === 'gust') {
       this.windDur = this.hard ? 1.2 + this.sky() * 0.7 : 1.6 + this.sky();
       this.hint = stormRow
         ? 'The storm front SHOVES. Dheel, Down, ride it or the dor sings itself apart.'
-        : 'A gust leans hard on the line. Dheel, Down; let her drink some slack.';
+        : this.words.gust;
     } else {
       this.windDur = this.hard ? 1.3 + this.sky() * 0.9 : 1.8 + this.sky() * 1.4;
       this.rivalSawT = this.hard ? (stormRow ? 2 : 2.6) : 0;
-      this.hint = 'The line comes taut and steady. Kheench, Up: saw, saw, the cotton knows its work.';
+      this.hint = this.words.steady;
     }
   }
 
@@ -2230,7 +2268,7 @@ export class PatangPanel {
         // Your pull is also your answer to his saw: his patience restarts.
         this.rivalSawT = this.tournament && this.rivalIdx === 2 ? 2 : 2.6;
         this.audio.blip();
-        this.hint = 'The dor bites. You feel the other line through your fingers like a pulse.';
+        this.hint = this.words.pulls[(this.progress - 1) % this.words.pulls.length] as string;
         if (s) {
           this.kvy -= 130;
           this.kvx -= 55;
@@ -2290,7 +2328,7 @@ export class PatangPanel {
         this.flockHonored = true;
         this.audio.chime();
         this.blessed++;
-        this.hint = 'You give ground; the flock pours past your slack line, close enough to hear. Yusuf says nothing, loudly, with approval.';
+        this.hint = this.words.honored;
         if (s && !calm()) {
           for (let i = 0; i < 4; i++) s.waft(this.kx - 60 + i * 40, 150, 'rgba(236,230,224,0.4)', 4);
         }
@@ -2320,7 +2358,7 @@ export class PatangPanel {
     this.fraySelfT = 1;
     const warn = this.selfFray === 1
       ? 'A thin fray opens where the lines kiss. You feel it arrive in your fingers.'
-      : 'The dor sings a wrong, thin note. Yusuf hears it from six feet away and says nothing, which is worse.';
+      : 'The dor sings a wrong, thin note. Yusuf hears it from six feet away and sucks his teeth.';
     this.hint = `${line} ${warn}`;
     const s = this.scene;
     if (!s) return;
@@ -2485,7 +2523,7 @@ export class PatangPanel {
       this.audio.chime();
       this.rivalSawT = this.tournament && this.rivalIdx === 2 ? 2 : 2.6;
       // The current rival, not the first: after a cut you meet him again.
-      const meet = `${this.rivals[this.rivalIdx]?.name ?? 'A rival'} crosses your line. Up is kheench, Down is dheel. The sharper line wins.`;
+      const meet = `${capFirst(this.rivals[this.rivalIdx]?.name ?? 'a rival')} crosses your line. Up is kheench, Down is dheel. The sharper line wins.`;
       this.hint = meet;
       if (this.skyRuns) {
         // After a cut the new patang meets the sky as it is now: whatever
@@ -2525,7 +2563,7 @@ export class PatangPanel {
         this.windDur = this.hard ? HARD_OPEN_AIR : OPEN_AIR;
         this.wind = 'steady';
         this.rivalSawT = this.tournament && this.rivalIdx === 2 ? 2 : 2.6;
-        this.hint = `${this.rivals[this.rivalIdx]?.name} rises to meet you. Kheench on taut, dheel on gusts, and mind the birds.`;
+        this.hint = `${capFirst(this.rivals[this.rivalIdx]?.name ?? "a rival")} rises to meet you. Kheench on taut, dheel on gusts, and mind the birds.`;
         this.rkx = 700;
         this.rky = 30;
       }
@@ -2977,9 +3015,9 @@ export class PatangPanel {
     g.textBaseline = 'middle';
     g.strokeStyle = this.bokataMine ? 'rgba(34,28,42,0.85)' : 'rgba(43,33,24,0.85)';
     g.lineWidth = 7;
-    g.strokeText('bo kata!', 0, 0);
+    g.strokeText('woh kata!', 0, 0);
     g.fillStyle = this.bokataMine ? '#e4dcee' : '#fff3d8';
-    g.fillText('bo kata!', 0, 0);
+    g.fillText('woh kata!', 0, 0);
     if (this.bokataMine) {
       g.font = 'italic 500 17px Fraunces, Georgia, serif';
       g.fillStyle = 'rgba(228,220,238,0.9)';
@@ -2987,4 +3025,249 @@ export class PatangPanel {
     }
     g.restore();
   }
+}
+
+// ------------------------------------------------------------ the fifth kite
+
+/**
+ * LetGoPanel: Delhi's goodbye, done rather than told. One plain patang goes
+ * up over the domes with no rival in the sky; the dor runs out past the
+ * knot, the charkhi spins empty, and the kite goes west into the gold,
+ * small, then smaller. Yusuf scratches a fifth kite into the parapet beside
+ * the four already there. No input: it plays itself in about ten seconds,
+ * and Space at any point lands straight on the last frame.
+ */
+const LETGO_FLAG = 'c11.letgo.start';
+/** The release's beats, in seconds: up, let go, gone west, the tally. */
+const LG_CLIMB = 3;
+const LG_LOOSE = 4;
+const LG_GONE = 8.4;
+const LG_END = 10;
+/** Where the four old marks and the fresh one are scratched on the parapet. */
+const TALLY_X = 470;
+const TALLY_Y = 300;
+
+const LETGO_LINES: [number, string][] = [
+  [0, 'Plain paper, no rival up. It climbs over the domes on its own.'],
+  [LG_CLIMB, 'You open your fingers, and the dor runs out past the knot.'],
+  [LG_LOOSE + 1.2, 'West over the roofs it goes, small, then smaller.'],
+  [LG_GONE - 1, 'Below, a child shouts woh kata at nobody.'],
+  [LG_GONE + 0.4, 'Yusuf scratches a fifth kite into the parapet, beside the four. Press Space.'],
+];
+
+export class LetGoPanel {
+  /** 'done' is the won payoff and only that; see GamePanel.phase. */
+  phase: 'release' | 'done' = 'release';
+  private t = 0;
+  private hint = '';
+  private onDone: (() => void) | null = null;
+  private scene: Scene | null = null;
+  private setHint: ((h: string) => void) | null = null;
+  private scratched = false;
+
+  constructor(
+    private root: HTMLElement,
+    private audio: AudioBus,
+  ) {}
+
+  get isOpen(): boolean {
+    return !this.root.hidden;
+  }
+
+  open(onDone: () => void) {
+    this.onDone = onDone;
+    freshRun(LETGO_FLAG);
+    this.phase = 'release';
+    this.t = 0;
+    this.scratched = false;
+    this.hint = LETGO_LINES[0]![1];
+    this.root.hidden = false;
+    this.scene ??= new Scene();
+    this.scene.restart();
+    this.setHint = mountScene(this.root, 'The Fifth Kite', this.scene, [{ keys: ['space'], does: 'go on' }]).setHint;
+    this.setHint(this.hint);
+  }
+
+  tick(dt: number) {
+    if (!this.isOpen) return;
+    const was = this.t;
+    this.t = Math.min(LG_END, this.t + dt);
+    this.beats(was);
+    for (const [at, line] of LETGO_LINES) if (this.t >= at) this.hint = line;
+    this.scene?.frame(dt, (g) => this.paint(g));
+    this.setHint?.(this.hint);
+  }
+
+  /** The few sounds and sparks that mark the beats as the clock passes them. */
+  private beats(was: number) {
+    const s = this.scene;
+    const past = (at: number) => was < at && this.t >= at;
+    if (past(LG_CLIMB)) {
+      this.audio.slosh(); // the dor hissing off the charkhi
+      if (s && !calm()) s.burst(ANCHOR.x, 312, { n: 8, color: '#f4ead8', kind: 'spark', speed: 70, grav: 120, size: 1.8, life: 0.5 });
+    }
+    if (past(LG_GONE)) this.scratch();
+    if (this.t >= LG_END && this.phase !== 'done') {
+      this.phase = 'done';
+      // Delhi's own cadence, plain: a goodbye still lands on its home note.
+      this.audio.served();
+    }
+  }
+
+  private scratch() {
+    if (this.scratched) return;
+    this.scratched = true;
+    this.audio.pen(); // the fifth mark, scratched into the parapet
+    const s = this.scene;
+    if (s) {
+      s.burst(TALLY_X + 4 * 22, TALLY_Y, { n: calm() ? 3 : 8, color: '#e8dcc4', kind: 'dot', speed: 40, grav: 90, size: 1.6, life: 0.5 });
+      if (!calm()) s.thump(1.5, 0.02);
+    }
+  }
+
+  onDir(_dir: Dir) {
+    // Nothing to steer: this one is only watched.
+  }
+
+  onAction() {
+    if (this.phase === 'done') {
+      this.root.hidden = true;
+      const done = this.onDone;
+      this.onDone = null;
+      done?.();
+      return;
+    }
+    // Space skips to the last frame, tally and all; the next Space goes on.
+    const was = this.t;
+    this.t = LG_END;
+    this.beats(was);
+    this.hint = LETGO_LINES[LETGO_LINES.length - 1]![1];
+  }
+
+  /** The kite's place in the sky at time t: up on its line, then away west. */
+  private kite(t: number): { x: number; y: number; s: number; a: number } {
+    if (t < LG_CLIMB) {
+      const k = easeOutCubic(t / LG_CLIMB);
+      return { x: 300 + 120 * k, y: 262 - 160 * k, s: 22 + 4 * k, a: 1 };
+    }
+    // Loosed: a lazy drift west and up toward the low sun, shrinking.
+    const k = Math.min(1, (t - LG_CLIMB) / (LG_GONE - LG_CLIMB));
+    const e = easeInOutSine(k);
+    return { x: 420 - 250 * e + Math.sin(t * 2.1) * 6 * (1 - k), y: 102 + 46 * e - Math.sin(k * Math.PI) * 30, s: 26 * (1 - 0.88 * e), a: 1 - Math.max(0, (k - 0.82) / 0.18) };
+  }
+
+  private paint(g: CanvasRenderingContext2D) {
+    const s = this.scene;
+    if (!s) return;
+    const time = s.time;
+    const t = this.t;
+    g.drawImage(skyBg(), 0, 0);
+    g.drawImage(hazeFar(), -34 + Math.sin(time * 0.05) * 8, 126);
+    g.drawImage(hazeMid(), -46 + Math.sin(time * 0.045 + 1.3) * 11, 194);
+
+    const k = this.kite(t);
+    // The dor: taut from the charkhi while held, then a loose thread trailing
+    // the kite away once it runs past the knot.
+    g.strokeStyle = 'rgba(244,236,220,0.75)';
+    g.lineWidth = 1.3;
+    g.beginPath();
+    if (t < LG_CLIMB) {
+      g.moveTo(ANCHOR.x, ANCHOR.y - 8);
+      g.quadraticCurveTo((ANCHOR.x + k.x) / 2, (ANCHOR.y + k.y) / 2 + 10, k.x, k.y + k.s);
+    } else if (k.a > 0.02) {
+      const run = Math.min(1, (t - LG_CLIMB) / 1.2);
+      const tail = 70 + 90 * run;
+      g.globalAlpha = k.a;
+      g.moveTo(k.x, k.y + k.s);
+      g.quadraticCurveTo(k.x + tail * 0.5, k.y + k.s + tail * 0.4 + Math.sin(time * 2) * 6, k.x + tail, k.y + k.s + tail * 0.75);
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+    if (k.a > 0.02) {
+      g.globalAlpha = k.a;
+      drawPatang(g, k.x, k.y, Math.sin(time * 1.6) * 0.08 - (t > LG_CLIMB ? 0.2 : 0), Math.max(3, k.s), '#efe6d2', '#d9cbb0', time, 4);
+      g.globalAlpha = 1;
+    }
+
+    g.drawImage(parapet(), 0, 200);
+    this.paintTally(g, time);
+    this.paintCharkhi(g, time);
+    // The child far below, shouting at nobody, for exactly as long as it takes.
+    if (t >= LG_GONE - 1 && t < LG_GONE + 1.4) {
+      const a = Math.min(1, (t - (LG_GONE - 1)) / 0.3, (LG_GONE + 1.4 - t) / 0.4);
+      g.save();
+      g.globalAlpha = a;
+      g.font = "italic 600 15px Georgia, 'Times New Roman', serif";
+      g.textAlign = 'center';
+      g.fillStyle = '#fff3d8';
+      g.strokeStyle = 'rgba(43,33,24,0.7)';
+      g.lineWidth = 3;
+      g.strokeText('woh kata!', 560, 252 - (t - (LG_GONE - 1)) * 4);
+      g.fillText('woh kata!', 560, 252 - (t - (LG_GONE - 1)) * 4);
+      g.restore();
+    }
+    g.drawImage(vignette(), 0, 0);
+  }
+
+  /** The charkhi: spinning while the dor runs out, then still and empty. */
+  private paintCharkhi(g: CanvasRenderingContext2D, time: number) {
+    const cx = ANCHOR.x;
+    const cy = 314;
+    const spin = t2spin(this.t);
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(spin);
+    for (const sx of [-14, 15]) {
+      oval(g, sx, 0, 5.5, 11, '#8a5f38');
+      oval(g, sx, 0, 3, 8.5, '#a87d4e');
+    }
+    // Wound dor while held, bare spool once it has all run out.
+    const wound = this.t < LG_CLIMB ? 1 : Math.max(0, 1 - (this.t - LG_CLIMB) / 1.2);
+    rr(g, -11, -7 * wound, 23, 14 * wound + 0.01, 6, '#e8dcc4');
+    g.strokeStyle = 'rgba(43,33,24,0.6)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-14, 0);
+    g.lineTo(15, 0);
+    g.stroke();
+    g.restore();
+    void time;
+  }
+
+  /** Yusuf's tally on the parapet: four faded kites, and a fresh fifth. */
+  private paintTally(g: CanvasRenderingContext2D, time: number) {
+    const mark = (x: number, a: number, fresh: boolean) => {
+      g.save();
+      g.globalAlpha = a;
+      g.strokeStyle = fresh ? '#fff3d8' : 'rgba(240,226,200,0.9)';
+      g.lineWidth = fresh ? 1.8 : 1.4;
+      g.beginPath();
+      g.moveTo(x, TALLY_Y - 9);
+      g.lineTo(x + 6, TALLY_Y - 2);
+      g.lineTo(x, TALLY_Y + 7);
+      g.lineTo(x - 6, TALLY_Y - 2);
+      g.closePath();
+      g.moveTo(x, TALLY_Y - 9);
+      g.lineTo(x, TALLY_Y + 7);
+      g.moveTo(x, TALLY_Y + 7);
+      g.quadraticCurveTo(x + 3, TALLY_Y + 11, x - 1, TALLY_Y + 14);
+      g.stroke();
+      g.restore();
+    };
+    for (let i = 0; i < 4; i++) mark(TALLY_X + i * 22, 0.42, false);
+    if (this.scratched) {
+      const k = Math.min(1, (this.t - LG_GONE) / 0.5);
+      mark(TALLY_X + 4 * 22, 0.4 + 0.6 * k, true);
+      if (k < 1) stampGlow(g, TALLY_X + 4 * 22, TALLY_Y, 18, '#ffe9b8', 0.5 * (1 - k));
+    }
+    void time;
+  }
+}
+
+/** How far the charkhi has turned: still, then spinning hard as the dor runs out, then still. */
+function t2spin(t: number): number {
+  if (t < LG_CLIMB) return Math.sin(t * 1.3) * 0.05;
+  const k = Math.min(1, (t - LG_CLIMB) / 1.2);
+  // Fast at first, easing to a stop: the integral of a falling speed.
+  return 18 * (k - (k * k) / 2) * 2;
 }

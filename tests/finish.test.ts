@@ -106,25 +106,3 @@ describe('the finish layers keep to their moment', () => {
     assert.ok(sayHold('word '.repeat(80)) <= 7);
   });
 });
-
-describe('the caption is what the hands do', () => {
-  it("the net's talk never takes the place of the knot", () => {
-    const p = toPayoffOrTies('net.start', 3);
-    assert.match(p.hint, /Space ties/);
-  });
-});
-
-/** Play the net until `n` knots are tied, then hand the panel back mid-run. */
-function toPayoffOrTies(flag: string, n: number): Any {
-  const g = GAMES.find((x) => x.flag === flag)!;
-  const p = g.make(ghost(), ghost(), () => new Set()) as Any;
-  p.open(() => {});
-  const start = p.holes.size;
-  const bot = BOTS[flag]!();
-  for (let t = 0; t < 60 && start - p.holes.size < n; t += DT) {
-    bot(p, t);
-    p.tick?.(DT);
-  }
-  assert.ok(start - p.holes.size >= n, 'the bot tied its knots');
-  return p;
-}

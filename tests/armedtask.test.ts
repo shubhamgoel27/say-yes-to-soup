@@ -13,9 +13,10 @@ import { ARMED_TASKS, GAME_HOSTS, asideFlag, openTasks, threadWho } from '../src
  */
 describe('an armed game is the first thread', () => {
   it('every game raised in conversation has its host', () => {
-    // The kingyo scoop is raised by the stall itself (an examine), not a person.
+    // The kingyo scoop is raised by the stall itself (an examine), and the
+    // karaoke by the evening's staged scene, not a person.
     const hostless = GAMES.map((g) => g.flag).filter((f) => !GAME_HOSTS.has(f));
-    assert.deepEqual(hostless, ['c4.kingyo.start']);
+    assert.deepEqual(hostless.sort(), ['c3.sing.start', 'c4.kingyo.start']);
     assert.equal(GAME_HOSTS.get('weave.start'), 'carmen');
   });
 

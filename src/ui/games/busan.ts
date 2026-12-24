@@ -10,9 +10,10 @@ import { Hold } from './attend';
 /**
  * Busan's hands-on verb: the hotteok griddle.
  *
- * HotteokPanel: three discs of dough, one spatula, one moment each. A heat
- * marker slides across the griddle track; press Space inside the golden zone
- * to flip clean. A mistimed press burns that one past gold, which ends the
+ * HotteokPanel: three discs of dough, two moments each. First hold Space to
+ * lean on the brass press until the dough fills the chalk ring (see FLAT_*),
+ * then a heat marker slides across the griddle track; press Space inside the
+ * golden zone to flip clean. A mistimed press burns that one past gold, which ends the
  * batch and costs nothing: Mi-ja claims the dark one, hands you fresh dough,
  * and Space starts the batch over on the spot. Nothing wasted, nobody shamed.
  *
@@ -44,9 +45,8 @@ import { Hold } from './attend';
 
 type HotteokPhase = 'press' | 'burnt' | 'done';
 
-/** Three for the stall, then Dae-ho's friends arrive for two more on a hotter iron. */
-const ROUNDS = 5;
-const FRIENDS_AT = 3;
+/** Three for the stall, each one pressed flat by hand and flipped on the gold. */
+const ROUNDS = 3;
 const START_FLAG = 'c5.hotteok.start';
 
 /** Tuning per telling: [rounds, window lo, window hi, start speed, speed step]. */
@@ -54,6 +54,22 @@ const TELLING = {
   story: { rounds: ROUNDS, lo: 0.38, hi: 0.62, speed: 0.55, step: 0.08 },
   hard: { rounds: 5, lo: 0.43, hi: 0.57, speed: 0.74, step: 0.12 },
 } as const;
+
+/**
+ * The press: Space leans on it and the dough spreads for as long as you hold
+ * on. One press is a short squash (a tap screen presses in squashes), a lean
+ * spreads it smoothly; let go when the dough fills the ring chalked on the
+ * iron. Short of the ring, lean again. Past it the disc goes thin and crisp,
+ * which Mi-ja happens to like: the press never fails, it only has a best.
+ */
+const FLAT_TAP = 0.25;
+const FLAT_RATE = 0.8; // of the ring per second, while held
+const RING_LO = 0.86;
+const RING_HI = 1.14;
+const FLAT_MAX = 1.45;
+/** How far the pressed dough widens past the plate, per unit of spread (drawing only). */
+const OOZE_X = 0.3;
+const OOZE_Y = 0.15;
 
 /** A press just past gold still reads as "late"; further out it is a burn. */
 const LATE_GRACE = 0.16;
@@ -84,7 +100,9 @@ const DY = 198;
 const TINX = 570; // the paper-lined tin where finished discs stack
 const TINY = 282;
 
-const HOTTEOK_LEGEND = [{ keys: ['space'], does: 'press and flip, in the golden middle' }] as const;
+const HOTTEOK_LEGEND = [
+  { keys: ['space'], does: 'hold to press flat to the ring, then flip on the gold' },
+] as const;
 
 /** Mi-ja's dough tray on the counter: what is still to come, in the picture. */
 const TRAY_X = 86;
@@ -415,6 +433,12 @@ export class HotteokPanel {
   private poked = false; // story: the disc on the iron was pressed while pale
   private thumbs = 0; // story: discs that kept a thumbprint
   private cooled = 0; // story: seconds this disc has waited on the cool edge
+  private flat = 0; // how far the press has spread this disc, 1 = the ring
+  private flattened = false; // the press is lifted and the disc is cooking
+  private pressing = false; // a press is down on the dough
+  private holdDown = false; // the action key, as the engine last reported it
+  private holdSeen = false; // whether anything reports holds at all
+  private thins = 0; // discs pressed past the ring
   /** Where each live press landed on the gauge, so the eye can learn the gap. */
   private marks = new PressMarks();
 
@@ -431,6 +455,7 @@ export class HotteokPanel {
   private steamT = 0;
   private sizzT = 0;
   private smokeT = 0; // the burnt one's dark curl
+  private pressK = 0; // the press's height, 0 hovering, 1 on the dough
   private bite = 0; // done-phase reveal 0..1
   private biteHold = 0;
   private winFired = false;
@@ -465,10 +490,13 @@ export class HotteokPanel {
     this.poked = false;
     this.thumbs = 0;
     this.cooled = 0;
+    this.thins = 0;
+    this.resetPress();
+    this.holdSeen = false;
     this.marks.clear();
     this.hint = this.hard
       ? 'The iron runs hot this morning: five discs, a thin band of gold, and it only gets faster. Mi-ja will pardon one dark one. Not two.'
-      : 'The dough sizzles. Space presses and flips: catch the heat in the golden middle.';
+      : 'The dough lands on the iron. Hold Space to lean on the press, and let go when it fills the chalk ring.';
     this.root.hidden = false;
     this.scene.restart();
     this.setHint = mountScene(this.root, 'The Hotteok Griddle', this.scene, HOTTEOK_LEGEND).setHint;
@@ -498,7 +526,11 @@ export class HotteokPanel {
     this.marks.tick(dt);
     const onEdge = this.wrist.on && this.cooled < COOL_EDGE;
     if (onEdge) this.cooled += dt;
-    if (this.phase === 'press' && this.anim < 0 && this.hasBall && !onEdge) {
+    if (this.pressing && this.holdDown) {
+      this.flat = Math.min(FLAT_MAX, this.flat + FLAT_RATE * dt);
+      if (this.flat >= FLAT_MAX) this.liftPress(); // as thin as dough goes
+    }
+    if (this.phase === 'press' && this.anim < 0 && this.hasBall && this.flattened && !onEdge) {
       this.t += this.dirn * this.speed * dt;
       if (this.t > 1) {
         this.t = 1;
@@ -517,6 +549,63 @@ export class HotteokPanel {
     void dir; // the griddle only knows one move
   }
 
+  hold(down: boolean) {
+    this.holdSeen = true;
+    this.holdDown = down;
+    if (!down && this.pressing) this.liftPress();
+  }
+
+  /** A fresh ball: the press hovers and the ring waits to be filled. */
+  private resetPress() {
+    this.flat = 0;
+    this.flattened = false;
+    this.pressing = false;
+  }
+
+  /** Space on a ball not yet flat: the press comes down and stays while held. */
+  private lean() {
+    this.pressing = true;
+    this.pressK = 1;
+    this.flat = Math.min(FLAT_MAX, this.flat + FLAT_TAP);
+    this.audio.bump();
+    if (!calm()) this.scene.thump(2.5, 0.03);
+    this.scene.burst(DX, DY + 6, { n: calm() ? 2 : 6, speed: 50, color: '#ffe2a0', kind: 'spark', size: 1.4, life: 0.35, grav: 160 });
+    // Nothing tells this panel about held keys (a tap screen, a test rig):
+    // every press is a squash and a lift, and squashes add up.
+    if (!this.holdSeen) this.liftPress();
+  }
+
+  /** The press comes up. Did the dough reach the ring? */
+  private liftPress() {
+    this.pressing = false;
+    if (this.flat < RING_LO) {
+      if (this.flat > FLAT_TAP + 0.01)
+        this.hint = ['Not to the ring yet; the dough springs back a little. Lean again.', 'Closer. A finger of iron still shows inside the chalk. Again.'][this.round % 2] as string;
+      return;
+    }
+    this.flattened = true;
+    this.t = 0;
+    this.dirn = 1;
+    const thin = this.flat > RING_HI;
+    if (thin) this.thins++;
+    this.audio.slosh();
+    this.scene.burst(DX, DY, { n: calm() ? 4 : 12, speed: 90, color: '#ffd98a', kind: 'spark', size: 1.8, life: 0.45, grav: 200 });
+    const flatLines = [
+      'Flat to the ring, sugar sealed inside. Now the heat: Space flips it on the gold.',
+      'Right to the chalk. "Good wrist," says Mi-ja. Watch the edge go amber, then flip.',
+      'A clean round, edge to edge. The last one: flip it on the gold.',
+    ];
+    const thinLines = [
+      'Thin, out past the ring. "Crisp edges," says Mi-ja. "I like crisp." Flip it on the gold.',
+      'Past the chalk again; it will have a lace collar. Mi-ja does not object. Flip on the gold.',
+    ];
+    this.hint = this.hard
+      ? 'Flat. The marker is moving.'
+      : thin
+        ? (thinLines[this.thins > 1 ? 1 : 0] as string)
+        : (flatLines[Math.min(this.round, flatLines.length - 1)] as string);
+  }
+
   onAction() {
     if (this.phase === 'done') {
       this.root.hidden = true;
@@ -529,6 +618,10 @@ export class HotteokPanel {
       // Fresh dough, same hands, no ceremony. The batch simply begins again.
       const done = this.onDone;
       if (done) this.open(done);
+      return;
+    }
+    if (this.hasBall && this.anim < 0 && !this.flattened) {
+      this.lean();
       return;
     }
     if (this.wrist.on) {
@@ -588,14 +681,15 @@ export class HotteokPanel {
       if (this.round >= this.rounds) {
         // The batch is finished either way; a burnt one is not a failure
         // state, it is one hotteok Mi-ja eats standing up.
-        const passed = this.hard ? this.darks <= 1 : this.golden + this.thumbs > 0;
+        // A story batch always goes out: even three dark ones are breakfast for the cook.
+        const passed = this.hard ? this.darks <= 1 : true;
         this.phase = passed ? 'done' : 'burnt';
         if (passed) {
           this.audio.served('sizzle');
           this.plate();
           this.hint = this.hard
             ? 'Past gold, and that is the batch. "Those are mine, then," says Mi-ja, entirely unbothered. Press Space.'
-            : `Past gold, and that is the batch. "That one is mine, then," says Mi-ja. ${this.storyVerdict()}`;
+            : `Past gold, and that is the batch. ${this.storyVerdict()}`;
         } else {
           const line = this.coachLine();
           coach(START_FLAG, line);
@@ -642,9 +736,7 @@ export class HotteokPanel {
       this.t = 0;
       this.dirn = 1;
       this.speed += this.step;
-      this.hint += !this.hard && this.round === FRIENDS_AT
-        ? ' Then Dae-ho\'s school friends arrive in a clump, coins out. Mi-ja feeds the coals: two more, and the iron runs hotter.'
-        : ` Next disc: ${this.rounds - this.round} to go.`;
+      this.hint += this.hard ? ` Next disc: ${this.rounds - this.round} to go.` : this.rounds - this.round === 1 ? ' One ball left in the tray.' : ' The next ball drops.';
     }
     this.startFlip(true, thumbed);
   }
@@ -655,21 +747,29 @@ export class HotteokPanel {
     return d / Math.max(0.05, this.speed);
   }
 
-  /** The story batch's last line, told from what actually went into the cups. */
   /** The batch goes out: the plate moment, the stack in the middle. */
   private plate() {
     platePop(this.scene, { name: 'ssiat hotteok', dish: paintHotteok, petals: PETALS.busan, onWrite: () => this.audio.pen() });
   }
 
+  /**
+   * The story batch's last line, told from what actually went into the cups.
+   * It ends on a moment, not a new order: Mi-ja eats one in front of you, and
+   * which one she picks says how the morning went.
+   */
   private storyVerdict(): string {
     const n = this.rounds;
-    if (this.golden === n) return `${countWord(n)} golden, not a thumbprint on them. Dae-ho's friends pretend not to be impressed and fail. Press Space.`;
+    if (this.golden === n)
+      return `${countWord(n)} golden, not a thumbprint on them. Mi-ja takes one from the cup, bites, and chews for a long time. "Hm," she says, which from her is a medal. Press Space.`;
+    if (this.golden === 0 && this.thumbs === 0)
+      return `${countWord(n)} dark ones, and Mi-ja eats all three standing at the iron, one after another, with great dignity. "Breakfast," she says. "Next time, watch the amber." Press Space.`;
     if (this.golden === 0 && this.thumbs > 0)
-      return `${countWord(n)} off the iron and not one of them gold: your thumb is in every fold. Mi-ja stacks them for the family meal and sells the friends hers. "Next time, wait for the amber." Press Space.`;
+      return `${countWord(n)} off the iron and your thumb is in every fold. Mi-ja eats the first one right there, burns her mouth, and laughs. "Next time, wait for the amber." Press Space.`;
     const parts = [`${countWord(this.golden)} golden`];
-    if (this.thumbs) parts.push(`${countWord(this.thumbs).toLowerCase()} thumbprinted for the family meal`);
-    if (this.darks) parts.push(`${countWord(this.darks).toLowerCase()} dark for Mi-ja`);
-    return `${parts.join(', ')}. The friends eat theirs standing up and burn their mouths, as is traditional. Press Space.`;
+    if (this.thumbs) parts.push(`${countWord(this.thumbs).toLowerCase()} thumbprinted`);
+    if (this.darks) parts.push(`${countWord(this.darks).toLowerCase()} dark`);
+    const eats = this.thumbs ? 'the thumbprinted one' : this.darks ? 'the dark one' : 'the smallest one';
+    return `${parts.join(', ')}. Mi-ja eats ${eats} in front of you, standing up, sugar on her chin. "The cook's share," she says. Press Space.`;
   }
 
   /**
@@ -719,6 +819,7 @@ export class HotteokPanel {
     this.results.push(gold ? (thumbed ? 'thumb' : 'gold') : 'dark');
     this.poked = false; // the next ball arrives unpoked
     this.cooled = 0;
+    this.resetPress();
     this.wrist.release();
     this.anim = 0;
     this.animGold = gold;
@@ -729,6 +830,18 @@ export class HotteokPanel {
   private stepVisual(dt: number) {
     const s = this.scene;
     this.ballLandT += dt;
+    // The press follows the hand: down fast while leaning, up a touch slower.
+    const want = this.pressing ? 1 : 0;
+    this.pressK += (want - this.pressK) * Math.min(1, dt * (want ? 22 : 12));
+    if (this.pressing && this.holdDown) {
+      // Dough giving under the plate: a slow ooze of sparks round the rim.
+      this.sizzT += dt;
+      if (this.sizzT >= (calm() ? 0.3 : 0.1)) {
+        this.sizzT = 0;
+        const a = Math.random() * Math.PI * 2;
+        s.burst(DX + Math.cos(a) * (30 + 16 * this.flat), DY + 4 + Math.sin(a) * 14, { n: 1, speed: 40, color: '#ffe8b8', kind: 'spark', size: 1.4, life: 0.3, grav: 60 });
+      }
+    }
 
     if (this.ballDrop >= 0) {
       const prev = this.ballDrop;
@@ -833,7 +946,8 @@ export class HotteokPanel {
 
     this.paintStack(g);
     this.paintTray(g, tm);
-    if (this.phase === 'press' && this.anim < 0 && this.hasBall) this.paintGauge(g, tm);
+    if (this.phase === 'press' && this.anim < 0 && this.hasBall && !this.flattened) this.paintRing(g, tm);
+    if (this.phase === 'press' && this.anim < 0 && this.hasBall && this.flattened) this.paintGauge(g, tm);
     this.paintWorking(g, tm);
     if (this.phase !== 'done' || this.anim >= 0) this.paintPress(g, tm);
     if (this.bite > 0) this.paintReveal(g, tm);
@@ -974,9 +1088,12 @@ export class HotteokPanel {
       }
     } else if (this.hasBall) {
       const sy = 0.62 + 0.38 * easeOutElastic(clamp01(this.ballLandT / 0.5));
-      const hot = this.t >= this.lo && this.t <= this.hi;
-      squashed(g, DX, DY + 10, 1 + (1 - sy) * 0.6, sy, (gg) => {
-        doughBall(gg, DX, DY, 0.12, edgeTone(this.phase === 'press' ? this.edgeT(this.t) : 0.5), hot ? 1 : 0, tm);
+      const hot = this.flattened && this.t >= this.lo && this.t <= this.hi;
+      const tone = this.phase === 'press' && this.flattened ? this.edgeT(this.t) : 0;
+      // Under the press the dough oozes wide, out past the plate toward the ring.
+      const ooze = Math.min(FLAT_MAX, this.flat);
+      squashed(g, DX, DY + 10, (1 + (1 - sy) * 0.6) * (1 + OOZE_X * ooze), sy * (1 + OOZE_Y * ooze), (gg) => {
+        doughBall(gg, DX, DY, this.flatK(), edgeTone(tone), hot ? 1 : 0, tm);
       });
     } else if (this.ballDrop >= 0) {
       // The next ball falls in, all anticipation.
@@ -992,13 +1109,39 @@ export class HotteokPanel {
     }
   }
 
+  /** The dough's spread as doughBall reads it: a ball at 0.12, the ring at 1. */
+  private flatK(): number {
+    return 0.12 + 0.88 * this.flat;
+  }
+
+  /**
+   * The chalk ring on the iron: where the dough should reach. It brightens as
+   * the dough nears it and warms to gold while the spread sits inside it.
+   */
+  private paintRing(g: CanvasRenderingContext2D, tm: number) {
+    const rx = (30 + 16) * (1 + OOZE_X);
+    const ry = (24 - 3) * 0.9 * (1 + OOZE_Y);
+    const inBand = this.flat >= RING_LO && this.flat <= RING_HI;
+    g.save();
+    g.setLineDash([5, 5]);
+    g.lineDashOffset = -tm * 8;
+    g.lineWidth = inBand ? 3.2 : 2.4;
+    g.strokeStyle = inBand ? 'rgba(255,214,124,1)' : `rgba(250,240,220,${0.6 + 0.3 * clamp01(this.flat)})`;
+    g.beginPath();
+    g.ellipse(DX, DY + 4, rx, ry, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+    if (!this.pressing) keyCap(g, DX + rx + 26, DY - 8, 'space', 0.95, 0.92);
+  }
+
   private paintPress(g: CanvasRenderingContext2D, tm: number) {
-    let k = 0; // 0 hovering, 1 on the dough
+    let k = this.pressK; // 0 hovering, 1 on the dough
     if (this.anim >= 0 && this.anim < T_LIFT) {
       k = this.anim < T_IMPACT ? easeInCubic(this.anim / T_IMPACT) : 1 - easeOutCubic((this.anim - T_IMPACT) / (T_LIFT - T_IMPACT));
     }
     const rest = DY - 108 + 3 * wobble(tm, 1.6);
-    const y = rest + (DY - 16 - rest) * k;
+    // Leaning on it, the press sinks as the dough gives.
+    const y = rest + (DY - 16 + (this.anim < 0 ? 6 * clamp01(this.flat) : 0) - rest) * k;
     pressTool(g, DX, y);
   }
 

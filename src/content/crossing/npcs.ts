@@ -353,7 +353,7 @@ export const CROSSING_NODES: NodeMap = {
       { text: 'Rice, fried fish, coffee strong enough to stand the spoon up. He watches you eat like the evening news.' },
       { who: 'Mang Ben', text: 'Mang Ben. Kumusta? No, eat first, answer after. House rule two.' },
     ],
-    effects: ['journal:dishes.galleycoffee'],
+    effects: ['bowl:dishes.galleycoffee@0', 'journal:dishes.galleycoffee'],
     // House rule three, said with your mouth still full: fed hands carry.
     next: 'c3.ben.baon',
   },
@@ -801,9 +801,14 @@ export const CROSSING_NODES: NodeMap = {
     lines: [
       { text: 'After dinner the karaoke machine is wheeled out with the reverence of an altar.' },
       { text: 'Joseph sings about rain in Malayalam. Ben commits to a ballad. Olena stands and breaks every heart aboard.' },
-      { text: 'Then you. The machine says 74; the crew cheers like it said 100.' },
+      { text: 'Then you. The whole mess turns round on its bench.' },
     ],
-    effects: ['set:c3.karaoke.done', 'journal:customs.karaoke'],
+    effects: ['set:c3.karaoke.done', 'journal:customs.karaoke', 'set:c3.sing.start'],
+  },
+  // Your turn at the mic is played (the karaoke panel); this is the cheer after.
+  'c3.sung': {
+    lines: [{ text: 'Somebody prints the score on a napkin and pins it over the range: 74. It stays there for the rest of the crossing.' }],
+    effects: ['clear:c3.sing.start', 'set:c3.sing.done'],
   },
 
   // ---------------- departure ----------------
@@ -1244,6 +1249,7 @@ export const CROSSING_EVENTS: EventNode[] = [
   { node: 'c3.arrive' },
   { when: { has: ['c3.cook.start'] }, node: 'c3.cooked' },
   { when: { has: ['c3.stars.start'] }, node: 'c3.starsdone' },
+  { when: { has: ['c3.sing.start'] }, node: 'c3.sung' },
 ];
 
 /** The mid-ocean mail bundle. Pilar's reply names the actual creature sent. */

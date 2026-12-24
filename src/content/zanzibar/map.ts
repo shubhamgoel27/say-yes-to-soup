@@ -99,7 +99,7 @@ function groundAt(x: number, y: number): string {
 const BARAZAS = new Set(
   [
     [3, 11], [6, 11],
-    [12, 10], [13, 10], [16, 10],
+    [12, 10], [13, 10],
     [22, 11], [27, 11],
     [34, 9], [34, 10],
     [37, 11], [41, 11],
@@ -161,6 +161,9 @@ const DECOR: Record<string, string> = {
   // Rashid's own end of the bench, beside the cat. Walkable, like a diner's
   // stool, so he is drawn sitting on it rather than standing in front of it.
   '15,10': 'I',
+  // And the guest's end on his other side, walkable the same way: "You sit"
+  // sits you there, beside him, on the bench and not in front of it.
+  '16,10': 'I',
   '19,6': 'T', // the courtyard mango, which is what the courtyard is for
   '20,7': 'q', // a heap of madafu under it, machete in the top one
   '18,8': 'z', // a spice sack open at the mouth

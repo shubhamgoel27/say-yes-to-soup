@@ -398,7 +398,7 @@ export const RETURN_NODES: NodeMap = {
       { text: 'A bowl lands in front of you before you can answer. The same steam, the same green sharp something. Your eyes sting before the spoon is in it.' },
       { who: 'Rosa', text: 'Ha! The whole ocean, and my soup still gets you. First page of your new book, wawa, as agreed.' },
     ],
-    effects: ['set:c10.rosa.seen'],
+    effects: ['set:c10.rosa.seen', 'bowl:dishes.rosasoup@1'],
   },
 
   // ---------------- Don Aurelio, the quiet heart ----------------

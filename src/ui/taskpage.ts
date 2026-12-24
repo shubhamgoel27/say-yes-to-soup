@@ -2,6 +2,7 @@ import type { Cond, JournalEntry } from '../content/schema';
 import type { WorldTask } from '../content/world';
 import { CHAPTERS, ERRAND_BY_ID, MAP_CHAPTER } from '../content/world';
 import { ROUTE } from '../content/route';
+import { taskText } from '../content/guide';
 
 /**
  * The Tasks tab as a page of Nani's book rather than a one-row list on an
@@ -99,7 +100,7 @@ function leaf(i: number, tasks: WorldTask[], open: Set<WorldTask>, s: TaskPageSt
     .map((x) => ({ ...x, at: closedAt(x.t) }))
     .sort((a, b) => a.at - b.at || a.k - b.k);
   for (const { t } of mine) {
-    const line = firstSentence(t.text);
+    const line = firstSentence(taskText(t, s));
     if (seen.has(line)) continue;
     seen.add(line);
     done.push(line);
@@ -121,9 +122,9 @@ export function taskPage(tasks: WorldTask[], openNow: WorldTask[], s: TaskPageSt
   return {
     ...leaf(here, tasks, open, s),
     chapterWord: `chapter ${WORDS[here] ?? String(here + 1)}`,
-    now: openNow[0]?.text ?? null,
+    now: openNow[0] ? taskText(openNow[0], s) : null,
     carrying: errand,
-    also: openNow.slice(1).map((t) => t.text),
+    also: openNow.slice(1).map((t) => taskText(t, s)),
     past,
     nani: ROUTE[here]?.nani ?? null,
   };

@@ -291,6 +291,7 @@ export class MolePanel {
   private swirl = 0;
   private trail: { a: number; t: number }[] = [];
   private sloshT = 0;
+  private ringAt = -1; // scene time the last full circle closed, for its gloss ring
   private chocoT = -1;
   private steamT = 0;
   private popT = 1.2;
@@ -342,6 +343,7 @@ export class MolePanel {
     this.swirl = 0;
     this.trail = [];
     this.sloshT = 0;
+    this.ringAt = -1;
     this.chocoT = -1;
     this.popT = 1.2;
     this.restT = 0;
@@ -403,6 +405,12 @@ export class MolePanel {
         const lines = this.hard ? [...STIR_LINES.slice(0, 6), ...HARD_LINES] : STIR_LINES;
         this.hint = lines[Math.min(this.rounds - 1, lines.length - 1)] ?? '';
         if (sc) for (let i = 0; i < 3; i++) sc.waft(POT_X - 30 + i * 30, POT_Y - 8, 'rgba(250,244,232,0.4)', 9);
+        // A whole circle leaves a glossy ring spreading on the mole, and the
+        // thing Chela just named drops in with a plop.
+        if (sc) {
+          this.ringAt = sc.time;
+          sc.burst(POT_X + 6, POT_Y - 4, { n: calm() ? 2 : 6, color: this.moleColor(), speed: 50, grav: 300, life: 0.4, size: 2.2 });
+        }
         if (this.rounds === this.goalRounds - 1) this.chocoT = 0;
         if (this.rounds >= this.goalRounds) {
           this.done = true;
@@ -690,6 +698,19 @@ export class MolePanel {
       g.stroke();
     }
     g.globalAlpha = 1;
+
+    // The last circle's ring of gloss, spreading to the pot wall and fading.
+    const ringAge = sc.time - this.ringAt;
+    if (this.ringAt >= 0 && ringAge < 0.9) {
+      const k = ringAge / 0.9;
+      g.strokeStyle = 'rgba(255,236,214,0.55)';
+      g.lineWidth = 3 * (1 - k) + 1;
+      g.globalAlpha = 1 - k;
+      g.beginPath();
+      g.arc(0, 0, 18 + (POT_RX - 26) * k, 0, Math.PI * 2);
+      g.stroke();
+      g.globalAlpha = 1;
+    }
 
     // The pot is never still: slow blisters rise, swell, and sink again.
     for (let i = 0; i < 4; i++) {
@@ -1315,7 +1336,8 @@ export class OfrendaPanel {
         ? 'Refugio lights the last candle: so nobody trips on the dark, she says. Then, gently: "Next year, slower. The dead are in no hurry, and neither is the altar." Press Space.'
         : 'Refugio lights the last candle: so nobody trips on the dark, she says. Press Space.';
     } else {
-      this.hint = 'The village watches, and nobody corrects a single placement. Next: choose a level, Space to set.';
+      // The village's silence is said once; after that the echoes speak.
+      this.hint = this.idx === 1 ? 'The village watches, and nobody corrects a single placement. Next: choose a level, Space to set.' : 'Next: choose a level, Space to set.';
     }
   }
 

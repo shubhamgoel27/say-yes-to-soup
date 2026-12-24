@@ -70,10 +70,10 @@ export class KingyoPanel {
   private caught = 0;
   /** 'done' is the won payoff and only that; see GamePanel.phase. */
   phase: 'scoop' | 'torn' | 'between' | 'done' = 'scoop';
-  /** Story: which paper this is. The second is for the uncle's granddaughter. */
+  /** Story: 1 while scooping, 2 once the catch has been given back to the tub. */
   private sheet = 1;
-  /** Fish already in the bowl when the second paper went in. */
-  private firstCatch = 0;
+  /** Fish tipped back into the tub at the story's end. */
+  private released = 0;
   private hint = '';
   private onDone: (() => void) | null = null;
 
@@ -125,7 +125,7 @@ export class KingyoPanel {
     this.steady.reset();
     this.phase = 'scoop';
     this.sheet = 1;
-    this.firstCatch = 0;
+    this.released = 0;
     this.cx = 0.5;
     this.soak = 0;
     this.caught = 0;
@@ -217,15 +217,18 @@ export class KingyoPanel {
       return;
     }
     if (this.phase === 'between') {
-      // The second paper: hers. The tub is topped up and a little livelier.
+      // The story's last beat is a gift back, not another order: all but
+      // one go home to the tub, and the one that stays is yours.
+      this.released = this.caught - 1;
+      this.audio.slosh();
+      this.ripples.push({ x: BOWL.x, y: BOWL.y, r: 6, a: 0.5 });
+      for (let i = 0; i < this.released; i++) {
+        this.ripples.push({ x: this.fishX(0.3 + i * 0.35), y: 172, r: 10, a: 0.55 });
+        this.scene.burst(this.fishX(0.3 + i * 0.35), 170, { n: calm() ? 3 : 8, color: '#cfe8ef', size: 2.2, speed: 70, grav: 200, life: 0.5 });
+      }
+      this.bowlFish = 1;
       this.sheet = 2;
-      this.firstCatch = this.caught;
-      this.phase = 'scoop';
-      this.soak = 0;
-      this.shreds = [];
-      this.steady.reset();
-      this.stock();
-      this.hint = 'A fresh poi, and a small serious face at your elbow. Two for her, and these ones have seen you work.';
+      this.finish();
       return;
     }
     if (this.phase === 'torn') {
@@ -260,7 +263,7 @@ export class KingyoPanel {
         if (this.flight) this.flight.t = v;
       }, () => {
         this.flight = null;
-        this.bowlFish = Math.min(this.caught, 5);
+        this.bowlFish = Math.min(this.caught - this.released, 5);
         this.ripples.push({ x: BOWL.x, y: BOWL.y, r: 5, a: 0.5 });
         this.scene.burst(BOWL.x, BOWL.y - 8, { n: calm() ? 3 : 7, color: '#bfe0ea', size: 2.2, speed: 60, grav: 200, life: 0.45 });
       });
@@ -275,19 +278,12 @@ export class KingyoPanel {
       // Praise is for a hand that waited. A fish that swims into a flurry is
       // caught all the same, and the uncle says so in fewer words.
       this.hint =
-        this.sheet > 1
-          ? this.caught - this.firstCatch === 1
-            ? hurried
-              ? 'One for her, out of a flurry. She looks at you, then at the fish, and decides not to ask.'
-              : 'One for her! She holds the bag up to a lantern to see it properly.'
-            : 'Two! She names them both before they reach the bowl.'
-          : ((hurried
+          ((hurried
               ? ['One! It swam into the splashing. The uncle says nothing, pointedly.', 'Two. Luck, the uncle mutters, is a kind of skill. A small kind.', 'Three. The tub gave up before you did.']
               : ['One! Level wrist, says the uncle.', 'Two! The uncle raises an eyebrow.', 'Three! Now you are showing off.'])[
               Math.min(this.caught - 1, 2)
             ] as string);
-      const goal = this.sheet > 1 ? this.firstCatch + 2 : 3;
-      if (this.caught >= goal || this.fish.length === 0) this.finish();
+      if (this.caught >= 3 || this.fish.length === 0) this.finish();
     } else {
       this.audio.slosh();
       this.soak = Math.min(100, this.soak + (this.hard ? 38 : 18));
@@ -321,9 +317,12 @@ export class KingyoPanel {
       this.audio.weaveNote(5);
       this.scene.flash('#ffe9c4', 0.18);
       this.scatterShreds();
-      const n = this.caught === 1 ? 'One goldfish' : `${this.caught === 2 ? 'Two' : 'Three'} goldfish`;
-      this.hint = `${n} in the bowl. The uncle's granddaughter has been watching from under the counter, and now she is tugging your sleeve: she wants some of her own. He hands you a second poi. Space.`;
-      return;
+      if (this.caught > 1) {
+        const n = this.caught === 2 ? 'Two' : 'Three';
+        this.hint = `${n} goldfish in the bowl. The uncle tilts it to the lantern. "A traveler's pocket holds one fish, not ${n.toLowerCase()}. The rest go home?" Space tips them back.`;
+        return;
+      }
+      this.sheet = 2; // one fish already: nothing to give back
     }
     this.phase = 'done';
     this.audio.served();
@@ -336,17 +335,16 @@ export class KingyoPanel {
     });
     this.scatterShreds();
     const wasted = this.deepDips + this.waterDips;
-    const hers = this.caught - this.firstCatch;
+    const home = this.released === 1 ? 'The other one swims' : this.released > 1 ? 'The others swim' : '';
+    const back = home ? `${home} straight back to the deep ones, as if to tell them everything.` : 'Just the one, and it chose you.';
     this.hint = !this.hard
-      ? hers === 0
-        ? 'Her paper goes soft and lets go. She is not troubled: she points at a fish in your bag and declares it hers, which settles that. Space.'
-        : this.pushes >= 3
-          ? 'Hers is bagged, and yours. The uncle shakes out the wrist he steadied all evening and says the fish were generous tonight, which is not the same as caught. Space.'
-          : wasted === 0
-          ? `${hers === 1 ? 'One' : 'Two'} for her, ${['none', 'one', 'two', 'three'][this.firstCatch] ?? this.firstCatch} for you, and not a dip wasted. The uncle bags them in two bags and, very quietly, gives you a paper for later. Space.`
+      ? this.pushes >= 3
+        ? `${back} The uncle shakes out the wrist he steadied all evening: the fish were generous tonight, which is not the same as caught. Space.`
+        : wasted === 0
+          ? `${back} Not a dip wasted. The uncle bags yours and, very quietly, gives you a paper for later. Space.`
           : wasted >= 4
-            ? 'Hers is bagged, and most of the tub with it. The uncle wrings out the scraps, laughing; she carries her bag off like a lantern. Space.'
-            : `${hers === 1 ? 'One' : 'Two'} for her, in a bag of her own. She carries it off like a lantern, and you carry yours. Space.`
+            ? `${back} The uncle wrings out the scraps, laughing, and bags the one you kept. Space.`
+            : `${back} The uncle bags the one you kept and knots it with a flick. Space.`
       : this.caught === 1
             ? 'The paper sighs and lets go. One goldfish, bagged with ceremony. Space.'
             : `The paper sighs and lets go. ${this.caught} goldfish, bagged with ceremony. Space.`;
@@ -849,7 +847,7 @@ export class KingyoPanel {
       g.clip();
       rect(g, -30, -8, 60, 46, 'rgba(88,158,182,0.9)');
       oval(g, -6, -4, 16, 4, 'rgba(210,236,244,0.5)');
-      const n = Math.min(5, Math.max(1, this.caught));
+      const n = Math.min(5, Math.max(1, this.caught - this.released));
       for (let i = 0; i < n; i++) {
         const fx2 = wobble(t, 1.2, i * 2.4) * 10;
         const fy2 = 10 + i * 8 + wobble(t, 1.6, i) * 3;
@@ -897,7 +895,12 @@ export class KingyoPanel {
 
 type DashiPhase = 'steep' | 'pull' | 'ruined' | 'skim' | 'onigiri' | 'done';
 
-const STEEP_NEED = 7; // seconds the cold water gets before the flame
+/**
+ * Seconds the cold water gets before the flame. It was seven: felt, and
+ * then sat through. Four is still a wait you notice, and the pokes still
+ * get Fumi's lines.
+ */
+const STEEP_NEED = 4;
 const PULL_LO = 72; // the sweet zone: kombu out JUST before the boil
 const PULL_HI = 94;
 const PACK_LO = 38; // the squeeze's wide soft zone
@@ -973,6 +976,7 @@ export class DashiPanel {
   private lx = 0.5; // the ladle, and later the hand, 0..1
   private squeeze = 0; // packing pressure, 0..110
   private squeezing = false;
+  private shy = 0; // story: squeezes in a row let go short of the soft zone
   private packed = 0;
   private hint = '';
   private onDone: (() => void) | null = null;
@@ -1048,6 +1052,7 @@ export class DashiPanel {
     this.lx = 0.5;
     this.squeeze = 0;
     this.squeezing = false;
+    this.shy = 0;
     this.packed = 0;
     this.hint =
       'A pot of cold water. Fumi lays out kombu and a handful of iriko, heads already pinched. "In they go. Space, then hands off."';
@@ -1184,7 +1189,7 @@ export class DashiPanel {
           this.heat > this.pullHi
             ? 'The kombu comes out with the first big bubbles already rolling up it. "Just," Fumi says. "Next time, while they are still small, inside the pale band." The iriko simmer on.'
             : this.clouds === 0
-              ? 'The kombu comes out glossy, one breath before the boil. Fumi nods once, which in this kitchen is applause. The iriko simmer on.'
+              ? 'The kombu comes out glossy, one breath before the boil. Fumi taps the ladle twice on the rim, which in this kitchen is applause. The iriko simmer on.'
               : this.clouds < 3
                 ? 'The kombu comes out glossy, one breath before the boil. "There. You found it," Fumi says. "Next time, find it once." The iriko simmer on.'
                 : 'The kombu comes out at last, tired from all the lifting, and the broth has gone cloudy. Fumi sighs through her nose. "It will still feed us. The iriko simmer on."';
@@ -1233,12 +1238,18 @@ export class DashiPanel {
         this.squeezing = true;
         this.squeeze = 0;
         this.hint = 'The rice is hot enough to argue with. You press, steady...';
+      } else if (!this.hard && this.shy >= 3 && this.squeeze < this.packLo) {
+        // Story: after a run of shy squeezes Fumi's hands close over yours
+        // and do not let go until the rice is firm. Slower than trusting
+        // yourself, and never stuck.
+        this.hint = 'Fumi\'s hands close over yours. "Not yet. Firm, then let go."';
       } else {
         this.squeezing = false;
         if (this.squeeze >= this.packLo && this.squeeze <= this.packHi) {
           this.packed++;
           this.audio.weaveNote(this.packed % 7);
           this.squeeze = 0;
+          this.shy = 0;
           this.scene.flash('#fff2cf', 0.18);
           this.scene.burst(438, 196, { n: calm() ? 4 : 9, color: '#f4efe4', size: 1.8, speed: 60, grav: 180, life: 0.45 });
           this.popT = 0.01;
@@ -1262,6 +1273,7 @@ export class DashiPanel {
           this.audio.blip();
           this.squeeze = 0;
           this.recoilT = 0.3;
+          this.shy++;
           this.hint = '"Too shy. That one would not survive a pocket. The rice forgives; again, with conviction."';
         }
       }
@@ -1284,7 +1296,9 @@ export class DashiPanel {
           ? 'You watched the boil arrive with your hands at your sides. When the roe-small bubbles start to hurry up the kombu, that is Space, right then.'
           : this.lastEarlyHeat >= this.pullLo - 10
             ? 'Your last pull was one breath early, and the boil caught you waiting for a second chance. Hold on the pale band; press the instant the fill enters it.'
-            : 'You reached in while the bubbles were still roe-small, then stopped trusting yourself. Watch the pale band on the meter; press the instant the fill enters it.',
+            : this.hard
+              ? 'You reached in while the bubbles were still roe-small, then stopped trusting yourself. Watch the pale band on the meter; press the instant the fill enters it.'
+              : 'You reached in while the bubbles were still roe-small, then stopped trusting yourself. Press the moment they start to hurry and crowd the kombu.',
     );
     this.audio.slosh();
     this.scene.flash('#dfe6e2', 0.22);
@@ -1596,11 +1610,22 @@ export class DashiPanel {
       dot(g, 4, 0, 1, '#8f8f85');
       g.restore();
     }
-    // Roe-small bubbles climbing as the heat rises.
+    // Roe-small bubbles climbing as the heat rises. They are the story's
+    // only gauge: in the pull's moment they hurry and crowd the kombu, and
+    // past it they swell into the boil's big rollers.
     if (hot) {
-      const rate = this.heatT * 26;
+      const inBand = this.heat >= this.pullLo;
+      const over = this.heat > this.pullHi;
+      const rate = this.heatT * 26 * (inBand ? 2.4 : 1);
       if (Math.random() < dt * rate) {
-        this.bubbles.push({ x: POT.cx - 70 + Math.random() * 140, y: POT.sy + POT.ry - 8, r: 1 + Math.random() * 1.6 + this.heatT, vy: 12 + Math.random() * 16 });
+        const big = over ? 2.6 : inBand ? 1.6 : 1;
+        const onKombu = inBand && Math.random() < 0.6;
+        this.bubbles.push({
+          x: onKombu ? POT.cx - 30 + Math.random() * 60 : POT.cx - 70 + Math.random() * 140,
+          y: POT.sy + POT.ry - 8,
+          r: (1.2 + Math.random() * 1.6 + this.heatT) * big,
+          vy: (12 + Math.random() * 16) * (inBand ? 2.3 : 1),
+        });
       }
     }
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
@@ -1610,7 +1635,8 @@ export class DashiPanel {
         this.bubbles.splice(i, 1);
         continue;
       }
-      dot(g, b.x + wobble(t, 5, b.x) * 1.5, b.y, b.r, 'rgba(240,250,250,0.5)');
+      dot(g, b.x + wobble(t, 5, b.x) * 1.5, b.y, b.r, 'rgba(240,250,250,0.6)');
+      if (b.r > 3) dot(g, b.x + wobble(t, 5, b.x) * 1.5 - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.3, 'rgba(255,255,255,0.7)');
     }
     g.restore();
     // The kombu, in whatever state the morning has it.
@@ -1781,11 +1807,13 @@ export class DashiPanel {
     if (this.phase === 'steep') {
       const w = this.dropped ? Math.min(100, (this.steepT / STEEP_NEED) * 100) : 0;
       this.meter(g, 40, 320, 260, w / 100, 'cold water, resting', undefined, '#7fa8b5');
+    } else if (boiling && this.hard) {
+      this.meter(g, 40, 320, 260, this.heat / 100, 'toward the boil (the pale band is your moment, and it is one breath wide)', [this.pullLo, this.pullHi]);
     } else if (boiling) {
-      const label = this.hard
-        ? 'toward the boil (the pale band is your moment, and it is one breath wide)'
-        : 'toward the boil (the pale band is your moment)';
-      this.meter(g, 40, 320, 260, this.heat / 100, label, [this.pullLo, this.pullHi]);
+      // The story reads the pot, not a bar: the bubbles on the kombu are the tell.
+      g.font = '13px Georgia, serif';
+      g.fillStyle = 'rgba(244,238,224,0.88)';
+      g.fillText(handWords('watch the bubbles on the kombu: when the roe-small ones hurry, Space'), 40, 326);
     } else if (this.phase === 'ruined') {
       this.meter(g, 40, 320, 260, 1, 'boiled through. Space fills the pot cold again', undefined, '#7f8a84');
     } else if (this.phase === 'skim') {

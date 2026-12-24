@@ -112,9 +112,14 @@ const BEN_PATIENCE = 4;
  */
 const PEEK_COST = 9;
 
-/** Seconds the covered pot takes to go from all-vinegar to catching. */
-const SIMMER_DUR = 11;
-const SIMMER_CALM = 15;
+/**
+ * Seconds the covered pot takes to go from all-vinegar to catching. The
+ * story pot is ready at about four seconds: a wait you feel, never a wait
+ * you sit through (it was 6.6). The story has no gauge; the steam is the
+ * tell, white while sharp, amber when sweet and dark, brown at the edge.
+ */
+const SIMMER_DUR = 6.6;
+const SIMMER_CALM = 9;
 /** Below this the sauce is still sharp; past the edge it is a near thing. */
 const SIMMER_READY = 0.6;
 const SIMMER_EDGE = 0.86;
@@ -599,7 +604,7 @@ export class GalleyPanel {
     this.simmer = 0;
     this.hint = this.hard
       ? 'The sarsa goes down in a hurry. Ben watches you, not the pot. Space lifts it off; too soon is thin, too late is ash.'
-      : 'The sarsa starts going down under the lid. Ben: "When the smell turns sweet and dark, off the heat." Space lifts the pot.';
+      : 'The sarsa starts going down under the lid. Ben: "Watch the steam. When it turns from white to amber, sweet and dark, off the heat." Space lifts the pot.';
   }
 
   /** Space during the simmer. Too early is a headshake, or in the hard telling, a thin dinner. */
@@ -678,7 +683,9 @@ export class GalleyPanel {
         'Nasunog. Ben lifts the pot off the fire, calm as weather. "Burnt one, anak. Every cook owes the pot a few." Press Space for his spare pot.';
       coach(
         'c3.cook.start',
-        'You let the sarsa argue past dark; lift the pot the moment the gauge finds the gold band, on the first sweet-and-dark breath.',
+        this.hard
+          ? 'You let the sarsa argue past dark; lift the pot the moment the gauge finds the gold band, on the first sweet-and-dark breath.'
+          : 'You let the sarsa argue past dark; lift the pot the moment the steam turns amber, on the first sweet-and-dark breath.',
       );
     } else if (mode === 'scorch') {
       const want = this.wantName(this.step) ?? 'garlic';
@@ -772,13 +779,23 @@ export class GalleyPanel {
     // Steam keeps pace with the pot: more in it, more of it.
     if (this.landed >= 2 && !this.burnt) {
       this.steamAcc += simDt;
-      const every = (calm() ? 0.6 : 0.3) / Math.min(2, 0.6 + this.landed * 0.25);
+      // Under the lid the pot breathes faster as the sauce goes down.
+      const hurry = this.simmer >= 0 && !this.done ? 1 + this.simmer * 1.6 : 1;
+      const every = (calm() ? 0.6 : 0.3) / Math.min(2, 0.6 + this.landed * 0.25) / hurry;
       if (this.steamAcc > every) {
         this.steamAcc = 0;
-        this.sc.waft(POT_X + (Math.random() - 0.5) * 50, POT_MOUTH_Y - 2, 'rgba(255,252,244,0.42)', 8);
+        this.sc.waft(POT_X + (Math.random() - 0.5) * 50, POT_MOUTH_Y - 2, this.steamColor(), this.simmer >= this.ready && !this.done ? 10 : 8);
       }
     }
     this.ui?.setHint(this.hint);
+  }
+
+  /** The steam is the story's gauge: white and sharp, amber and sweet, brown and catching. */
+  private steamColor(): string {
+    if (this.simmer < 0 || this.done) return 'rgba(255,252,244,0.42)';
+    if (this.simmer >= this.edge) return 'rgba(150,92,52,0.6)';
+    if (this.simmer >= this.ready) return 'rgba(242,186,104,0.62)';
+    return 'rgba(255,252,244,0.42)';
   }
 
   /** Send an ingredient arcing from its shelf slot into the pot. */
@@ -1066,6 +1083,9 @@ export class GalleyPanel {
       this.stepGauge(g);
       return;
     }
+    // The story reads the pot by its steam and Ben's calls; only the hard
+    // telling keeps the stove-front gauge.
+    if (!this.hard) return;
     const x = 62;
     const y = 314;
     const w = 240;
@@ -1477,6 +1497,22 @@ const STAR_LEGEND = [
   { keys: ['space'], does: 'name what is in it' },
 ] as const;
 
+/** Where the chart card is taped: upper left, scaled down, over empty sky. */
+const CARD_X = 68;
+const CARD_Y = 76;
+const CARD_K = 0.6;
+const CARD_R = 70; // about its half-diagonal at that scale
+
+/**
+ * The glass under a held arrow: one mesh at once, then it keeps going and
+ * gathers speed, from a step every STEER_SLOW seconds to every STEER_FAST
+ * over STEER_RAMP. A tap is still a fine single nudge.
+ */
+const STEER_FIRST = 0.26;
+const STEER_SLOW = 0.17;
+const STEER_FAST = 0.068;
+const STEER_RAMP = 0.4;
+
 export class StarPanel {
   private target = 0;
   private cx = 5;
@@ -1503,6 +1539,12 @@ export class StarPanel {
   /** Per-target miss ledger: count and summed offsets from the mark's heart. */
   private missBy = TARGETS.map(() => ({ n: 0, dx: 0, dy: 0 }));
   private missesTotal = 0;
+  private cardA = 1;
+  private lastDt = 0;
+  /** The arrow held down, as the engine reports it, and how long and how far it has gone. */
+  private steerDir: Dir | null = null;
+  private steerT = 0;
+  private steerNext = 0;
 
   constructor(
     private root: HTMLElement,
@@ -1550,6 +1592,15 @@ export class StarPanel {
     this.ui = mountScene(this.root, 'The Star Deck', this.sc, STAR_LEGEND);
     fixHintLeading(this.root);
     this.root.hidden = false;
+  }
+
+  /** Told each frame which arrow is held; a held arrow keeps the glass moving. */
+  steer(dir: Dir | null) {
+    if (dir !== this.steerDir) {
+      this.steerDir = dir;
+      this.steerT = 0;
+      this.steerNext = STEER_FIRST; // the press itself already stepped once
+    }
   }
 
   onDir(dir: Dir) {
@@ -1678,10 +1729,19 @@ export class StarPanel {
 
   tick(dt: number) {
     if (!this.isOpen) return;
+    this.lastDt = dt;
+    if (this.steerDir) {
+      this.steerT += dt;
+      while (this.steerT >= this.steerNext) {
+        this.onDir(this.steerDir);
+        const ramp = Math.min(1, (this.steerT - STEER_FIRST) / STEER_RAMP);
+        this.steerNext += STEER_SLOW + (STEER_FAST - STEER_SLOW) * Math.max(0, ramp);
+      }
+    }
     // The reticle glides; nothing on this deck teleports.
     const tx = ((this.cx + 0.5) / GRID_W) * SCENE_W;
     const ty = FIELD_TOP + ((this.cy + 0.5) / GRID_H) * FIELD_H;
-    const k = Math.min(1, dt * 10);
+    const k = Math.min(1, dt * 16);
     this.rx += (tx - this.rx) * k;
     this.ry += (ty - this.ry) * k;
     // A shooting star every little while, because the Pacific shows off.
@@ -1764,10 +1824,17 @@ export class StarPanel {
     g.restore();
     this.tracker(g);
     this.watchBar(g);
+    // Nani's chart is taped up in the empty sky to the north-west, small,
+    // where no reading lives; it used to sit on the Southern Cross itself.
+    // It still steps back to a ghost when the glass comes near it.
     const card = makeChartCard();
+    const near = Math.hypot(this.rx - CARD_X, this.ry - CARD_Y) < CARD_R + 60;
+    this.cardA += ((near ? 0.25 : 1) - this.cardA) * Math.min(1, (this.lastDt || 0.016) * 8);
     g.save();
-    g.translate(548, 244);
-    g.rotate(-0.085 + wobble(t, 0.7, 1) * 0.006);
+    g.globalAlpha = this.cardA;
+    g.translate(CARD_X, CARD_Y);
+    g.rotate(-0.06 + wobble(t, 0.7, 1) * 0.006);
+    g.scale(CARD_K, CARD_K);
     g.drawImage(card, -75, -105);
     g.restore();
     if (starVig) g.drawImage(starVig, 0, 0);

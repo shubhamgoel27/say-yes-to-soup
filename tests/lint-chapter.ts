@@ -18,6 +18,8 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import type { ChapterDef, Cond } from '../src/content/schema';
 import { CHAPTERS, JOURNAL_BY_ID, NODES } from '../src/content/world';
+import { EFFECT_KINDS } from '../src/engine/state';
+import { hasDishArt } from '../src/art/dishes';
 
 /** Kinds painted on any map of a chapter other than `id`. */
 function kindsElsewhere(id: string): Set<string> {
@@ -79,6 +81,15 @@ export function lintChapter(ch: ChapterDef): { problems: string[]; warnings: str
       if (g) bad(`${id}: "${g}" addresses the player with a gendered word`);
     }
     for (const eff of node.effects ?? []) {
+      const sep = eff.indexOf(':');
+      const kind = sep < 0 ? eff : eff.slice(0, sep);
+      if (!EFFECT_KINDS.has(kind)) bad(`${id}: unknown effect kind ${eff}`);
+      if (kind === 'bowl') {
+        // The bowl lands with the dish's own journal painting, on a line the node has.
+        const [dish = '', at] = eff.slice(sep + 1).split('@');
+        if (!dish.startsWith('dishes.') || !hasDishArt(dish)) bad(`${id}: ${eff} names no painted dish`);
+        if (at !== undefined && !(Number(at) >= 0 && Number(at) < node.lines.length)) bad(`${id}: ${eff} pauses on a line the node does not have`);
+      }
       if (eff.startsWith('journal:') && !pageIds.has(eff.slice(8)) && !JOURNAL_BY_ID.has(eff.slice(8)))
         bad(`${id}: unknown page ${eff}`);
       if (eff.startsWith('errand:') && !errandIds.has(eff.slice(7))) bad(`${id}: unknown errand ${eff}`);
