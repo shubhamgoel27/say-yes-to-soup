@@ -384,7 +384,10 @@ describe('staging: talks you sit down for', () => {
       assert.ok(!solidAt(m!, x, y), `${s.nodes[0]}: the seat ${s.at} is inside something`);
       for (const dy of [-1, 1]) {
         const o = objectAt(m!, x, y + dy);
-        assert.ok(!o?.tall, `${s.nodes[0]}: ${o?.t} is drawn ${dy < 0 ? 'out of the head' : 'across the body'} at ${s.at}`);
+        // A house's collision cells draw nothing: a bench against a house
+        // front has its wall behind the sitter, not over their head.
+        const drawn = o?.tall && o.t !== 'blocked';
+        assert.ok(!drawn, `${s.nodes[0]}: ${o?.t} is drawn ${dy < 0 ? 'out of the head' : 'across the body'} at ${s.at}`);
       }
     }
   });
@@ -416,7 +419,7 @@ describe('staging: the journal closes a chapter after its goodbye', () => {
     shionoura: 'c4.depart',
     busan: 'c5.sunhee.bye',
     kerala: 'c6.mariamma.blessing',
-    delhi: 'c11.yusuf.bye2',
+    delhi: 'c11.yusuf.five',
     // The launch at the jetty's end, after the bench and the waving girl.
     zanzibar: 'c7.ali.sail',
     sicily: 'c8.depart.horn',

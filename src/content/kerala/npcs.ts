@@ -406,7 +406,7 @@ export const KERALA_NODES: NodeMap = {
       { who: 'Mariamma', text: 'Sukhamano, kunje? Are you well? You answer: sukham! Say it until it is true.' },
       { who: 'Mariamma', text: 'This meen curry has rested since yesterday; it is better on the second day. People also improve if you let them sit.' },
     ],
-    effects: ['set:c6.mariamma2', 'journal:words.sukhamano', 'journal:dishes.meencurry'],
+    effects: ['set:c6.mariamma2', 'journal:words.sukhamano', 'bowl:dishes.meencurry@1', 'journal:dishes.meencurry'],
     next: 'c6.mariamma.kitchen2',
   },
   'c6.mariamma.kitchen2': {

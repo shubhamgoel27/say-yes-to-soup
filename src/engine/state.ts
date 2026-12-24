@@ -290,8 +290,14 @@ export function writeSlotRaw(slot: number, raw: string): boolean {
  * Nani's gold chullo, which is what those travelers have always worn. */
 export type PlayerLook = { skin: string; cloth: string; hair: string; hat?: string };
 
+/** Every effect kind apply() knows; the chapter lint refuses any other. */
+export const EFFECT_KINDS: ReadonlySet<string> = new Set([
+  'set', 'clear', 'journal', 'errand', 'errand.done', 'letter', 'thread', 'letterread', 'travel', 'bowl',
+]);
+
 type Events = {
   journal: (id: string) => void;
+  bowl: (arg: string) => void;
   errand: (id: string | null) => void;
   letter: (id: string) => void;
   thread: () => void;
@@ -338,6 +344,7 @@ export class GameState {
   private onErrand: Events['errand'][] = [];
   private onLetter: Events['letter'][] = [];
   private onThread: Events['thread'][] = [];
+  private onBowl: Events['bowl'][] = [];
   private onTravel: Events['travel'][] = [];
   private onChanged: Events['changed'][] = [];
 
@@ -346,6 +353,7 @@ export class GameState {
     else if (ev === 'errand') this.onErrand.push(fn as Events['errand']);
     else if (ev === 'letter') this.onLetter.push(fn as Events['letter']);
     else if (ev === 'thread') this.onThread.push(fn as Events['thread']);
+    else if (ev === 'bowl') this.onBowl.push(fn as Events['bowl']);
     else if (ev === 'travel') this.onTravel.push(fn as Events['travel']);
     else this.onChanged.push(fn as Events['changed']);
   }
@@ -403,6 +411,7 @@ export class GameState {
    *   journal:words.sulpayki  fill a journal page (also raises page.<id>)
    *   errand:rosa-bundle      start an errand
    *   errand.done             complete the current errand
+   * Every kind is listed in EFFECT_KINDS, which the chapter lint checks.
    */
   apply(effects: string[] | undefined) {
     if (!effects) return;
@@ -450,6 +459,13 @@ export class GameState {
           // from their feet once the conversation closes. Mirrors 'letter':
           // the effect only raises the intent, main draws it afterward.
           for (const fn of this.onThread) fn();
+          break;
+        case 'bowl':
+          // "bowl:dishes.rosasoup" or "bowl:dishes.rosasoup@2": someone feeds
+          // you, and the words pause on that line (the last, by default) for
+          // the bowl to land. Like 'thread', only the intent is raised here;
+          // main plays it. It sets nothing, so a walker can ignore it.
+          for (const fn of this.onBowl) fn(arg);
           break;
         case 'letterread':
           this.flags.add(`letter.read.${arg}`);

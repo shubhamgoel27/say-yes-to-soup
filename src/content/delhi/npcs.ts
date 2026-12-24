@@ -407,7 +407,7 @@ export const DELHI_NODES: NodeMap = {
       { text: 'Bedmi puri and aloo for two, ordered without asking.' },
       { who: 'Bantu', text: 'I told my uncle I would be back abhi, right now. He will see me at lunch. He knows.' },
     ],
-    effects: ['set:c11.nashta', 'journal:dishes.bedmi', 'journal:words.abhi'],
+    effects: ['set:c11.nashta', 'bowl:dishes.bedmi@1', 'journal:dishes.bedmi', 'journal:words.abhi'],
   },
   'c11.bantu.rain': {
     lines: [
@@ -543,7 +543,7 @@ export const DELHI_NODES: NodeMap = {
   },
   'c11.cook.finish': {
     lines: [
-      { text: 'Aloo, mooli, rabri. The last goes to a porter who has eaten here thirty years. He bites, and stops talking.' },
+      { text: 'Aloo, then rabri. The rabri goes to a porter who has eaten here thirty years. He bites, and stops talking.' },
       { who: 'Kamla Chachi', text: 'Hear that? Nothing. In this gali, silence is the trophy. Tell Sethji that Kamla says you can feed people.' },
     ],
     effects: ['clear:c11.cook.start', 'set:c11.cook.done'],
@@ -823,13 +823,15 @@ export const DELHI_NODES: NodeMap = {
       { text: 'Not yet', goto: 'c11.yusuf.byelater' },
     ],
   },
+  // The release itself is played, not told: the fifth-kite panel flies it
+  // over the domes and lets it go west, and Yusuf's tally gets its mark.
   'c11.yusuf.bye2': {
-    lines: [
-      { text: 'It climbs over the domes. You open your fingers, and the dor runs out past the knot.' },
-      { text: 'West over the roofs it goes, small, then smaller. Below, a child shouts woh kata at nobody.' },
-      { who: 'Ustad Yusuf Miyan', text: 'Five. Your family keeps a long account with this sky.' },
-    ],
-    effects: ['set:c11.complete'],
+    lines: [{ text: 'You take the charkhi. Yusuf steps back to the parapet, hands behind him, and watches the sky instead of you.' }],
+    effects: ['set:c11.letgo.start'],
+  },
+  'c11.yusuf.five': {
+    lines: [{ who: 'Ustad Yusuf Miyan', text: 'Five. Your family keeps a long account with this sky.' }],
+    effects: ['clear:c11.letgo.start', 'set:c11.letgo.done', 'set:c11.complete'],
   },
   'c11.yusuf.byelater': {
     lines: [{ who: 'Ustad Yusuf Miyan', text: 'The kite keeps. So does the wind, mostly.' }],
@@ -1739,6 +1741,7 @@ export const DELHI_EVENTS = [
   { when: { has: ['c11.cook.start'] }, node: 'c11.cook.finish' },
   { when: { has: ['c11.kite.start'] }, node: 'c11.kite.flown' },
   { when: { has: ['c11.duel.start'] }, node: 'c11.duel.won' },
+  { when: { has: ['c11.letgo.start'] }, node: 'c11.yusuf.five' },
 ];
 
 /** Mail waiting at the red pillar box; variants react to what you did. */

@@ -525,7 +525,7 @@ export const SICILY_NODES: NodeMap = {
       { who: 'Alfio', text: 'Tear the hat off first and dip. Not optional.' },
       { text: 'Cold, sweet, bitter, warm bread. The heat stops being your enemy.' },
     ],
-    effects: ['set:c8.granita', 'journal:dishes.granitabrioche'],
+    effects: ['set:c8.granita', 'bowl:dishes.granitabrioche@0', 'journal:dishes.granitabrioche'],
   },
   'c8.alfio.lunch': {
     lines: [{ who: 'Alfio', text: 'Back at the right hour! The fryer just sang. You want one, of course you want one.' }],
@@ -681,7 +681,7 @@ export const SICILY_NODES: NodeMap = {
   },
   'c8.scopa.done': {
     lines: [
-      { text: 'The last sweep is yours. SCOPA, and it comes out of you at the correct volume, which is too loud.' },
+      { text: 'The last card goes down, and SCOPA comes out of you anyway, at the correct volume, which is too loud.' },
       { who: 'The Elders', text: 'Ha! The chair chose well. You lose the next hundred games, of course, but this one is yours forever.' },
     ],
     effects: ['clear:c8.scopa.start', 'set:c8.scopa.won', 'journal:people.elders'],

@@ -417,7 +417,7 @@ export const OAXACA_NODES: NodeMap = {
       { who: 'Doña Refugio', text: 'Tejate. Sit. The foam does not wait for introductions.' },
       { who: 'Doña Refugio', text: 'You carry that book like something you have stopped noticing you hold. Come back when you have met my village.' },
     ],
-    effects: ['set:met.refugio', 'journal:people.refugio', 'journal:dishes.tejate'],
+    effects: ['set:met.refugio', 'journal:people.refugio', 'bowl:dishes.tejate@1', 'journal:dishes.tejate'],
   },
   // The ledger is not narrated at you. She sets it on the table and you read
   // it yourself: the examine on the table (c9.ledger.read) finds the line.

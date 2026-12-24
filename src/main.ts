@@ -11,13 +11,16 @@ import { DIR_VEC, Input, type Dir } from './engine/input';
 import { startLoop } from './engine/loop';
 import { Renderer, threadRunTime, type Sprite } from './engine/renderer';
 import { GameState, activeSlot, firstBlankSlot, peekSlot, setActiveSlot, type TalkKind } from './engine/state';
-import { PLAYER_LOOK, makeSheet, type Look } from './art/character';
+import { PLAYER_LOOK, makeBowSheet, makeSheet, type Look } from './art/character';
 import { lookFor } from './art/looks';
 import { cellHash } from './art/pix';
 import { GLOW_KINDS, WINDOW_OFFSETS } from './art/sets';
 import { makeMoundSheet } from './art/animals';
 import { Wardrobe } from './art/wardrobe';
 import { Textbox } from './ui/textbox';
+import { wireYes } from './ui/yes';
+import { SitThoughts } from './ui/thoughts';
+import { CallOut } from './ui/call';
 import { JournalUI } from './ui/journal';
 import { Toasts } from './ui/toast';
 import { PrintPop } from './ui/print';
@@ -74,6 +77,10 @@ import { SHIONOURA_STATIONS } from './content/shionoura/stations';
 import { ESCORTS, JUG, LAMP, MEETING } from './content/return/staging';
 import { BLOCKING, CUES, LAMPS_LIT, RELEASES, SEATS, VESSELS, holdOn, type TalkSeat, type Vessel } from './content/staging';
 import { CAIRN_AT, setCairnStone, setJugPoured } from './art/ending';
+import { PapaPop, papasOwed, shelfCell, shelfFlag } from './ui/papapop';
+import { fileJourneyStamp, journeyStripHtml, passport } from './ui/passport';
+import { littleMoreWord } from './ui/littlemore';
+import { charmsWorn, withCharms, type CharmKind } from './art/charms';
 
 // ---------------------------------------------------------------- boot
 
@@ -458,6 +465,44 @@ const textbox = new Textbox(
     return (named.find((v) => v.def.map === map.id) ?? named[0]!).portrait;
   },
 );
+/** The ceremonies of saying yes: bowls that land, words that lift out (ui/yes.ts). */
+const yes = wireYes({
+  state,
+  textbox,
+  nodes: NODES,
+  page: (id) => JOURNAL_BY_ID.get(id),
+  opener: () => talkingTo?.def.name,
+  layer: $('hud'),
+  textboxEl,
+  audio,
+  bow: () => renderer.bow(player),
+  nod: () => {
+    if (talkingTo) renderer.bounce(talkingTo.actor);
+  },
+  sparkle: () => {
+    const [px, py] = player.renderPos();
+    renderer.burst(px + TILE / 2, py + 2, 'sparkle', ['#f2e6d0', '#d9a441']);
+  },
+  reduceMotion: () => calmFlash(),
+  feet: () => {
+    const [px, py] = player.renderPos();
+    const [sx, sy] = worldToScreen(px + TILE / 2, py + TILE);
+    const hud = $('hud').getBoundingClientRect();
+    return [sx - hud.left, sy - hud.top];
+  },
+  head: () => {
+    const [px, py] = player.renderPos();
+    const [sx, sy] = worldToScreen(px + TILE / 2, py - FIGURE_HAT);
+    const hud = $('hud').getBoundingClientRect();
+    return [sx - hud.left, sy - hud.top];
+  },
+  quill: () => {
+    const b = document.querySelector<HTMLElement>('.vp-b[data-act="journal"]');
+    return b && b.offsetParent !== null ? b.getBoundingClientRect() : null;
+  },
+  yesPrompt: () => keysOrTaps('Space: say yes', 'Tap: say yes'),
+});
+
 /**
  * A second reading arrives already knowing the words, and a task whose only
  * key is a words page would vault the chip whole chapters ahead: Shaji's
@@ -505,6 +550,17 @@ const title = new TitleScreen(
 const naming = new NamingCard($('cc-card'));
 const albumUI = new AlbumUI($('album'), state, audio);
 const chapterClose = new ChapterCloseUI($('chapterclose'), state);
+journalUI.onSaved = (what) => {
+  audio.shutter();
+  toasts.show(what);
+};
+chapterClose.fx = {
+  select: () => audio.select(),
+  turn: () => audio.pageTurn(),
+  stamp: () => audio.stamp(),
+  shutter: () => audio.shutter(),
+};
+chapterClose.onSaved = (what) => toasts.show(what);
 const pauseMenu = new PauseMenu($('pause'), audio, {
   onTextSpeed: (cps) => textbox.setSpeed(cps),
   onToTitle: () => {
@@ -772,6 +828,15 @@ function openPanel(g: GameEntry) {
     const [px, py] = player.renderPos();
     renderer.burst(px + TILE / 2, py + 2, 'sparkle', ['#f2e6d0', '#d9a441']);
   });
+}
+
+/** A raised game's way in: its how-to card, or straight in when it has none to show. */
+function offerGame(g: GameEntry) {
+  if (g.def.cardless) {
+    RUN.hard = false;
+    openPanel(g);
+  }
+  else showHowto(g);
 }
 
 function renderHowto() {
@@ -1060,9 +1125,11 @@ state.on('journal', (id) => {
   // toast cut off mid-name; the word goes in quotes and says it is a word.
   const title = entry?.title ?? id;
   const named = entry?.tab === 'words' ? `the word \u201c${title}\u201d` : title;
-  if (!journalClosing()) toasts.show(`✎ a page fills: ${named}`);
-  audio.chime();
-  {
+  // Learned mid-talk, a word or a dish lifts out of the words instead
+  // (ui/yes.ts), and brings its own chime and spark.
+  if (journalClosing() || !textbox.isOpen || !yes.takesPage(id)) {
+    if (!journalClosing()) toasts.show(`✎ a page fills: ${named}`);
+    audio.chime();
     const [px, py] = player.renderPos();
     renderer.burst(px + TILE / 2, py + 2, 'sparkle', ['#f2e6d0', '#d9a441']);
   }
@@ -1079,6 +1146,8 @@ state.on('journal', (id) => {
       (e.id === id || e.rhyme.with === id),
   );
   if (rhymed && !journalClosing()) toasts.show('✦ a margin note of Nani’s has become legible');
+  const more = littleMoreWord(id);
+  if (more && !journalClosing()) toasts.show(`a name for the little more: ${more}`);
 });
 
 /** Mail raised by a `letter:` effect opens once the conversation ends. The
@@ -2411,6 +2480,12 @@ function updateTalkSeats() {
       player.face(s.dir);
       player.pose = 'sit';
       talkSeat = s;
+      // Whoever said sit turns to see you sat.
+      if (talkingTo) {
+        const [tx, ty] = talkingTo.actor.occupies();
+        talkingTo.actor.face(sx > tx ? 'right' : sx < tx ? 'left' : sy > ty ? 'down' : 'up');
+      }
+      if (CREAKY_SEATS.has(map.object(sx, sy)?.t ?? '')) audio.creak();
       return;
     }
     if (talkSeatTried === s) return;
@@ -2790,7 +2865,8 @@ function tickBajada(toward: (v: number, on: boolean, rateIn: number, rateOut: nu
   seatK = toward(seatK, onSeat && sitTotal > 0.6, 0.9, 1.6);
   if (onSeat && sitTotal > 2.4 && !state.has('bajada.nani')) {
     state.set('bajada.nani');
-    showWhisper(BAJADA_NANI);
+    // Her line rises the way a seat's thoughts do, but in her own words.
+    sitThoughts.show(BAJADA_NANI);
   }
 }
 
@@ -2877,12 +2953,20 @@ function currentPlayerLook() {
 const playerSprite: Sprite = {
   actor: player,
   sheet: makeSheet(currentPlayerLook()),
+  bowSheet: makeBowSheet(currentPlayerLook()),
   rig: 'human',
 };
 
 function refreshPlayerSheet() {
-  playerSprite.sheet = makeSheet(currentPlayerLook());
+  // The charms the road gave ride on the q'epi on the traveler's back.
+  charmKey = charmsWorn(state.flagSet()).join(',');
+  playerSprite.sheet = withCharms(makeSheet(currentPlayerLook()), charmKey ? (charmKey.split(',') as CharmKind[]) : []);
+  playerSprite.bowSheet = makeBowSheet(currentPlayerLook());
 }
+let charmKey = '';
+state.on('changed', () => {
+  if (charmsWorn(state.flagSet()).join(',') !== charmKey) refreshPlayerSheet();
+});
 
 /** ↑↑↓↓←→←→ on the title screen. Some traditions cross all borders. */
 const KONAMI: Dir[] = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right'];
@@ -2914,6 +2998,40 @@ const mounds = DIG_SPOTS.map((spot) => ({
   spot,
   sprite: { actor: new Actor(spot.at[0], spot.at[1], 'down'), sheet: moundSheet, rig: 'animal' } as Sprite,
 }));
+
+/** The papa a dig turns up: held overhead for its line, then up onto the
+ * pirca, where its stone (a dressing on papa.N) keeps it for good. */
+const papaPop = new PapaPop(() => calmFlash(), (i) => {
+  state.set(shelfFlag(i));
+  if (map.id !== 'village') return;
+  audio.plop();
+  const [x, y] = shelfCell(i);
+  renderer.puffAt(x, y);
+});
+let papaClock = 0;
+/** Just over the traveler's head, world px: where a dug papa is held up. */
+function papaHands(): [number, number] {
+  const [px, py] = player.renderPos();
+  return [px + TILE / 2, py - 16];
+}
+/** An undug mound under the traveler's own feet, which the body hides. */
+function moundUnderfoot(): [number, number] | null {
+  const [px, py] = player.occupies();
+  return moundAt(px, py) ? [px, py] : null;
+}
+renderer.setOverlay((ctx, toScreen, scale) =>
+  papaPop.draw(ctx, toScreen, scale, papaHands(), mode === 'play' && !warp ? moundUnderfoot() : null, papaClock, currentPlayerLook().skin),
+);
+function updatePapas(dt: number) {
+  papaClock += dt;
+  papaPop.update(dt, state.talk?.node ?? null, papaHands());
+  // Held up to the camera, the item-get pose: turned to face out.
+  if (papaPop.holding && !player.isMoving && player.dir !== 'down') player.face('down');
+  // Dug before the row was drawn, or a tab closed mid-hop: straight up.
+  for (const i of papasOwed((f) => state.has(f), DIG_SPOTS.map((s) => s.flag), papaPop.inFlight)) {
+    state.set(shelfFlag(i));
+  }
+}
 
 function moundsHere(): Sprite[] {
   if (map.id !== 'village' || !state.has('dig.invite') || state.has('dig.done')) return [];
@@ -3613,6 +3731,8 @@ function updateVillager(v: Villager, dt: number) {
 const IRIS_DUR = 0.3;
 const JOURNEY_OUT = 0.5;
 const JOURNEY_HOLD = 2.6;
+/** When, into the hold, the card's stamp is filed into its passport frame. */
+const JOURNEY_FILE = 1.5;
 const JOURNEY_IN = 0.7;
 
 /** The Route stop that describes arriving at a given map, for journey cards. */
@@ -3626,6 +3746,8 @@ type Warp = {
   phase: 'out' | 'hold' | 'in';
   to: TriggerDef & { type: 'door' };
   style: 'iris' | 'journey';
+  /** The card's stamp has gone into its passport frame. */
+  filed?: boolean;
 };
 let warp: Warp | null = null;
 
@@ -3660,6 +3782,7 @@ function startWarp(trig: TriggerDef & { type: 'door' }) {
       <div>
         <div class="jc-stamp"><div class="jc-name">${dest?.name ?? stop?.name ?? ''}</div></div>
         <div class="jc-hop">${stop?.hop ?? 'onward'}</div>
+        ${journeyStripHtml(stop ? ROUTE.indexOf(stop) : -1, passport(state.flagSet()))}
       </div>`;
   }
 }
@@ -3674,6 +3797,7 @@ function arriveAt(trig: TriggerDef & { type: 'door' }) {
   // A door onto the map you are already on is time passing, not a new place.
   const samePlace = dest === map;
   timePassed = samePlace;
+  papaPop.settle();
   map = dest;
   settleSteps.clear();
   player.placeAt(trig.spawn[0], trig.spawn[1], trig.facing ?? 'down');
@@ -3821,6 +3945,11 @@ function updateWarp(dt: number) {
     }
   } else if (warp.phase === 'hold') {
     fadeEl.style.opacity = '1';
+    // Read, then kept: the stamp shrinks into its frame on the passport strip.
+    if (!warp.filed && warp.t >= JOURNEY_FILE) {
+      warp.filed = true;
+      fileJourneyStamp(journeyEl, calmFlash(), () => audio.stamp());
+    }
     if (warp.t >= JOURNEY_HOLD) {
       journeyEl.classList.remove('show');
       warp = { ...warp, t: 0, phase: 'in' };
@@ -4152,7 +4281,7 @@ function endDialogue() {
     // examine back at the spot where it was set aside (a station).
     const g = pendingGame() ?? (speaker ? null : declinedNearHere());
     if (g) {
-      showHowto(g);
+      offerGame(g);
       return;
     }
   }
@@ -4522,9 +4651,16 @@ const DEFAULT_SIT_LINES = [
   'Nani used to say the best seat is the one you stop looking past.',
 ];
 
-function startSitting(breath = false) {
+/** Seats that take a sitter's weight out loud. */
+const CREAKY_SEATS = new Set(['bench', 'charpai', 'stool']);
+/** Thoughts rise from the sitter's head, in Nani's hand (ui/thoughts.ts). */
+const sitThoughts = new SitThoughts($('hud'), () => calmFlash());
+
+/** `kind`: the seat sat on. `breath` (after the telegram): no seat, sat
+ * down where you stand, and nothing rises for a long while. */
+function startSitting(kind = '', breath = false) {
   sitting = true;
-  // A breath (after the telegram) says nothing for a long while.
+  if (CREAKY_SEATS.has(kind)) audio.creak();
   sitT = breath ? -24 : 0;
   sitTotal = 0;
   sitLineIdx = 0;
@@ -4540,6 +4676,7 @@ function startSitting(breath = false) {
 
 function standUp() {
   sitting = false;
+  sitThoughts.clear();
   player.frozen = false;
   player.pose = 'none';
   audio.setSitting(false);
@@ -4556,8 +4693,84 @@ function updateSitting(dt: number) {
     const lines = SIT_LINES[map.id] ?? DEFAULT_SIT_LINES;
     const line = lines[sitLineIdx % lines.length];
     sitLineIdx++;
-    if (line) toasts.show(line);
+    if (line) sitThoughts.show(line);
   }
+}
+
+/**
+ * The first minute: Rosa calls out from her pot, so the soup is a voice
+ * before it is a place, and the steam column the chip names has someone
+ * at the bottom of it. Up to three calls while she is still a stranger and
+ * the player is free to walk, the first a few seconds after the village
+ * opens; the bubble sits at the frame's edge nearest her until she is in view.
+ */
+const ROSA_CALLS = ['¡Oye! ¡Sopa!', '¡Sopa! It will not wait all day.', '¡Oye! Follow the steam, wawa!'];
+const ROSA_CALL_AT = [2.5, 26, 50];
+const rosaCall = new CallOut($('hud'), () => calmFlash());
+let rosaCallT = 0;
+let rosaCalls = 0;
+function updateRosaCall(dt: number) {
+  const rosa = map.id === 'village' ? villagers.find((v) => v.def.id === 'rosa') : undefined;
+  const free =
+    mode === 'play' && !!rosa && state.has('intro.done') && !state.has('met.rosa') && !textbox.isOpen &&
+    !sitting && !warp && !anyGameOpen() && !journalUI.isOpen && !uiCardOpen() && !pauseMenu.isOpen;
+  if (!free || !rosa) {
+    if (rosaCall.showing && (textbox.isOpen || state.has('met.rosa') || map.id !== 'village')) rosaCall.hide();
+    if (!rosaCall.showing) return;
+  } else {
+    rosaCallT += dt;
+    const due = ROSA_CALL_AT[rosaCalls];
+    if (due !== undefined && rosaCallT >= due) {
+      rosaCall.show('Rosa', ROSA_CALLS[rosaCalls] ?? '¡Sopa!');
+      audio.sayWord('oye sopa', 'Rosa');
+      rosaCalls++;
+    }
+  }
+  if (!rosa || !rosaCall.showing) return;
+  const [rx, ry] = rosa.actor.renderPos();
+  const [sx, sy] = worldToScreen(rx + TILE / 2, ry - FIGURE_HAT);
+  const hud = $('hud').getBoundingClientRect();
+  rosaCall.tick(dt, [sx - hud.left, sy - hud.top]);
+}
+
+/**
+ * Sitting keeps the traveler in the picture: the frame eases across to
+ * center them and down so they sit on its lower third, with the place in
+ * front of them. The walk's lookahead had left them at the edge of a frame
+ * that then zoomed in on the middle. Past a map's edge only as far as the
+ * sitting zoom hides; a map smaller than the view stays centered.
+ */
+let sitFrame: [number, number] = [0, 0];
+function frameSitting(dt: number) {
+  let tx = 0;
+  let ty = 0;
+  if (sitting && mode === 'play') {
+    const [px, py] = player.renderPos();
+    const worldW = map.w * TILE;
+    const worldH = map.h * TILE;
+    const z = 1.15;
+    if (worldW > VIEW_W) {
+      const mx = (VIEW_W * (1 - 1 / z)) / 2;
+      const want = Math.min(worldW - VIEW_W + mx, Math.max(-mx, px + TILE / 2 - VIEW_W / 2));
+      tx = want - camera.x;
+    }
+    if (worldH > VIEW_H) {
+      const my = (VIEW_H * (1 - 1 / z)) / 2;
+      const want = Math.min(worldH - VIEW_H + my, Math.max(-my, py + TILE / 2 - (VIEW_H * 2) / 3));
+      ty = want - camera.y;
+    }
+  }
+  const k = 1 - Math.exp(-dt * 2.6);
+  sitFrame = [sitFrame[0] + (tx - sitFrame[0]) * k, sitFrame[1] + (ty - sitFrame[1]) * k];
+  if (!sitting && Math.abs(sitFrame[0]) < 0.05 && Math.abs(sitFrame[1]) < 0.05) sitFrame = [0, 0];
+  camera.x += sitFrame[0];
+  camera.y += sitFrame[1];
+  // The thoughts ride the sitter's head wherever the frame puts it.
+  if (!sitThoughts.active) return;
+  const [hx, hy] = player.renderPos();
+  const [sx, sy] = worldToScreen(hx + TILE / 2, hy - FIGURE_HAT);
+  const hud = $('hud').getBoundingClientRect();
+  sitThoughts.tick(dt, [sx - hud.left, sy - hud.top]);
 }
 
 /** The person the chip's task is about, re-read twice a second. */
@@ -4646,6 +4859,8 @@ function tryDig(near: boolean): boolean {
     player.face(cell[0] > px ? 'right' : cell[0] < px ? 'left' : cell[1] > py ? 'down' : 'up');
   }
   audio.dig();
+  renderer.puffAt(cell[0], cell[1]);
+  papaPop.start(DIG_SPOTS.indexOf(spot), cell, spot.node);
   startNarration(spot.node);
   return true;
 }
@@ -4710,7 +4925,7 @@ function tryInteract(aimFirst = true): boolean {
   }
   const kind = map.object(fx, fy)?.t ?? map.ground(fx, fy).t;
   if (sitKindsOn(map.id).has(kind)) {
-    startSitting();
+    startSitting(kind);
     return true;
   }
   const arm = EXAMINES[kind]?.find(
@@ -5550,7 +5765,7 @@ function letterAdvance() {
       telegramShow = null;
       audio.setCut(false);
       if (!takeTravel()) {
-        startSitting(true);
+        startSitting('', true);
       }
       return;
     }
@@ -5631,6 +5846,7 @@ const keptBodies: Actor[] = [];
 function update(dt: number) {
   renderer.tick(dt);
   textbox.tick(dt);
+  yes.ceremonies.tick(dt);
   // The pause strip is a real pause: no panel clock runs while it is up.
   tickPanels(panelList, dt, !stripEl.hidden);
   audio.tick(dt);
@@ -5661,7 +5877,7 @@ function update(dt: number) {
   // Sitting pushes in slowly, like settling; dialogue leans in just a little.
   // The last page leans in further, and slowly, on its own clock.
   const zoomT = endZoom() ||
-    (sitting ? 1.15 : celebrateT > 0 ? 1.12 : textbox.isOpen || anyGameOpen() || uiCardOpen() || journalUI.isOpen || pauseMenu.isOpen || albumUI.isOpen ? 1.06 : 1);
+    (yes.ceremonies.bowlUp && !calmFlash() ? 1.14 : sitting ? 1.15 : celebrateT > 0 ? 1.12 : textbox.isOpen || anyGameOpen() || uiCardOpen() || journalUI.isOpen || pauseMenu.isOpen || albumUI.isOpen ? 1.06 : 1);
   stage.setZoomTarget(zoomT);
   // Mirror the stage's zoom easing so pointer math maps screen to world
   // without reaching into the presenter's internals.
@@ -5726,6 +5942,7 @@ function update(dt: number) {
   }
   // The undug mounds glint until they are dug, wherever you stand.
   renderer.setGlints(moundsHere().map((m) => [m.actor.x, m.actor.y]));
+  updatePapas(dt);
   updateSitting(dt);
   updateWarp(dt);
 
@@ -5847,10 +6064,14 @@ function update(dt: number) {
     // Mail from home, read mid-journey.
     if (act || back) letterAdvance();
   } else if (chapterClose.isOpen) {
-    // The chapter-close spread: any affirmative puts it down. Onward.
+    // The chapter-close spread: any affirmative puts it down. Onward. The
+    // arrows reach the postcard, a detour that comes back to this card.
+    if (menuDir) chapterClose.onDir(menuDir);
     if (act || back || pauseKey) {
-      audio.pageFlip();
-      chapterClose.close();
+      if (!(act ? chapterClose.onAction() : chapterClose.onBack())) {
+        audio.pageFlip();
+        chapterClose.close();
+      }
     }
   } else if (!howtoEl.hidden) {
     // The how-to card: begin, or not yet. Either way, no harm done.
@@ -5909,6 +6130,8 @@ function update(dt: number) {
       } else {
         if (menuDir) g.panel.onDir(menuDir);
         if (act && !resting) g.panel.onAction();
+        g.panel.hold?.(!resting && input.actionHeld());
+        g.panel.steer?.(resting ? null : input.heldDir());
       }
     }
   } else if (textbox.isOpen) {
@@ -5928,7 +6151,9 @@ function update(dt: number) {
   } else if (journalUI.isOpen) {
     if (menuDir) {
       journalUI.onDir(menuDir);
-      audio.select();
+      // Left and right turn a page of her book; up and down only point.
+      if (menuDir === 'left' || menuDir === 'right') audio.pageTurn();
+      else audio.select();
     }
     if (back || journalKey || act) {
       journalUI.close();
@@ -5977,7 +6202,7 @@ function update(dt: number) {
         // card offers itself again. Declined lessons are only postponed,
         // and only re-offered back where they were declined.
         const g = pendingGame() ?? declinedNearHere();
-        if (g) showHowto(g);
+        if (g) offerGame(g);
       }
     } else {
       const manual = dev.heldOverride() ?? input.intent();
@@ -6102,6 +6327,8 @@ function update(dt: number) {
     camera.follow(ppx, ppy, map.w, map.h, 1 - endFrameK());
     fitCameraToCrop(ppx, ppy);
     liftForWords(dt);
+    frameSitting(dt);
+    updateRosaCall(dt);
   }
 
   // Remember where we stand; persisted alongside the next save. Mutated in
@@ -6137,6 +6364,7 @@ function update(dt: number) {
       pages: state.pageCount(),
       sitting,
       pose: player.pose,
+      ceremony: yes.ceremonies.snapshot(),
       errand: state.errand,
       npcs: Object.fromEntries(villagersHere().map((v) => [v.def.id, v.actor.occupies()])),
       rhythm: {
@@ -7092,14 +7320,15 @@ $('letter').addEventListener('click', () => {
 });
 onTouchTap($('letter'), () => title.letterOpen, () => letterAdvance());
 
-$('chapterclose').addEventListener('click', () => {
+$('chapterclose').addEventListener('click', (e) => {
   if (touchActive()) return;
-  if (chapterClose.isOpen) {
+  if (chapterClose.isOpen && !chapterClose.onTap(e.target as HTMLElement)) {
     audio.pageFlip();
     chapterClose.close();
   }
 });
-onTouchTap($('chapterclose'), () => chapterClose.isOpen, () => {
+onTouchTap($('chapterclose'), () => chapterClose.isOpen, (t) => {
+  if (chapterClose.onTap(t)) return;
   audio.pageFlip();
   chapterClose.close();
 });
@@ -7169,9 +7398,14 @@ function journalTap(t: HTMLElement, viaTouch: boolean) {
     audio.pageFlip();
     return;
   }
+  const act = t.closest<HTMLElement>('[data-j-act]');
+  if (act) {
+    journalUI.act(act.dataset.jAct ?? '');
+    return;
+  }
   const tab = t.closest('.j-tab');
   if (tab) {
-    if (steerTo(journalRoot, '.j-tab', tab, (d) => journalUI.onDir(d), 'h')) audio.select();
+    if (steerTo(journalRoot, '.j-tab', tab, (d) => journalUI.onDir(d), 'h')) audio.pageTurn();
     return;
   }
   const item = t.closest('.j-item');

@@ -282,6 +282,19 @@ const VOICE_KS: Partial<Record<MusicStyle['voice'], [decay: number, bright: numb
   mandolin: [[0.35, 3400, 1], [0.5, 3400, 1]],
 };
 
+/**
+ * Syllables in a word, near enough for a voice to say it: vowel groups,
+ * counted across any script that writes vowels as letters, one to six.
+ */
+export function syllablesOf(word: string): number {
+  const groups = word
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .match(/[aeiouy]+/g);
+  return Math.max(1, Math.min(6, groups?.length ?? Math.ceil(word.length / 3)));
+}
+
 /** A stable small hash for per-speaker voice identity. */
 function nameHash(s: string): number {
   let h = 2166136261;
@@ -687,6 +700,23 @@ export class AudioBus {
   pageFlip() {
     this.thud(1400, 0.1, 0.05, 'highpass');
   }
+  /** A page turned by hand: louder and longer than pageFlip's tick, a
+   * rustle with a soft landing, for the journal's tabs. */
+  pageTurn() {
+    this.thud(2600, 0.16, 0.09, 'highpass');
+    this.thud(1100, 0.12, 0.05, 'bandpass');
+    this.thud(260, 0.06, 0.04);
+  }
+  /** A rubber stamp coming down on paper: a felt thunk, then the lift. */
+  stamp() {
+    this.thud(150, 0.1, 0.16);
+    this.thud(900, 0.05, 0.05, 'bandpass');
+  }
+  /** Something small and round set down on stone. */
+  plop() {
+    this.thud(320, 0.07, 0.08);
+    this.pluck(880, 0.02, 0.04, 0.05);
+  }
   door() {
     this.thud(300, 0.28, 0.09);
     this.thud(700, 0.14, 0.04, 'highpass');
@@ -921,6 +951,68 @@ export class AudioBus {
     const sc = this.style.scale;
     const picks = [0, 2, Math.min(4, sc.length - 1), sc.length - 1];
     picks.forEach((idx, k) => this.pluck((sc[idx] ?? 440) * (k === 3 ? 2 : 1), k * 0.13, 0.12, 0.9));
+  }
+
+  // ------------------------------------------------------------- the yes
+  //
+  // The small ceremonies (a bowl set down, a word learned, a seat taken)
+  // each have one sound of their own, kept under the stinger's weight.
+
+  /** A clay bowl set down on wood: a dull body and a short ceramic ring. */
+  tok() {
+    this.thud(260, 0.09, 0.1);
+    this.thud(1900, 0.05, 0.05, 'bandpass');
+    this.pluck(1480, 0.005, 0.035, 0.16);
+  }
+
+  /** Wood taking a sitter's weight: a few stick-slip ticks, fading. */
+  creak() {
+    if (!this.ctx) return;
+    const gaps = [0, 0.03, 0.058, 0.09, 0.125];
+    gaps.forEach((g, i) => {
+      window.setTimeout(() => this.thud(640 + i * 40, 0.035, 0.032 * (1 - i * 0.16), 'bandpass'), g * 1000);
+    });
+  }
+
+  /**
+   * One held note in the region's own instrument, the band ducked around it.
+   * Plucked voices let it ring; the flutes and the mandolin's tremolo hold it.
+   */
+  heldNote(seconds = 1.8) {
+    if (!this.ctx) return;
+    const deg = 4;
+    this.sing(this.style.voice, [{ f: this.degFreq(deg), d: seconds, deg }], this.ctx.currentTime + 0.02, 0.15, 1);
+  }
+
+  /**
+   * A word said in the speaker's babble voice: one blip per syllable, the
+   * contour drawn from the region's language, the pitch from the speaker.
+   */
+  sayWord(word: string, who?: string) {
+    if (!this.ctx || !this.master) return;
+    const v = VOICES[this.region] ?? VOICES['andes'];
+    if (!v) return;
+    const n = syllablesOf(word);
+    const personal = who ? ((nameHash(who) % 7) - 3) * 0.9 : 0;
+    const t0 = this.ctx.currentTime + 0.02;
+    for (let i = 0; i < n; i++) {
+      // An arc across the word, leaning the way the language leans.
+      const k = n === 1 ? 0.5 : i / (n - 1);
+      const semi = Math.sin(Math.PI * k) * v.range * 0.5 + v.drift * v.range * (k - 0.5) + personal;
+      const freq = v.base * Math.pow(2, semi / 12);
+      const t = t0 + i * 0.13;
+      const last = i === n - 1;
+      const osc = this.ctx.createOscillator();
+      osc.type = v.wave;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * (last ? 0.93 : 1.03), t + 0.09);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(v.wave === 'sawtooth' ? 0.022 : 0.04, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (last ? 0.16 : 0.1));
+      osc.connect(g).connect(this.sfxGain ?? this.master);
+      osc.start(t);
+      osc.stop(t + 0.2);
+    }
   }
 
   /** Sitting: the band steps back, the air steps forward. */
@@ -1398,6 +1490,12 @@ export class AudioBus {
     const voice = morning && ['guitar', 'koto', 'gayageum', 'oud', 'mandolin', 'marimba'].includes(s.voice)
       ? 'quena'
       : s.voice;
+    this.sing(voice, notes, when, vol, m.length);
+  }
+
+  /** One phrase in a voice: the region's instrument, played as written. */
+  private sing(voice: MusicStyle['voice'], notes: { f: number; d: number; deg: number }[], when: number, vol: number, motifLen: number) {
+    const e8 = this.eighth;
     switch (voice) {
       case 'quena':
         this.flute(notes, when, { vol, vibRate: 5.5, vibDepth: 14, scoop: 0.94, breath: 0.5 });
@@ -1432,7 +1530,7 @@ export class AudioBus {
           t += n.d;
         }
         // One shakuhachi breath per phrase, arriving with the reprise.
-        const mid = when + notes.slice(0, m.length).reduce((a, n) => a + n.d, 0);
+        const mid = when + notes.slice(0, motifLen).reduce((a, n) => a + n.d, 0);
         this.flute([{ f: longest.f, d: Math.max(1.8, e8 * 4) }], mid, {
           vol: vol * 0.6, vibRate: 4, vibDepth: 10, scoop: 1.08, glide: 0.1, breath: 0.7,
         });
@@ -1484,7 +1582,7 @@ export class AudioBus {
         for (const n of notes) {
           this.marimbaNote(n.f, t, vol);
           // The second player, a diatonic third below: son istmeño in two mallets.
-          this.marimbaNote(this.degFreq(n.deg - 2) * octMul, t + 0.008, vol * 0.65);
+          this.marimbaNote(this.degFreq(n.deg - 2) * (n.f / this.degFreq(n.deg)), t + 0.008, vol * 0.65);
           t += n.d;
         }
         break;

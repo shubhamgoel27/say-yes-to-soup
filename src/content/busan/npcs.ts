@@ -520,7 +520,7 @@ export const BUSAN_NODES: NodeMap = {
       { text: 'A bowl lands before your answer does, and little plates crowd in around it. You ordered one thing.' },
       { text: 'You stand your chopsticks in the rice. Mid-sentence, she lays them flat and keeps talking.' },
     ],
-    effects: ['set:c5.met.cook', 'journal:dishes.gukbap', 'journal:customs.banchan'],
+    effects: ['set:c5.met.cook', 'bowl:dishes.gukbap@0', 'journal:dishes.gukbap', 'journal:customs.banchan'],
     choices: [
       { text: 'Ask why she moved your chopsticks', goto: 'c5.cook.sticks' },
       { text: 'Eat quietly and watch the table', goto: 'c5.cook.quiet' },

@@ -192,6 +192,9 @@ function objectAt(x: number, y: number): string {
   // behind the pole, which veiled it and took the village's landmark with it.
   if (x === 10 && y === 26) return 'F';
   if (x === 14 && y === 28) return 'O'; // and her soup olla, steaming, by her corner
+  // The low stool across the pot from her: "Sit, sit" means this one. Low
+  // enough to step onto, so whoever sits is drawn sitting on it.
+  if (x === 13 && y === 28) return 'U';
   // ---------------------------------------------------------- the plaza
   if (x === 21 && y === 15) return 'W'; // the well, the middle of everything
   if (x === 22 && y === 14) return 'C'; // cántaros queued for their turn at it
@@ -328,6 +331,7 @@ export const VILLAGE_MAP: MapData = {
     J: { t: 'loom', solid: true, tall: true },
     O: { t: 'olla', solid: true },
     s: { t: 'wellseat' },
+    U: { t: 'stool' },
   },
   ground,
   objects,

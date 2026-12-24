@@ -4,6 +4,19 @@ import { ROUTE } from '../content/route';
 import { CHAPTERS } from '../content/world';
 import { PHOTOS } from './album';
 import { lastDevice } from './responsive';
+import { ensureCss, fileSlug, fontsReady, saveCanvas } from './keepsave';
+import {
+  POSTCARD_LINES,
+  frontsFor,
+  paintBack,
+  paintFront,
+  paintPostcardPicture,
+  postcardFlag,
+  postcardFor,
+  POSTCARD_WRITTEN,
+  type Written,
+} from './postcards';
+import { stampName } from './passport';
 
 /**
  * The chapter-close spread: when a chapter's story finishes, the journal
@@ -13,6 +26,11 @@ import { lastDevice } from './responsive';
  *
  * The engine owns timing (it waits for the petals) and input (frozen like
  * the letter); this class only builds the spread and holds it open.
+ *
+ * The postcard is a detour from that card and back to it: "Write her a
+ * postcard" sits under Onward, the arrows reach it, and Space on the card
+ * is Onward exactly as it always was. Front, back, stamp; then the same
+ * card again, Onward waiting where it was.
  */
 
 /** Chapter 1 predates the completion table; its flag is the story's own. */
@@ -53,13 +71,41 @@ const esc = (s: string) =>
 const COARSE =
   typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
+/** Where the spread is: the card itself, or a step of the postcard. */
+type Mode = 'close' | 'front' | 'back' | 'done';
+
+/** How long the stamp takes to come down on the card's back, ms. */
+const STAMP_MS = 340;
+
 export class ChapterCloseUI {
   private onClose: (() => void) | null = null;
+  private chapter: ChapterDef | null = null;
+  private hues: string[] = [];
+  private mode: Mode = 'close';
+  /** On the card: 0 is Onward, 1 the postcard. */
+  private sel = 0;
+  private front = 0;
+  private line = 0;
+  /** The stamp's fall, 0..1, while it comes down; null when still. */
+  private stampK: number | null = null;
+  /** The sounds a postcard makes; main wires them to the audio bus. */
+  fx: { select(): void; turn(): void; stamp(): void; shutter(): void } | null = null;
+  /** A card saved as a picture; main says so. */
+  onSaved: ((what: string) => void) | null = null;
 
   constructor(
     private root: HTMLElement,
     private state: GameState,
-  ) {}
+  ) {
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('keydown', (e) => {
+        if (!e.repeat && this.isOpen && e.code === 'KeyD' && this.mode === 'done') {
+          e.preventDefault();
+          this.savePicture();
+        }
+      });
+    }
+  }
 
   get isOpen(): boolean {
     return !this.root.hidden;
@@ -67,7 +113,31 @@ export class ChapterCloseUI {
 
   /** Unfold the spread for a chapter; hues are the chapter's petal colors. */
   open(chapter: ChapterDef, hues: string[], onClose: () => void) {
+    const at = ROUTE.findIndex((s) => s.id === chapter.id);
+    if (!ROUTE[at] || !ROUTE[at + 1]) return; // closingChapter vouched; belt and braces
     this.onClose = onClose;
+    this.chapter = chapter;
+    this.hues = hues;
+    this.mode = 'close';
+    this.sel = 0;
+    this.renderCard();
+    this.root.hidden = false;
+  }
+
+  /** The card written for this chapter, if one is in the q'epi already. */
+  private written(): Written | null {
+    return this.chapter ? postcardFor(this.state.flagSet(), this.chapter.id) : null;
+  }
+
+  /** Whether this chapter has a postcard to write at all. */
+  private writable(): boolean {
+    return !!this.chapter && !!POSTCARD_LINES[this.chapter.id];
+  }
+
+  private renderCard() {
+    const chapter = this.chapter;
+    if (!chapter) return;
+    const hues = this.hues;
     const at = ROUTE.findIndex((s) => s.id === chapter.id);
     const stop = ROUTE[at];
     const next = ROUTE[at + 1];
@@ -111,6 +181,14 @@ export class ChapterCloseUI {
       ? `<div class="cx-nani">${esc(next.nani)}</div>`
       : `<div class="cx-nani empty">(her pencil stops here)</div>`;
 
+    ensureCss('postcard-css', POSTCARD_CSS);
+    const done = this.written();
+    const post = this.writable()
+      ? `<div class="cx-post${this.sel === 1 ? ' sel' : ''}" data-cx="postcard">&#9993; ${done ? 'your postcard, in the q’epi' : 'Write her a postcard'}</div>`
+      : '';
+    const pad = lastDevice() === 'pad';
+    const hint = pad ? 'A or B' : COARSE ? 'tap anywhere' : 'Space, Enter, or Esc';
+    const postHint = this.writable() ? (pad || COARSE ? '' : ' &middot; &#8595; a postcard') : '';
     this.root.innerHTML = `
       <div class="cx-card">
         <div class="cx-kicker">the journal closes a chapter</div>
@@ -122,10 +200,265 @@ export class ChapterCloseUI {
           <div class="cx-next">${esc(next.name)} <span class="cx-hop">&middot; ${esc(next.hop)}</span></div>
           ${note}
         </div>
-        <div class="cx-go">Onward</div>
-        <div class="cx-hint">${lastDevice() === 'pad' ? 'A or B' : COARSE ? 'tap anywhere' : 'Space, Enter, or Esc'}</div>
+        <div class="cx-go${this.sel === 0 ? ' sel' : ''}" data-cx="onward">Onward</div>
+        ${post}
+        <div class="cx-hint">${hint}${postHint}</div>
       </div>`;
-    this.root.hidden = false;
+  }
+
+  // ------------------------------------------------------------ the postcard
+
+  private renderFront() {
+    const chapter = this.chapter;
+    if (!chapter) return;
+    const fronts = frontsFor(chapter.id, (id) => this.state.hasPage(id));
+    const thumbs = fronts
+      .map((f, i) => `<button type="button" class="pc-thumb${i === this.front ? ' sel' : ''}" data-cx="front-${i}" aria-label="${esc(f.label)}"><canvas width="180" height="120"></canvas></button>`)
+      .join('');
+    this.root.innerHTML = `
+      <div class="cx-card pc">
+        <div class="cx-kicker">a postcard home</div>
+        <div class="pc-step">Choose the front: <i>${esc(fronts[this.front]?.label ?? '')}</i></div>
+        <canvas class="pc-big" width="600" height="400"></canvas>
+        <div class="pc-thumbs">${thumbs}</div>
+        <div class="pc-go" data-cx="next">&#9656; turn it over</div>
+        <div class="cx-hint">${this.hintFor('front')}</div>
+      </div>`;
+    const place = stampName(ROUTE.findIndex((s) => s.id === chapter.id));
+    const big = this.root.querySelector<HTMLCanvasElement>('.pc-big')?.getContext('2d');
+    const spec = fronts[this.front];
+    if (big && spec) paintFront(big, spec, place, 0, 0, 600, 400);
+    this.root.querySelectorAll<HTMLCanvasElement>('.pc-thumb canvas').forEach((cv, i) => {
+      const g = cv.getContext('2d');
+      const f = fronts[i];
+      if (g && f) paintFront(g, f, place, 0, 0, 180, 120);
+    });
+  }
+
+  private renderBack() {
+    const chapter = this.chapter;
+    if (!chapter) return;
+    const lines = POSTCARD_LINES[chapter.id] ?? ['', '', ''];
+    const opts = lines
+      .map((l, i) => `<div class="pc-line${i === this.line ? ' sel' : ''}" data-cx="line-${i}">${i === this.line ? '&#9656; ' : ''}${esc(l)}</div>`)
+      .join('');
+    this.root.innerHTML = `
+      <div class="cx-card pc">
+        <div class="cx-kicker">a postcard home</div>
+        <div class="pc-step">One line on the back:</div>
+        <canvas class="pc-big" width="600" height="400"></canvas>
+        <div class="pc-lines">${opts}</div>
+        <div class="pc-go" data-cx="write">&#9656; stamp it and put it in the q&rsquo;epi</div>
+        <div class="cx-hint">${this.hintFor('back')}</div>
+      </div>`;
+    this.paintBackNow();
+  }
+
+  private paintBackNow() {
+    const chapter = this.chapter;
+    const g = this.root.querySelector<HTMLCanvasElement>('.pc-big')?.getContext('2d');
+    if (!chapter || !g) return;
+    const stop = ROUTE.findIndex((s) => s.id === chapter.id);
+    const line = POSTCARD_LINES[chapter.id]?.[this.line] ?? '';
+    g.clearRect(0, 0, 600, 400);
+    paintBack(g, { line, stop, name: this.state.playerName, stamp: this.stampK ?? 0 }, 0, 0, 600, 400);
+  }
+
+  private renderDone() {
+    const chapter = this.chapter;
+    const w = this.written();
+    if (!chapter || !w) return;
+    this.root.innerHTML = `
+      <div class="cx-card pc">
+        <div class="cx-kicker">a postcard home</div>
+        <div class="pc-pair"><canvas class="pc-half f" width="600" height="400"></canvas><canvas class="pc-half b" width="600" height="400"></canvas></div>
+        <div class="pc-step">In the top pocket of the q&rsquo;epi, on top of hers.</div>
+        <button type="button" class="pc-save" data-cx="save">save it as a picture</button>
+        <div class="pc-go" data-cx="back">&#9656; back to the card</div>
+        <div class="cx-hint">${this.hintFor('done')}</div>
+      </div>`;
+    const stop = ROUTE.findIndex((s) => s.id === chapter.id);
+    const fronts = frontsFor(chapter.id, (id) => this.state.hasPage(id));
+    const f = this.root.querySelector<HTMLCanvasElement>('.pc-half.f')?.getContext('2d');
+    const b = this.root.querySelector<HTMLCanvasElement>('.pc-half.b')?.getContext('2d');
+    const spec = fronts[w.front] ?? fronts[0];
+    if (f && spec) paintFront(f, spec, stampName(stop), 0, 0, 600, 400);
+    if (b) paintBack(b, { line: POSTCARD_LINES[chapter.id]?.[w.line] ?? '', stop, name: this.state.playerName, stamp: 1 }, 0, 0, 600, 400);
+  }
+
+  private hintFor(mode: Mode): string {
+    if (lastDevice() === 'pad') {
+      return mode === 'front' ? 'left, right choose &middot; A turn over &middot; B back' : mode === 'back' ? 'up, down choose &middot; A stamp &middot; B back' : 'A back to the card';
+    }
+    if (COARSE) return mode === 'done' ? 'tap to go back to the card' : 'tap to choose';
+    if (mode === 'front') return '&#8592;&#8594; choose a front &middot; Space turn it over &middot; Esc back';
+    if (mode === 'back') return '&#8593;&#8595; choose a line &middot; Space stamp it &middot; Esc back';
+    return 'Space back to the card &middot; D saves a picture';
+  }
+
+  private render() {
+    if (this.mode === 'close') this.renderCard();
+    else if (this.mode === 'front') this.renderFront();
+    else if (this.mode === 'back') this.renderBack();
+    else this.renderDone();
+  }
+
+  private go(mode: Mode) {
+    this.mode = mode;
+    this.fx?.turn();
+    this.render();
+  }
+
+  /** Open the postcard from the card: to the front, or the one written. */
+  private startPostcard() {
+    if (!this.writable()) return;
+    const w = this.written();
+    if (w) {
+      this.go('done');
+      return;
+    }
+    this.front = 0;
+    this.line = 0;
+    this.go('front');
+  }
+
+  /** The stamp comes down; the card is written and goes into the pocket. */
+  private stampIt() {
+    const chapter = this.chapter;
+    if (!chapter || this.stampK !== null || this.written()) return;
+    const finish = () => {
+      this.stampK = null;
+      this.state.set(postcardFlag(chapter.id, this.front, this.line));
+      this.state.set(POSTCARD_WRITTEN);
+      this.mode = 'done';
+      this.render();
+    };
+    const calm =
+      document.body.classList.contains('reduce-motion') ||
+      (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (calm) {
+      this.fx?.stamp();
+      finish();
+      return;
+    }
+    const t0 = performance.now();
+    this.stampK = 0;
+    const tick = () => {
+      if (this.mode !== 'back' || this.stampK === null) return;
+      const k = Math.min(1, (performance.now() - t0) / STAMP_MS);
+      this.stampK = k * k;
+      this.paintBackNow();
+      if (k < 1) requestAnimationFrame(tick);
+      else {
+        this.fx?.stamp();
+        window.setTimeout(finish, 380);
+      }
+    };
+    requestAnimationFrame(tick);
+  }
+
+  private savePicture() {
+    const w = this.written();
+    if (!w) return;
+    void fontsReady().then(() => {
+      const cv = paintPostcardPicture(w, this.state.playerName, (id) => this.state.hasPage(id));
+      if (saveCanvas(cv, `soup-postcard-${w.chapter}-${fileSlug(this.state.playerName)}.png`)) {
+        this.fx?.shutter();
+        this.onSaved?.('the postcard, saved as a picture');
+      }
+    });
+  }
+
+  /** The arrows. On the card they move between Onward and the postcard. */
+  onDir(dir: 'up' | 'down' | 'left' | 'right') {
+    if (this.stampK !== null) return;
+    if (this.mode === 'close') {
+      if (!this.writable()) return;
+      const next = dir === 'down' || dir === 'right' ? 1 : 0;
+      if (next === this.sel) return;
+      this.sel = next;
+      this.fx?.select();
+      this.renderCard();
+    } else if (this.mode === 'front' && (dir === 'left' || dir === 'right')) {
+      this.front = (this.front + (dir === 'right' ? 1 : 2)) % 3;
+      this.fx?.select();
+      this.renderFront();
+    } else if (this.mode === 'back' && (dir === 'up' || dir === 'down')) {
+      this.line = (this.line + (dir === 'down' ? 1 : 2)) % 3;
+      this.fx?.select();
+      this.renderBack();
+    }
+  }
+
+  /** Space or Enter. False means Onward: the engine puts the spread down. */
+  onAction(): boolean {
+    if (this.stampK !== null) return true;
+    if (this.mode === 'close') {
+      if (this.sel === 1) {
+        this.startPostcard();
+        return true;
+      }
+      return false;
+    }
+    if (this.mode === 'front') this.go('back');
+    else if (this.mode === 'back') this.stampIt();
+    else this.leavePostcard();
+    return true;
+  }
+
+  /** Esc or B. On the card it is Onward, as always; in the postcard, back. */
+  onBack(): boolean {
+    if (this.mode === 'close') return false;
+    if (this.stampK !== null) return true;
+    if (this.mode === 'back') this.go('front');
+    else this.leavePostcard();
+    return true;
+  }
+
+  private leavePostcard() {
+    this.sel = 0;
+    this.go('close');
+  }
+
+  /**
+   * A click or a tap. On the card, the postcard line opens the postcard and
+   * anything else is Onward (false), as a tap always was. In the postcard a
+   * tap chooses; a stray tap does nothing rather than end the chapter.
+   */
+  onTap(target: HTMLElement): boolean {
+    const el = target.closest<HTMLElement>('[data-cx]');
+    const what = el?.dataset.cx ?? '';
+    if (this.mode === 'close') {
+      if (what === 'postcard') {
+        this.sel = 1;
+        this.startPostcard();
+        return true;
+      }
+      return false;
+    }
+    if (this.stampK !== null) return true;
+    if (what.startsWith('front-')) {
+      const i = Number(what.slice(6));
+      if (i === this.front) this.go('back');
+      else {
+        this.front = i;
+        this.fx?.select();
+        this.renderFront();
+      }
+    } else if (what.startsWith('line-')) {
+      const i = Number(what.slice(5));
+      if (i === this.line) this.stampIt();
+      else {
+        this.line = i;
+        this.fx?.select();
+        this.renderBack();
+      }
+    } else if (what === 'next') this.go('back');
+    else if (what === 'write') this.stampIt();
+    else if (what === 'save') this.savePicture();
+    else if (what === 'back') this.leavePostcard();
+    else if (this.mode === 'done' && !target.closest('.cx-card')) this.leavePostcard();
+    return true;
   }
 
   /** Put the spread down; the engine's callback lets the world move again. */
@@ -133,8 +466,38 @@ export class ChapterCloseUI {
     if (this.root.hidden) return;
     this.root.hidden = true;
     this.root.innerHTML = '';
+    this.mode = 'close';
+    this.stampK = null;
     const done = this.onClose;
     this.onClose = null;
     done?.();
   }
 }
+
+/** The postcard's styles, carried by the card that uses them. */
+const POSTCARD_CSS = `
+  .cx-go.sel, .cx-post.sel { text-decoration: underline; text-decoration-color: rgba(163,84,47,0.6); text-underline-offset: 4px; }
+  .cx-go:not(.sel)::before { color: transparent; }
+  .cx-post { font-family: var(--hand); font-size: 21px; color: #5d4b35; margin-top: 4px; transform: rotate(0.6deg); }
+  .cx-post.sel { color: var(--ink); }
+  .cx-post.sel::before { content: '\\25B8\\00a0'; color: #a3542f; }
+  .cx-card.pc { width: min(90vw, 460px); padding: 18px 22px 12px; }
+  .pc-step { font-size: var(--fs-13, 13px); font-style: italic; color: #5d4b35; margin: 6px 0 8px; }
+  .pc-big { width: min(100%, 44vh * 1.5, 420px); margin: 0 auto; aspect-ratio: 3 / 2; display: block; border-radius: 2px; box-shadow: 0 3px 10px rgba(30,20,10,0.35); transform: rotate(-0.6deg); }
+  .pc-thumbs { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+  .pc-thumb { padding: 0; border: 2px solid transparent; border-radius: 3px; background: none; cursor: pointer; width: 31%; }
+  .pc-thumb canvas { width: 100%; display: block; }
+  .pc-thumb.sel { border-color: #a3542f; }
+  .pc-lines { display: grid; gap: 4px; margin-top: 10px; text-align: left; }
+  .pc-line { font-family: var(--hand); font-size: 18px; line-height: 1.15; color: #5d4b35; padding: 3px 8px; border-radius: 3px; cursor: pointer; }
+  .pc-line.sel { color: var(--ink); background: rgba(43,33,24,0.08); }
+  .pc-go { font-family: var(--hand); font-size: 21px; margin-top: 10px; cursor: pointer; transform: rotate(-0.6deg); }
+  .pc-pair { display: flex; gap: 10px; align-items: center; }
+  .pc-half { width: 50%; aspect-ratio: 3 / 2; box-shadow: 0 3px 10px rgba(30,20,10,0.35); }
+  .pc-half.f { transform: rotate(-2deg); }
+  .pc-half.b { transform: rotate(1.5deg); }
+  .pc-save {
+    margin-top: 6px; font: italic var(--fs-125, 12.5px) Literata, Georgia, serif; color: #5d4b35;
+    background: rgba(43,33,24,0.06); border: 1.5px solid rgba(43,33,24,0.3); border-radius: 14px; padding: 3px 12px; cursor: pointer;
+  }
+`;
