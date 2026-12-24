@@ -128,7 +128,7 @@ const JOURNAL_FEEL_CSS = `
     to { transform: none; opacity: 1; }
   }
   .j-cover {
-    position: absolute; inset: -2px; z-index: 5; pointer-events: none; border-radius: 4px 6px 6px 4px;
+    position: fixed; z-index: 60; pointer-events: none; box-sizing: border-box; border-radius: 4px 6px 6px 4px;
     background:
       radial-gradient(120% 90% at 30% 20%, rgba(255,230,190,0.16), rgba(0,0,0,0) 60%),
       repeating-linear-gradient(90deg, rgba(0,0,0,0.05) 0 2px, rgba(0,0,0,0) 2px 5px),
@@ -373,10 +373,12 @@ export class JournalUI {
     this.opening = true;
     this.render();
     this.opening = false;
+    this.swingCover();
   }
 
   close() {
     this.root.hidden = true;
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') document.querySelector('.j-cover')?.remove();
   }
 
   onDir(dir: Dir) {
@@ -473,8 +475,7 @@ export class JournalUI {
     // The count is this place's, not the whole book's: "0 / 254" read as a
     // chore. The book's own total is on its cover (see coverHtml).
     const here = chapterCount((id) => this.state.hasPage(id), this.state, this.state.place?.map);
-    const cover = this.opening ? this.coverHtml(found, total) : '';
-    return `${cover}<div class="j-head">
+    return `<div class="j-head">
           <div class="j-name">Nani&rsquo;s Journal</div>
           <div class="j-progress" title="${found} of ${total} pages in the whole book">${threads}${here.place}: ${here.found} of ${here.total} pages</div>
           <button class="j-close" type="button" aria-label="close the journal">&#9998;</button>
@@ -487,10 +488,23 @@ export class JournalUI {
    * the whole book's count on it the way a name is written on a cover. Only
    * where motion is welcome: held still, it would hide the page.
    */
-  private coverHtml(found: number, total: number): string {
-    if (calmNow()) return '';
-    return `<div class="j-cover" aria-hidden="true"><div class="j-cover-name">Nani&rsquo;s Journal</div>
-      <div class="j-cover-count">${found} of ${total} pages</div></div>`;
+  private swingCover() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    document.querySelector('.j-cover')?.remove();
+    if (calmNow() || typeof document.createElement !== 'function') return;
+    const book = this.root.querySelector<HTMLElement>('.j-book');
+    if (!book?.getBoundingClientRect) return;
+    // Laid over the book, outside it: the page under it re-renders on every
+    // key, and a cover inside it was wiped off mid-swing.
+    const r = book.getBoundingClientRect();
+    const found = this.entries.filter((e) => this.state.hasPage(e.id)).length;
+    const cover = document.createElement('div');
+    cover.className = 'j-cover';
+    cover.setAttribute('aria-hidden', 'true');
+    cover.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    cover.innerHTML = `<div class="j-cover-name">Nani&rsquo;s Journal</div><div class="j-cover-count">${found} of ${this.entries.length} pages</div>`;
+    document.body.appendChild(cover);
+    window.setTimeout(() => cover.remove(), 700);
   }
 
   /**
