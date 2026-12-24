@@ -276,7 +276,7 @@ export const SHIONOURA_NODES: NodeMap = {
       { who: 'Hana', text: 'Onigiri. Ferry food, boat food, everything food. Obaachan’s umeboshi fights back a little.' },
       { text: 'She says sumimasen to a porter, to the tea cart, over her change. Three jobs, one word.' },
     ],
-    effects: ['set:c4.hana2', 'journal:dishes.onigiri', 'journal:words.sumimasen'],
+    effects: ['set:c4.hana2', 'bowl:dishes.onigiri@0', 'journal:dishes.onigiri', 'journal:words.sumimasen'],
   },
   'c4.hana.gran': {
     lines: [

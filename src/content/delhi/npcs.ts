@@ -400,7 +400,7 @@ export const DELHI_NODES: NodeMap = {
       { text: 'Bedmi puri and aloo for two, ordered without asking.' },
       { who: 'Bantu', text: 'I told my uncle I would be back abhi, right now. He will see me at lunch. He knows.' },
     ],
-    effects: ['set:c11.nashta', 'journal:dishes.bedmi', 'journal:words.abhi'],
+    effects: ['set:c11.nashta', 'bowl:dishes.bedmi@1', 'journal:dishes.bedmi', 'journal:words.abhi'],
   },
   'c11.bantu.rain': {
     lines: [

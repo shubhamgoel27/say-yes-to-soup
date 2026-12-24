@@ -11,13 +11,16 @@ import { DIR_VEC, Input, type Dir } from './engine/input';
 import { startLoop } from './engine/loop';
 import { Renderer, type Sprite } from './engine/renderer';
 import { GameState, activeSlot, firstBlankSlot, peekSlot, setActiveSlot, type TalkKind } from './engine/state';
-import { PLAYER_LOOK, makeSheet, type Look } from './art/character';
+import { PLAYER_LOOK, makeBowSheet, makeSheet, type Look } from './art/character';
 import { lookFor } from './art/looks';
 import { cellHash } from './art/pix';
 import { GLOW_KINDS, WINDOW_OFFSETS } from './art/sets';
 import { makeMoundSheet } from './art/animals';
 import { Wardrobe } from './art/wardrobe';
 import { Textbox } from './ui/textbox';
+import { wireYes } from './ui/yes';
+import { SitThoughts } from './ui/thoughts';
+import { CallOut } from './ui/call';
 import { JournalUI } from './ui/journal';
 import { Toasts } from './ui/toast';
 import { NamingCard, TitleScreen } from './ui/title';
@@ -454,6 +457,44 @@ const textbox = new Textbox(
     return (named.find((v) => v.def.map === map.id) ?? named[0]!).portrait;
   },
 );
+/** The ceremonies of saying yes: bowls that land, words that lift out (ui/yes.ts). */
+const yes = wireYes({
+  state,
+  textbox,
+  nodes: NODES,
+  page: (id) => JOURNAL_BY_ID.get(id),
+  opener: () => talkingTo?.def.name,
+  layer: $('hud'),
+  textboxEl,
+  audio,
+  bow: () => renderer.bow(player),
+  nod: () => {
+    if (talkingTo) renderer.bounce(talkingTo.actor);
+  },
+  sparkle: () => {
+    const [px, py] = player.renderPos();
+    renderer.burst(px + TILE / 2, py + 2, 'sparkle', ['#f2e6d0', '#d9a441']);
+  },
+  reduceMotion: () => calmFlash(),
+  feet: () => {
+    const [px, py] = player.renderPos();
+    const [sx, sy] = worldToScreen(px + TILE / 2, py + TILE);
+    const hud = $('hud').getBoundingClientRect();
+    return [sx - hud.left, sy - hud.top];
+  },
+  head: () => {
+    const [px, py] = player.renderPos();
+    const [sx, sy] = worldToScreen(px + TILE / 2, py - FIGURE_HAT);
+    const hud = $('hud').getBoundingClientRect();
+    return [sx - hud.left, sy - hud.top];
+  },
+  quill: () => {
+    const b = document.querySelector<HTMLElement>('.vp-b[data-act="journal"]');
+    return b && b.offsetParent !== null ? b.getBoundingClientRect() : null;
+  },
+  yesPrompt: () => keysOrTaps('Space: say yes', 'Tap: say yes'),
+});
+
 /**
  * A second reading arrives already knowing the words, and a task whose only
  * key is a words page would vault the chip whole chapters ahead: Shaji's
@@ -1059,9 +1100,11 @@ state.on('journal', (id) => {
   // toast cut off mid-name; the word goes in quotes and says it is a word.
   const title = entry?.title ?? id;
   const named = entry?.tab === 'words' ? `the word \u201c${title}\u201d` : title;
-  if (!journalClosing()) toasts.show(`✎ a page fills: ${named}`);
-  audio.chime();
-  {
+  // Learned mid-talk, a word or a dish lifts out of the words instead
+  // (ui/yes.ts), and brings its own chime and spark.
+  if (journalClosing() || !textbox.isOpen || !yes.takesPage(id)) {
+    if (!journalClosing()) toasts.show(`✎ a page fills: ${named}`);
+    audio.chime();
     const [px, py] = player.renderPos();
     renderer.burst(px + TILE / 2, py + 2, 'sparkle', ['#f2e6d0', '#d9a441']);
   }
@@ -2402,6 +2445,12 @@ function updateTalkSeats() {
       player.face(s.dir);
       player.pose = 'sit';
       talkSeat = s;
+      // Whoever said sit turns to see you sat.
+      if (talkingTo) {
+        const [tx, ty] = talkingTo.actor.occupies();
+        talkingTo.actor.face(sx > tx ? 'right' : sx < tx ? 'left' : sy > ty ? 'down' : 'up');
+      }
+      if (CREAKY_SEATS.has(map.object(sx, sy)?.t ?? '')) audio.creak();
       return;
     }
     if (talkSeatTried === s) return;
@@ -2835,11 +2884,13 @@ function currentPlayerLook() {
 const playerSprite: Sprite = {
   actor: player,
   sheet: makeSheet(currentPlayerLook()),
+  bowSheet: makeBowSheet(currentPlayerLook()),
   rig: 'human',
 };
 
 function refreshPlayerSheet() {
   playerSprite.sheet = makeSheet(currentPlayerLook());
+  playerSprite.bowSheet = makeBowSheet(currentPlayerLook());
 }
 
 /** ↑↑↓↓←→←→ on the title screen. Some traditions cross all borders. */
@@ -4385,8 +4436,14 @@ const DEFAULT_SIT_LINES = [
   'Nani used to say the best seat is the one you stop looking past.',
 ];
 
-function startSitting() {
+/** Seats that take a sitter's weight out loud. */
+const CREAKY_SEATS = new Set(['bench', 'charpai', 'stool']);
+/** Thoughts rise from the sitter's head, in Nani's hand (ui/thoughts.ts). */
+const sitThoughts = new SitThoughts($('hud'), () => calmFlash());
+
+function startSitting(kind = '') {
   sitting = true;
+  if (CREAKY_SEATS.has(kind)) audio.creak();
   sitT = 0;
   sitTotal = 0;
   sitLineIdx = 0;
@@ -4398,6 +4455,7 @@ function startSitting() {
 
 function standUp() {
   sitting = false;
+  sitThoughts.clear();
   player.frozen = false;
   player.pose = 'none';
   audio.setSitting(false);
@@ -4414,8 +4472,84 @@ function updateSitting(dt: number) {
     const lines = SIT_LINES[map.id] ?? DEFAULT_SIT_LINES;
     const line = lines[sitLineIdx % lines.length];
     sitLineIdx++;
-    if (line) toasts.show(line);
+    if (line) sitThoughts.show(line);
   }
+}
+
+/**
+ * The first minute: Rosa calls out from her pot, so the soup is a voice
+ * before it is a place, and the steam column the chip names has someone
+ * at the bottom of it. Up to three calls while she is still a stranger and
+ * the player is free to walk, the first a few seconds after the village
+ * opens; the bubble sits at the frame's edge nearest her until she is in view.
+ */
+const ROSA_CALLS = ['¡Oye! ¡Sopa!', '¡Sopa! It will not wait all day.', '¡Oye! Follow the steam, wawa!'];
+const ROSA_CALL_AT = [2.5, 26, 50];
+const rosaCall = new CallOut($('hud'), () => calmFlash());
+let rosaCallT = 0;
+let rosaCalls = 0;
+function updateRosaCall(dt: number) {
+  const rosa = map.id === 'village' ? villagers.find((v) => v.def.id === 'rosa') : undefined;
+  const free =
+    mode === 'play' && !!rosa && state.has('intro.done') && !state.has('met.rosa') && !textbox.isOpen &&
+    !sitting && !warp && !anyGameOpen() && !journalUI.isOpen && !uiCardOpen() && !pauseMenu.isOpen;
+  if (!free || !rosa) {
+    if (rosaCall.showing && (textbox.isOpen || state.has('met.rosa') || map.id !== 'village')) rosaCall.hide();
+    if (!rosaCall.showing) return;
+  } else {
+    rosaCallT += dt;
+    const due = ROSA_CALL_AT[rosaCalls];
+    if (due !== undefined && rosaCallT >= due) {
+      rosaCall.show('Rosa', ROSA_CALLS[rosaCalls] ?? '¡Sopa!');
+      audio.sayWord('oye sopa', 'Rosa');
+      rosaCalls++;
+    }
+  }
+  if (!rosa || !rosaCall.showing) return;
+  const [rx, ry] = rosa.actor.renderPos();
+  const [sx, sy] = worldToScreen(rx + TILE / 2, ry - FIGURE_HAT);
+  const hud = $('hud').getBoundingClientRect();
+  rosaCall.tick(dt, [sx - hud.left, sy - hud.top]);
+}
+
+/**
+ * Sitting keeps the traveler in the picture: the frame eases across to
+ * center them and down so they sit on its lower third, with the place in
+ * front of them. The walk's lookahead had left them at the edge of a frame
+ * that then zoomed in on the middle. Past a map's edge only as far as the
+ * sitting zoom hides; a map smaller than the view stays centered.
+ */
+let sitFrame: [number, number] = [0, 0];
+function frameSitting(dt: number) {
+  let tx = 0;
+  let ty = 0;
+  if (sitting && mode === 'play') {
+    const [px, py] = player.renderPos();
+    const worldW = map.w * TILE;
+    const worldH = map.h * TILE;
+    const z = 1.15;
+    if (worldW > VIEW_W) {
+      const mx = (VIEW_W * (1 - 1 / z)) / 2;
+      const want = Math.min(worldW - VIEW_W + mx, Math.max(-mx, px + TILE / 2 - VIEW_W / 2));
+      tx = want - camera.x;
+    }
+    if (worldH > VIEW_H) {
+      const my = (VIEW_H * (1 - 1 / z)) / 2;
+      const want = Math.min(worldH - VIEW_H + my, Math.max(-my, py + TILE / 2 - (VIEW_H * 2) / 3));
+      ty = want - camera.y;
+    }
+  }
+  const k = 1 - Math.exp(-dt * 2.6);
+  sitFrame = [sitFrame[0] + (tx - sitFrame[0]) * k, sitFrame[1] + (ty - sitFrame[1]) * k];
+  if (!sitting && Math.abs(sitFrame[0]) < 0.05 && Math.abs(sitFrame[1]) < 0.05) sitFrame = [0, 0];
+  camera.x += sitFrame[0];
+  camera.y += sitFrame[1];
+  // The thoughts ride the sitter's head wherever the frame puts it.
+  if (!sitThoughts.active) return;
+  const [hx, hy] = player.renderPos();
+  const [sx, sy] = worldToScreen(hx + TILE / 2, hy - FIGURE_HAT);
+  const hud = $('hud').getBoundingClientRect();
+  sitThoughts.tick(dt, [sx - hud.left, sy - hud.top]);
 }
 
 /** The person the chip's task is about, re-read twice a second. */
@@ -4568,7 +4702,7 @@ function tryInteract(aimFirst = true): boolean {
   }
   const kind = map.object(fx, fy)?.t ?? map.ground(fx, fy).t;
   if (sitKindsOn(map.id).has(kind)) {
-    startSitting();
+    startSitting(kind);
     return true;
   }
   const arm = EXAMINES[kind]?.find(
@@ -5447,6 +5581,7 @@ const keptBodies: Actor[] = [];
 function update(dt: number) {
   renderer.tick(dt);
   textbox.tick(dt);
+  yes.ceremonies.tick(dt);
   // The pause strip is a real pause: no panel clock runs while it is up.
   tickPanels(panelList, dt, !stripEl.hidden);
   audio.tick(dt);
@@ -5476,7 +5611,7 @@ function update(dt: number) {
   // Sitting pushes in slowly, like settling; dialogue leans in just a little.
   // The last page leans in further, and slowly, on its own clock.
   const zoomT = endZoom() ||
-    (sitting ? 1.15 : celebrateT > 0 ? 1.12 : textbox.isOpen || anyGameOpen() || uiCardOpen() || journalUI.isOpen || pauseMenu.isOpen || albumUI.isOpen ? 1.06 : 1);
+    (yes.ceremonies.bowlUp && !calmFlash() ? 1.14 : sitting ? 1.15 : celebrateT > 0 ? 1.12 : textbox.isOpen || anyGameOpen() || uiCardOpen() || journalUI.isOpen || pauseMenu.isOpen || albumUI.isOpen ? 1.06 : 1);
   stage.setZoomTarget(zoomT);
   // Mirror the stage's zoom easing so pointer math maps screen to world
   // without reaching into the presenter's internals.
@@ -5917,6 +6052,8 @@ function update(dt: number) {
     camera.follow(ppx, ppy, map.w, map.h, 1 - endFrameK());
     fitCameraToCrop(ppx, ppy);
     liftForWords(dt);
+    frameSitting(dt);
+    updateRosaCall(dt);
   }
 
   // Remember where we stand; persisted alongside the next save. Mutated in
@@ -5952,6 +6089,7 @@ function update(dt: number) {
       pages: state.pageCount(),
       sitting,
       pose: player.pose,
+      ceremony: yes.ceremonies.snapshot(),
       errand: state.errand,
       npcs: Object.fromEntries(villagersHere().map((v) => [v.def.id, v.actor.occupies()])),
       rhythm: {

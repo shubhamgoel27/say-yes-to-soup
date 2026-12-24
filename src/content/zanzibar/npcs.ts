@@ -491,7 +491,7 @@ export const ZANZIBAR_NODES: NodeMap = {
       { text: 'Mandazi arrives with ginger tea that bites back kindly.' },
       { who: 'Bi Amina', text: 'Eat. Then we discuss what the cloth says about you.' },
     ],
-    effects: ['journal:dishes.mandazi', 'journal:dishes.chaitangawizi'],
+    effects: ['bowl:dishes.mandazi@0', 'journal:dishes.mandazi', 'journal:dishes.chaitangawizi'],
     choices: [
       { text: 'Ask why the cloths have writing on them', goto: 'c7.amina.speaks' },
       { text: 'Eat first. Talk after.', goto: 'c7.amina.eatfirst' },
