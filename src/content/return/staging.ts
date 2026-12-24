@@ -53,6 +53,13 @@ export const BLOCKING: Blocking[] = [
   { id: 'justina', when: VERDICT, map: 'village', at: [24, 15], dir: 'left' },
   { id: 'mateo', when: VERDICT, map: 'village', at: [19, 17], dir: 'right' },
   { id: 'aurelio', when: VERDICT, map: 'village', at: [23, 17], dir: 'left' },
+  // "Half the village is round one jug": the ring has an outside too. The
+  // chichería's regulars come up from their stools, and Faustino down off
+  // the pass, a step back from the ring and never above or below
+  // anyone in it.
+  { id: 'saturnino', when: VERDICT, map: 'village', at: [16, 14], dir: 'right' },
+  { id: 'hilaria', when: VERDICT, map: 'village', at: [27, 15], dir: 'left' },
+  { id: 'faustino', when: VERDICT, map: 'village', at: [17, 17], dir: 'right' },
   // Allqu attends, on the outside of the ring by Aurelio, which is where dogs attend from.
   { id: 'allqu', when: VERDICT, map: 'village', at: [25, 17], dir: 'left' },
   // The last page: Aurelio keeps his stool by the well, and Rosa, whose

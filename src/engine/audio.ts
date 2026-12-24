@@ -768,6 +768,48 @@ export class AudioBus {
     this.pluck(sc[i % sc.length] ?? 220, 0, 0.13, 0.45);
   }
 
+  /**
+   * The red thread running ahead: a faint zip of yarn through cloth, a band
+   * of noise sweeping up for as long as the needle runs (seconds).
+   */
+  threadZip(dur: number) {
+    if (!this.ctx || !this.master || !this.sharedNoise) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const d = Math.max(0.2, Math.min(1.6, dur));
+    const src = ctx.createBufferSource();
+    src.buffer = this.sharedNoise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 6;
+    bp.frequency.setValueAtTime(1800, t);
+    bp.frequency.exponentialRampToValueAtTime(4200, t + d);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.022, t + 0.06);
+    g.gain.setValueAtTime(0.022, t + d * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    src.connect(bp).connect(g).connect(this.sfxGain ?? this.master);
+    src.start(t, Math.random() * 1.2, d + 0.05);
+  }
+
+  /** A handful of dry petals let go; `spent` (0..1) thins it as the sack empties. */
+  rustle(spent = 0) {
+    const k = Math.max(0.35, 1 - spent * 0.6);
+    this.thud(3200, 0.12, 0.03 * k, 'highpass');
+    this.thud(1700, 0.08, 0.02 * k, 'bandpass');
+  }
+
+  /** A sheet of paper turned on a desk: the errand rewritten. */
+  paper() {
+    this.thud(2600, 0.09, 0.035, 'highpass');
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    window.setTimeout(() => {
+      if (this.ctx === ctx) this.thud(1500, 0.14, 0.025, 'bandpass');
+    }, 70);
+  }
+
   /** An on-demand melody visit: the region's own motif, right now. */
   phrase() {
     if (!this.ctx) return;
@@ -852,8 +894,27 @@ export class AudioBus {
    */
   private musicLevel(): number {
     return (
-      (this.ducked ? 0.45 : 0.85) * this.mix.music * (this.sitting ? 0.4 : 1) * (this.hearthPrev ? 0.7 : 1)
+      (this.ducked ? 0.45 : 0.85) * this.mix.music * (this.sitting ? 0.4 : 1) * (this.hearthPrev ? 0.7 : 1) * (this.cut ? 0 : 1)
     );
+  }
+
+  /**
+   * The music cut away (the telegram): the band stops at once, mid-phrase,
+   * and comes back slowly when let go. Edge-guarded like the duck.
+   */
+  private cut = false;
+  setCut(on: boolean) {
+    if (on === this.cut) return;
+    this.cut = on;
+    if (!this.musicGain || !this.ctx) return;
+    this.musicGain.gain.setTargetAtTime(this.musicLevel(), this.ctx.currentTime, on ? 0.04 : 3);
+  }
+
+  /** One typebar striking paper tape: a dry click with a little body. */
+  typebar() {
+    const j = 0.9 + Math.random() * 0.2;
+    this.thud(2400 * j, 0.03, 0.05, 'bandpass');
+    this.thud(500 * j, 0.04, 0.03, 'lowpass');
   }
 
   /** Dialogue ducking: the band lowers its voice while someone talks.

@@ -22,8 +22,15 @@ export const DELHI_NPCS: NpcDef[] = [
       hat: '#e8dcc4',
       hatStyle: 'none',
     },
-    // Seated in the evening langar: no lane business from the pangat row.
-    visiting: { 'delhi-langar': 'c11.bantu.langar' },
+    // Seated in the evening langar: no lane business from the pangat row,
+    // except the one errand the thread sends you to him for once the chit
+    // is in hand. The ride is offered from the row; the dusk is no wall.
+    visiting: {
+      'delhi-langar': [
+        { when: { has: ['c11.complete'] }, node: 'c11.bantu.langarRide' },
+        { node: 'c11.bantu.langar' },
+      ],
+    },
     entry: [
       { when: { has: ['c11.complete'] }, node: 'c11.bantu.station' },
       { when: { not: ['c11.met.bantu'] }, node: 'c11.bantu.first' },
@@ -435,6 +442,16 @@ export const DELHI_NODES: NodeMap = {
       { who: 'Bantu', text: 'Same dal for the teacher, the uncle and me. Best restaurant in Delhi, and nobody gets a bill.' },
     ],
   },
+  'c11.bantu.langarRide': {
+    lines: [
+      { text: 'Bantu is on the long dari, plate held out for the dal. He sees the chit in your hand and sits up.' },
+      { who: 'Bantu', text: 'After the dal, chalo! The rickshaw is parked at the gate, eating nothing.' },
+    ],
+    choices: [
+      { text: 'Ride to the station', goto: 'c11.depart' },
+      { text: 'Not yet; finish the dal', goto: 'c11.bantu.stay' },
+    ],
+  },
   'c11.bantu.idle': {
     lines: [
       { who: 'Bantu', text: 'Aur batao! Tell me more. Who fed you extra? That is the news here.' },
@@ -472,7 +489,8 @@ export const DELHI_NODES: NodeMap = {
     ],
     choices: [
       {
-        text: '"In Kerala I learned mathi, enough, said three times. Does that work here?"',
+        // The hands remember Kerala before the mouth does; Kamla names it.
+        text: 'Wave a flat hand over the plate three times, the way the sadya taught you',
         goto: 'c11.kamla.mathi',
         when: { has: ['c6.sadya.done'] },
       },
@@ -482,7 +500,8 @@ export const DELHI_NODES: NodeMap = {
   // The refusal is done, not described: the pat is the player's own move.
   'c11.kamla.mathi': {
     lines: [
-      { who: 'Kamla Chachi', text: 'Mathi! Ha! A licensed refuser. Here the word is pet bhar gaya, stomach full, with the hand flat on it. Show me.' },
+      { who: 'Kamla Chachi', text: 'Mathi, mathi, mathi! Who taught you that, a Kerala auntie? A licensed refuser.' },
+      { who: 'Kamla Chachi', text: 'Here the word is pet bhar gaya, stomach full, with the hand flat on it. Show me.' },
     ],
     choices: [{ text: 'Hand flat on your stomach: "Pet bhar gaya."', goto: 'c11.kamla.jalebi' }],
   },
@@ -1102,7 +1121,7 @@ export const DELHI_NODES: NodeMap = {
     ],
     choices: [
       {
-        text: '"The small green one. It rode down to a jetty I stood on."',
+        text: 'Point at the small green one without smelling it',
         goto: 'c11.sethji.cardamom',
         when: { has: ['c6.complete'] },
       },
@@ -1136,8 +1155,8 @@ export const DELHI_NODES: NodeMap = {
   },
   'c11.sethji.cardamom': {
     lines: [
-      { who: 'Sethji Onkar Nath', text: 'The COAST. Nine generations on this gaddi, and few strangers have known small elaichi from big.' },
-      { who: 'Sethji Onkar Nath', text: 'You stood on its jetty? Then you and this pod are old shipmates.' },
+      { who: 'Sethji Onkar Nath', text: 'No sniff? Nine generations on this gaddi, and few strangers have known small elaichi from big.' },
+      { who: 'Sethji Onkar Nath', text: 'You have stood on a Kerala jetty, I think. Then you and this pod are old shipmates.' },
     ],
     next: 'c11.sethji.chit',
   },

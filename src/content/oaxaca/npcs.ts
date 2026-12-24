@@ -83,7 +83,11 @@ export const OAXACA_NPCS: NpcDef[] = [
     entry: [
       { when: { not: ['met.chela'] }, node: 'c9.chela.first' },
       { when: { has: ['c9.ledger'], not: ['c9.mole.ask'] }, node: 'c9.chela.mole' },
-      { when: { has: ['c9.chiles'], not: ['c9.chiles.done'] }, node: 'c9.chela.chiles' },
+      // One market trip, not two: both things off the lane, then the pot.
+      { when: { has: ['c9.chiles', 'c9.choco'], not: ['c9.choco.done'] }, node: 'c9.chela.both' },
+      { when: { has: ['errand.chela-market'], not: ['c9.choco.done'] }, node: 'c9.chela.half' },
+      // Journals from before the one trip, mid-way down the old chain.
+      { when: { has: ['c9.chiles', 'errand.chela-chiles'], not: ['c9.chiles.done'] }, node: 'c9.chela.chiles' },
       { when: { has: ['c9.choco'], not: ['c9.choco.done'] }, node: 'c9.chela.choco' },
       { when: { has: ['c9.choco.done'], not: ['c9.mole.done'] }, node: 'c9.chela.again' },
       { when: { has: ['c9.mole.done'], not: ['c9.complete'] }, node: 'c9.chela.rest' },
@@ -108,7 +112,10 @@ export const OAXACA_NPCS: NpcDef[] = [
       skirt: '#3c5a50',
     },
     entry: [
+      // Sent by Chela before ever meeting her: the greeting and the chiles in one.
+      { when: { has: ['errand.chela-market'], not: ['c9.chiles', 'met.eugenia'] }, node: 'c9.eugenia.market' },
       { when: { not: ['met.eugenia'] }, node: 'c9.eugenia.first' },
+      { when: { has: ['errand.chela-market'], not: ['c9.chiles'] }, node: 'c9.eugenia.chiles' },
       { when: { has: ['errand.chela-chiles'], not: ['c9.chiles'] }, node: 'c9.eugenia.chiles' },
       { node: 'c9.eugenia.idle' },
     ],
@@ -128,7 +135,9 @@ export const OAXACA_NPCS: NpcDef[] = [
       hatStyle: 'none',
     },
     entry: [
+      { when: { has: ['errand.chela-market'], not: ['c9.choco', 'met.pan'] }, node: 'c9.pan.market' },
       { when: { not: ['met.pan'] }, node: 'c9.pan.first' },
+      { when: { has: ['errand.chela-market'], not: ['c9.choco'] }, node: 'c9.pan.choco' },
       { when: { has: ['errand.chela-choco'], not: ['c9.choco'] }, node: 'c9.pan.choco' },
       { when: { has: ['c9.ledger'], not: ['c9.bread.ask'] }, node: 'c9.pan.bread' },
       { node: 'c9.pan.idle' },
@@ -223,7 +232,13 @@ export const OAXACA_NPCS: NpcDef[] = [
       hatStyle: 'none',
       skirt: '#4a3a4e',
     },
-    entry: [{ node: 'c9.refugio.tonight' }],
+    entry: [
+      // The candle in your hands is for the wall: she points you to it.
+      { when: { has: ['c9.candle'], not: ['c9.candle.set'] }, node: 'c9.vigil.carry' },
+      // Set: sit with her, and the village tells you about your grandmother.
+      { when: { has: ['c9.candle.set'], not: ['c9.vigil.done'] }, node: 'c9.vigil.stories' },
+      { node: 'c9.refugio.tonight' },
+    ],
   },
   // ---- first light at the colectivo corner: the two who fed you see you
   // off. Nobody arranged it; everybody knew. ----
@@ -691,9 +706,28 @@ export const OAXACA_NODES: NodeMap = {
   'c9.chela.mole': {
     lines: [
       { who: 'Abuela Chela', text: 'So you found the line. Then you know this mole negro is three days old and two days from done.' },
-      { who: 'Abuela Chela', text: 'I am short the chiles that matter. Eugenia holds them at her stall. Do not shake the bag; chiles bruise like opinions.' },
+      { who: 'Abuela Chela', text: 'I am short the chiles that matter and the good chocolate. Both are on the lane: Eugenia’s stall, then Tacho. Bring both.' },
+      { who: 'Abuela Chela', text: 'Do not shake the bag. Chiles bruise like opinions.' },
     ],
-    effects: ['set:c9.mole.ask', 'errand:chela-chiles', 'set:errand.chela-chiles'],
+    effects: ['set:c9.mole.ask', 'errand:chela-market', 'set:errand.chela-market'],
+  },
+  'c9.chela.half': {
+    lines: [{ who: 'Abuela Chela', text: 'One of two is a promise, not a mole. The lane has the other.' }],
+  },
+  'c9.chela.both': {
+    lines: [
+      { text: 'You call her name from the gate. Without turning from the comal she answers: ¿Mande?' },
+      { who: 'Abuela Chela', text: 'Mande, we say, not qué. My mother reached for the spoon over qué.' },
+      { text: 'Chiles in one hand, the chocolate disc in the other. She nods once, which from Chela is a parade.' },
+    ],
+    effects: [
+      'journal:words.mande',
+      'errand.done',
+      'clear:errand.chela-market',
+      'set:c9.chiles.done',
+      'set:c9.choco.done',
+    ],
+    next: 'c9.chela.stir',
   },
   'c9.chela.chiles': {
     lines: [
@@ -787,6 +821,14 @@ export const OAXACA_NODES: NodeMap = {
     ],
     effects: ['set:c9.chiles', 'journal:customs.pilon'],
   },
+  'c9.eugenia.market': {
+    lines: [
+      { who: 'Doña Eugenia', text: '¡Pásele, marchanta! For Chela’s mole? Then the chilhuacle I keep under the table. One little valley grows it.' },
+      { text: 'She wraps the dark chiles, then drops a fistful of cacao beans on top without a word.' },
+      { who: 'Doña Eugenia', text: 'The pilón, marchanta. Marchanta is what we call each other. You do not ask, I do not explain.' },
+    ],
+    effects: ['set:met.eugenia', 'journal:words.marchanta', 'set:c9.chiles', 'journal:customs.pilon'],
+  },
   'c9.eugenia.idle': {
     lines: [
       { who: 'Doña Eugenia', text: 'Tomorrow the tianguis is in the next town, and I go where it goes. Today it is my patio.' },
@@ -819,6 +861,14 @@ export const OAXACA_NODES: NodeMap = {
       { text: 'While he wraps it he beats a cup of chocolate de agua to foam for you, water-dark and honest.' },
     ],
     effects: ['set:c9.choco', 'journal:dishes.chocolatedeagua'],
+  },
+  'c9.pan.market': {
+    lines: [
+      { text: 'The panadería breathes heat into the lane. Each loaf cooling by the door wears a small painted face.' },
+      { who: 'Tacho', text: 'For Chela? Then the good disc, stone-ground. The tourist disc is for people who drink with their eyes.' },
+      { text: 'While he wraps it he beats a cup of chocolate de agua to foam for you. The bread, he says, comes ahorita.' },
+    ],
+    effects: ['set:met.pan', 'journal:people.panadero', 'set:c9.choco', 'journal:dishes.chocolatedeagua'],
   },
   'c9.pan.bread': {
     lines: [
@@ -981,11 +1031,44 @@ export const OAXACA_NODES: NodeMap = {
       { text: 'On the south wall, apart from her family’s row, one candle faces out toward the road. Refugio lights a second from it and hands it to you.' },
       { who: 'Doña Refugio', text: 'For Zoila, called Nani by exactly one person. Set it next to mine. Your petals will show her the turn.' },
     ],
+    // The candle is yours to carry: the words close, and the wall is a walk.
+    effects: ['set:c9.candle'],
+  },
+  'c9.vigil.carry': {
+    lines: [{ who: 'Doña Refugio', text: 'Not in my hands, joven. On the wall, beside mine, facing the road.' }],
+  },
+  // Space at the marked place on the south wall (the velaspot examine).
+  'c9.vigil.set': {
+    lines: [
+      { text: 'You set it down beside hers. Two small lights, facing the road.' },
+      { text: 'Behind you the families go quiet for a moment, the way a room does when someone new comes in.' },
+    ],
+    effects: ['set:c9.candle.set'],
+  },
+  // Then the village comes and sits, and each of them has a different her.
+  'c9.vigil.stories': {
+    lines: [
+      { text: 'Elías, Chela and Melitón come down the rows with a blanket between them and sit by the two lights.' },
+      { who: 'Elías', text: 'She borrowed my father’s horse for the Tlacolula market. It came home alone at noon, proud; she walked in at dark, prouder.' },
+      { who: 'Abuela Chela', text: 'I sent her to the river for water. We have one river. She came back from a different one.' },
+      { who: 'Don Melitón', text: 'It rained the day she came, and she refused to dry off. She said the rain was paying her a visit, and it would be rude.' },
+    ],
+    effects: ['set:c9.vigil.told'],
+    choices: [
+      { text: 'Tell them about the kites in Delhi', goto: 'c9.vigil.kites', when: { has: ['c11.complete'] } },
+      { text: 'Listen until the candles are low', goto: 'c9.vigil3' },
+    ],
+  },
+  'c9.vigil.kites': {
+    lines: [
+      { text: 'You tell them about a roof in Delhi: four kites down the wind, and a laugh so loud the neighbors came up to see who was winning.' },
+      { who: 'Doña Refugio', text: 'It was never her. Good. We were afraid she only laughed like that here.' },
+    ],
     next: 'c9.vigil3',
   },
   'c9.vigil3': {
     lines: [
-      { text: 'You set it down. Two small lights, facing the road. Someone starts on your grandmother: a borrowed horse, the wrong river, her refusing to dry off.' },
+      { text: 'Somebody starts another one, and somebody else corrects it, and both versions are kept. The two lights burn down together.' },
       { text: 'You stay until the candles are low. You will never hear it the same twice.' },
     ],
     // The night ends where the chapter does: at first light, at the
@@ -1132,6 +1215,15 @@ export const OAXACA_NODES: NodeMap = {
   },
   'c9.ex.petals1': {
     lines: [{ text: 'A thin line of last year’s petals pressed into the earth. The path remembers being lit.' }],
+  },
+  'c9.ex.velaspot': {
+    lines: [{ text: 'A swept place on the wall’s foot, beside Refugio’s candle, with a ring of petals round it. Kept for a second light.' }],
+  },
+  'c9.ex.petals.yours': {
+    lines: [{ text: 'Your petals, where your hand let them go. Some have already been stepped on; that is what they are for.' }],
+  },
+  'c9.ex.petals.bend': {
+    lines: [{ text: 'Thick where it bends, as you were told. A soul in a hurry could not miss this corner.' }],
   },
   'c9.ex.petals2': {
     lines: [{ text: 'The petal path runs whole from the camposanto gate into the village. Bright enough to follow home from either end.' }],
@@ -1411,6 +1503,21 @@ export const OAXACA_EXAMINES: Record<string, ExamineArm[]> = {
     { when: { has: ['c9.path.task', 'c9.path.sown'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
     { when: { has: ['c9.path.laid'] }, node: 'c9.ex.petals2' },
     { node: 'c9.ex.petals1' },
+  ],
+  // The petals you let go, lying on the lane (walked over, and still there).
+  // The place on the south wall beside Refugio's candle, while yours is in
+  // your hands; once set, it is a veladora like the others.
+  velaspot: [
+    { when: { has: ['c9.candle'], not: ['c9.candle.set'] }, node: 'c9.vigil.set', cue: true },
+    { node: 'c9.ex.velaspot' },
+  ],
+  petalheap: [
+    { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
+    { node: 'c9.ex.petals.yours' },
+  ],
+  petalbend: [
+    { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
+    { node: 'c9.ex.petals.bend' },
   ],
   comal: [
     { map: 'cocina', node: 'c9.ex.comal.cocina' },

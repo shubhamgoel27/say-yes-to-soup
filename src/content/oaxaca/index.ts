@@ -2,7 +2,7 @@ import type { ChapterDef } from '../schema';
 import type { AudioBus } from '../../engine/audio';
 import { OAXACA_EVENTS, OAXACA_EXAMINES, OAXACA_NODES, OAXACA_NPCS } from './npcs';
 import { OAXACA_JOURNAL, OAXACA_TASKS } from './journal';
-import { CAMPOSANTO_MAP, CAMPO_VIGIL_CELLS, COCINA_MAP, OAXACA_MAP } from './map';
+import { CAMPOSANTO_MAP, CAMPO_VIGIL_CELLS, COCINA_MAP, OAXACA_MAP, PETAL_LANE, VIGIL_SPOT } from './map';
 import { RECALL } from './recall';
 import { MolePanel, OfrendaPanel } from '../../ui/games/oaxaca';
 import { handWords } from '../../ui/games/scene';
@@ -18,6 +18,7 @@ export const CHAPTER: ChapterDef = {
   journal: OAXACA_JOURNAL,
   tasks: OAXACA_TASKS,
   errands: [
+    { id: 'chela-market', label: 'Chela’s chiles and chocolate, off the market lane' },
     { id: 'chela-chiles', label: 'Chela’s chiles, held at Eugenia’s stall' },
     { id: 'chela-choco', label: 'The good chocolate disc, from Tacho' },
     { id: 'pan-refugio', label: 'Pan de muerto, warm, for Refugio’s altar' },
@@ -81,6 +82,7 @@ export const CHAPTER: ChapterDef = {
       id: 'oax.telegram',
       from: 'kept fifty years at the back of the ledger',
       typed: true,
+      telegram: true,
       body: [
         'TELEGRAMA URGENTE · OFICINA DE OAXACA · 30 OCTUBRE 1975',
         'PARA: ZOILA · SAN ISIDRO GUELAZANA',
@@ -203,6 +205,22 @@ export const CHAPTER: ChapterDef = {
         y,
         { t: 'veladora', solid: true },
       ]),
+    },
+    {
+      // The lane you walked stays walked: once the costal is empty, the
+      // petals lie where they fell, arch to street, heaped at the bends.
+      // (Not on the camposanto doorway itself, which stays a door.)
+      map: 'oaxaca',
+      when: { has: ['c9.path.laid'] },
+      cells: PETAL_LANE.filter(({ at }) => !OAXACA_MAP.triggers?.some((t) => t.at[0] === at[0] && t.at[1] === at[1])).map(
+        ({ at, bend }): [number, number, { t: string }] => [at[0], at[1], { t: bend ? 'petalbend' : 'petalheap' }],
+      ),
+    },
+    {
+      // Your candle, set in the place kept for it beside Refugio's.
+      map: 'camposanto',
+      when: { has: ['c9.candle.set'] },
+      cells: [[VIGIL_SPOT[0], VIGIL_SPOT[1], { t: 'veladora', solid: true }]],
     },
     {
       map: 'oaxaca',

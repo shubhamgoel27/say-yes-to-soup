@@ -296,8 +296,8 @@ export const SHIONOURA_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c4.arrived'], not: ['letter.read.c4.marisol'] },
-    text: 'A red pillar box stands by the ferry office, and the clerk has been holding mail for a traveler answering your description.',
-    at: ['shionoura', 31, 21],
+    text: 'Mail found its way to Fumi’s house before you did. Someone small and furry is sitting on it, by the window.',
+    at: ['minshuku', 9, 4],
   },
   {
     when: { has: ['c4.omiyage', 'c4.wish.hung', 'c4.kingyo.done'], not: ['c4.complete'] },

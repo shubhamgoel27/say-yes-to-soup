@@ -13,6 +13,8 @@ export const RECALL: RecallManifest = {
   ],
   plants: [
     'c4.arrived', // the crossing's task list hands over once you are ashore
+    'c4.reply.scale', // the line written back to Marisol; her Busan letter answers it
+    'c4.reply.yapa',
     'c4.complete',
     'omiyage.petro', // chosen gifts; chapters 9 and 10 hand them over
     'omiyage.pilar',

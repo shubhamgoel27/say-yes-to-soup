@@ -9,7 +9,7 @@ import { DevBridge } from './engine/devbridge';
 import { TileMap, stepFrom, type TileDef, type TriggerDef } from './engine/grid';
 import { DIR_VEC, Input, type Dir } from './engine/input';
 import { startLoop } from './engine/loop';
-import { Renderer, type Sprite } from './engine/renderer';
+import { Renderer, threadRunTime, type Sprite } from './engine/renderer';
 import { GameState, activeSlot, firstBlankSlot, peekSlot, setActiveSlot, type TalkKind } from './engine/state';
 import { PLAYER_LOOK, makeBowSheet, makeSheet, type Look } from './art/character';
 import { lookFor } from './art/looks';
@@ -23,6 +23,8 @@ import { SitThoughts } from './ui/thoughts';
 import { CallOut } from './ui/call';
 import { JournalUI } from './ui/journal';
 import { Toasts } from './ui/toast';
+import { PrintPop } from './ui/print';
+import { revealTelegram } from './ui/telegram';
 import { NamingCard, TitleScreen } from './ui/title';
 import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
@@ -64,6 +66,8 @@ import { asideFlag } from './content/guide';
 import { cheapestPath } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
 import { aimedAt } from './engine/aim';
+import { PETAL_LANE } from './content/oaxaca/map';
+import { BAJADA_NANI, BAJADA_SEAT, BAJADA_VIEW, bajadaDescent } from './content/dev/labajada';
 import { slideAround } from './engine/slide';
 import { claimPerches } from './engine/perch';
 import { ROUTE } from './content/route';
@@ -427,14 +431,14 @@ renderer.setFires((fireCells[map.id] ?? []).map(([fx, fy]) => [fx, fy]));
 const toasts = new Toasts($('toasts'));
 const errandEl = $('errand');
 trackUiScale();
-const chipFold = new ChipFold(errandEl);
-// On glass the folded chip opens again under a tap (the fold mark says so),
-// and the tap stays on the chip instead of walking you toward it.
+// A rewritten errand turns its paper as the quill writes it in.
+const chipFold = new ChipFold(errandEl, () => audio.paper());
+// The folded chip opens again under a tap or a click (a hover opens it on a
+// desk, in CSS), and the press stays on the chip instead of walking you.
 errandEl.addEventListener('pointerdown', (e) => {
-  if (!isCoarseTouch()) return;
   e.preventDefault();
   e.stopPropagation();
-  chipFold.call();
+  chipFold.open();
 });
 const fadeEl = $('fade');
 /** The dialogue box itself, for the one dip (the vista) that must not dim it. */
@@ -1055,34 +1059,31 @@ function refreshTaskChip() {
  * sit at the top of the frame, and the person just north of the player
  * stands exactly there: on a phone lying down the chip covered Don
  * Aurelio's face on the very first frame. Whoever is near enough to talk
- * to has their head measured against each overlay. The chip, which has to
- * stay readable, moves to the foot of the frame (`face-moved`); the plate
- * and the whispers, which pass, go faint (`over-face`), as does the chip if
- * a face is down there too. Measured a few times a second, and the chip is
- * judged from its home corner (cached), never from where it went, or it
- * would bounce between the two.
+ * to has their head measured against the plate and the whispers, which go
+ * faint (`over-face`). The chip holds its one place, always: it used to
+ * jump to the foot of the frame and back, and a box that moves reads as a
+ * new message. It goes faint instead (`aside`) over anyone's body, and over
+ * the very landmark its own errand names, so the red flag it sends you to
+ * is never hidden behind it; a hover or a tap brings it back to full.
+ * Measured a few times a second.
  */
 const FACE_HUD_MS = 120;
 let faceHudAt = 0;
-let chipHome: DOMRect | null = null;
-let chipHomeText = '';
-window.addEventListener('resize', () => {
-  chipHome = null;
-});
 function faceClearHud(quiet: boolean) {
   const now = performance.now();
   if (now - faceHudAt < FACE_HUD_MS) return;
   faceHudAt = now;
   const toastsEl = $('toasts');
   if (quiet || mode !== 'play') {
-    for (const el of [errandEl, plateEl, toastsEl]) el.classList.remove('over-face');
+    for (const el of [plateEl, toastsEl]) el.classList.remove('over-face');
+    errandEl.classList.remove('aside');
     return;
   }
   const s = viewScale();
   const [px, py] = player.occupies();
   type Box = [number, number, number, number];
   const heads: Box[] = [];
-  // The chip is a standing card, not a passing whisper: it steps aside for
+  // The chip is a standing card, not a passing whisper: it makes way for
   // anyone it would cover, head to feet, near the player or not (Carmen at
   // her loom sat under it, eleven tiles off), and for the player too when a
   // map edge pins them into the corner.
@@ -1104,11 +1105,28 @@ function faceClearHud(quiet: boolean) {
     const [l, t] = worldToScreen(rx + 2, ry - 14);
     heads.push([l, t, l + (TILE - 4) * s, t + 16 * s]);
   }
+  // Where the errand points, and the ground around it its sentence would
+  // name (the house with the red flag beside Rosa): a few tiles each side,
+  // and up the height of a roof.
+  const marks: Box[] = [];
+  const top = journalUI.activeTaskDefs()[0];
+  if (top) {
+    const at = atFor(top, state);
+    let cell: [number, number] | null = at && at[0] === map.id ? [at[1], at[2]] : null;
+    if (!cell) {
+      const lead = taskLead();
+      const v = lead ? villagersHere().find((n) => n.def.id === lead) : undefined;
+      if (v) cell = v.actor.occupies();
+    }
+    if (cell) {
+      const [l, t] = worldToScreen((cell[0] - 2) * TILE, (cell[1] - 4) * TILE);
+      marks.push([l, t, l + 5 * TILE * s, t + 6 * TILE * s]);
+    }
+  }
   const over = (boxes: Box[], r: DOMRect) =>
     r.width > 0 && boxes.some(([l, t, rr, b]) => r.left < rr && r.right > l && r.top < b && r.bottom > t);
   // A body counts when a real piece of it is under the chip, not a pair of
-  // feet peeking in at the frame's top edge: that sent the chip to the foot
-  // of the screen for someone standing off-frame.
+  // feet peeking in at the frame's top edge.
   const BITE = 12;
   const hits = (r: DOMRect) =>
     r.width > 0 &&
@@ -1116,25 +1134,8 @@ function faceClearHud(quiet: boolean) {
       ([l, t, rr, b]) => Math.min(r.right, rr) - Math.max(r.left, l) >= BITE && Math.min(r.bottom, b) - Math.max(r.top, t) >= BITE,
     );
   for (const el of [plateEl, toastsEl]) el.classList.toggle('over-face', over(heads, el.getBoundingClientRect()));
-  // The chip is measured at home whenever it is home, so a new thread (a
-  // new height) or a turned phone is judged from the corner it holds.
-  const moved = errandEl.classList.contains('face-moved');
-  const text = errandEl.textContent ?? '';
-  if (moved && (text !== chipHomeText || !chipHome)) {
-    // Away when the thread changed or the window turned: come home first.
-    errandEl.classList.remove('face-moved', 'over-face');
-    chipHome = null;
-    return;
-  }
-  if (!moved) {
-    chipHome = errandEl.getBoundingClientRect();
-    chipHomeText = text;
-  }
-  const away = !!chipHome && hits(chipHome);
-  errandEl.classList.toggle('face-moved', away);
-  // Moved, it goes faint only over a face: a pair of feet under the foot of
-  // the frame is no reason to stop being readable.
-  errandEl.classList.toggle('over-face', away && moved && over(heads, errandEl.getBoundingClientRect()));
+  const chip = errandEl.getBoundingClientRect();
+  errandEl.classList.toggle('aside', hits(chip) || over(marks, chip));
 }
 
 /** Journal announcements: the pen and the margin-note spark. */
@@ -1377,6 +1378,14 @@ const villagers: Villager[] = NPCS.map((def) => {
 for (const v of villagers) if (v.def.sits) v.actor.pose = 'sit';
 
 const dog = villagers.find((v) => v.def.id === 'allqu');
+/**
+ * People talked to since the player came onto this map. The dog answers a
+ * press only when nobody else is there to, or when that somebody has
+ * already had their say this visit: in Delhi three presses at Bantu went
+ * "You pet the dog. The tail concurs." Only the first one was funny.
+ */
+const talkedHere = new Set<string>();
+
 const paca = villagers.find((v) => v.def.id === 'paca');
 
 // ---------------------------------------------------------------- village rhythm
@@ -2818,6 +2827,7 @@ function updateShots(dt: number) {
   ringK = toward(ringK, map.id === 'village' && textbox.isOpen && /^c10\.(verdict|her\.)/.test(node), 1.4, 1.2);
   const laying = map.id === 'east-road' && node === 'c10.apacheta.lay';
   passK = toward(passK, laying && line >= STONE_LINE, 1.1, 1.0);
+  tickBajada(toward);
 
   // The vista runs while its line is up, and lets go the moment it is not.
   const onLine = laying && line === VISTA_LINE;
@@ -2861,9 +2871,38 @@ function updateShots(dt: number) {
   }
 }
 
+/**
+ * La Bajada, the descent between the Andes and the Pacific: the light and
+ * the band change on the way down (the coast's garúa laid over the puna's
+ * dust by how far down you are, the tune handed to the coast's region at
+ * the halfway seat), and sitting on the stone seat there the camera looks
+ * down to the first strip of sea while Nani says, once, what she did here.
+ */
+let seatK = 0;
+const SEAT_VIEW_PX: [number, number] = [BAJADA_VIEW[0] * TILE, BAJADA_VIEW[1] * TILE];
+function tickBajada(toward: (v: number, on: boolean, rateIn: number, rateOut: number) => number) {
+  const here = map.id === 'la-bajada';
+  const k = here ? bajadaDescent(player.renderPos()[1] / TILE) : 0;
+  renderer.setMoodBlend(here ? moodFor('la-caleta') : null, k * 0.85);
+  if (here) audio.setRegion(regionFor(k >= 0.5 ? 'la-caleta' : 'la-bajada'));
+  const [px, py] = player.occupies();
+  const onSeat =
+    here && sitting && Math.abs(px - BAJADA_SEAT[0]) + Math.abs(py - BAJADA_SEAT[1]) === 1;
+  seatK = toward(seatK, onSeat && sitTotal > 0.6, 0.9, 1.6);
+  if (onSeat && sitTotal > 2.4 && !state.has('bajada.nani')) {
+    state.set('bajada.nani');
+    // Her line rises the way a seat's thoughts do, but in her own words.
+    sitThoughts.show(BAJADA_NANI);
+  }
+}
+
 /** Where the ending points the camera, blended in from the player's own frame. */
 function endFocus(px: number, py: number): [number, number] {
   let [x, y] = lampFocus(px, py);
+  if (seatK > 0) {
+    x += (SEAT_VIEW_PX[0] - x) * seatK;
+    y += (SEAT_VIEW_PX[1] - y) * seatK;
+  }
   if (ringK > 0) {
     x += (RING_FOCUS[0] - x) * ringK;
     y += (RING_FOCUS[1] - y) * ringK;
@@ -2879,7 +2918,7 @@ function endFocus(px: number, py: number): [number, number] {
 
 /** How much of the frame the ending composes (the walk lookahead stands down by as much). */
 function endFrameK(): number {
-  return Math.max(frameK, ringK, passK);
+  return Math.max(frameK, ringK, passK, seatK);
 }
 
 /** The ending's zoom, or 0 when the camera is its own. */
@@ -2910,6 +2949,10 @@ function petalStep(x: number, y: number) {
   if (!PETAL_SOWN.has(k)) {
     PETAL_SOWN.add(k);
     renderer.burst(x * TILE + TILE / 2, y * TILE + TILE / 2, 'petal', PETALS['oaxaca'] ?? ['#e8862f']);
+    // They stay where they fall, heaped at the bends, with a dry rustle.
+    const cell = PETAL_LANE.find((c) => c.at[0] === x && c.at[1] === y);
+    if (cell && !map.object(x, y) && !map.triggerAt(x, y)) map.setObject(x, y, { t: cell.bend ? 'petalbend' : 'petalheap' });
+    audio.rustle(PETAL_SOWN.size / PETAL_ENOUGH);
     if (!state.has('c9.path.sown')) state.set('c9.path.sown');
   }
   const done = PETAL_SOWN.size >= PETAL_ENOUGH || (PETAL_SOWN.size >= PETAL_ENOUGH / 2 && y >= PETAL_BEND_Y);
@@ -3498,6 +3541,32 @@ function updateVillager(v: Villager, dt: number) {
     const dy = player.y - v.actor.y;
     const dist = Math.abs(dx) + Math.abs(dy);
     let intent: Dir | null = null;
+    // Stopped beside someone, the player is about to talk: the dog steps
+    // off their feet and out of the cell the player faces, and waits a
+    // tile or two off instead of pressing back in.
+    const company = player.isMoving ? null : personBesidePlayer();
+    if (company) {
+      const [cx, cy] = company.actor.occupies();
+      const [fx, fy] = player.facingCell();
+      const inTheWay = (x: number, y: number) => Math.abs(x - cx) + Math.abs(y - cy) <= 1 || (x === fx && y === fy);
+      const [ax, ay] = v.actor.occupies();
+      if (!v.actor.isMoving && inTheWay(ax, ay)) {
+        const blocked = blockedFor(v.actor);
+        const steps: [Dir, number, number][] = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
+        const out = steps.find(([, sx, sy]) => {
+          const nx = ax + sx;
+          const ny = ay + sy;
+          return !blocked(nx, ny) && !inTheWay(nx, ny) && (nx !== player.x || ny !== player.y) &&
+            Math.abs(nx - player.x) + Math.abs(ny - player.y) <= 3;
+        });
+        intent = out?.[0] ?? null;
+      } else if (dist > 3) {
+        intent = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      }
+      const [px, py] = player.occupies();
+      v.actor.update(dt, { intent, blocked: (x, y) => map.solid(x, y) || (x === px && y === py) || inTheWay(x, y) });
+      return;
+    }
     if (dist > 1) {
       intent =
         Math.abs(dx) >= Math.abs(dy)
@@ -3639,7 +3708,7 @@ function updateVillager(v: Villager, dt: number) {
   // step they are on and waits there, the way a person does when hailed.
   // So does the person the red thread was just laid to, so its end still
   // finds them beside it (Mr. Gong drifted to the diagonal, by a crate).
-  const threadHeld = v === threadAim && performance.now() - threadShownAt < THREAD_HOLD_MS;
+  const threadHeld = v === threadAim && (renderer.threadOut || performance.now() - threadShownAt < THREAD_HOLD_MS);
   // And so does the person the open task is about, while the player is in
   // sight of them: Rosa is ladling soup, not touring the square, and a click
   // aimed at her used to land on the grass she had just left.
@@ -3802,6 +3871,7 @@ function arriveAt(trig: TriggerDef & { type: 'door' }) {
   camera.resetLead();
   // The thread stays on the floor it was laid on; a door winds it back in.
   renderer.clearThread();
+  if (!samePlace) talkedHere.clear();
   const [px, py] = player.renderPos();
   camera.follow(px, py, map.w, map.h);
   state.place = { map: map.id, x: player.x, y: player.y, dir: player.dir };
@@ -4010,12 +4080,53 @@ function takeTravel(): boolean {
   startWarp({ at: [player.x, player.y], type: 'door', to: d.map, spawn, facing });
   return true;
 }
+/**
+ * The person the dog is standing in front of: whoever is on the next cell
+ * past it, along the way the player faces, or else beside the player (the
+ * thread's person, the errand's lead, then anyone). Null when the dog is
+ * the only one there, or the person has already been talked to this visit.
+ */
+/** Someone (not the dog, not a llama) standing still right beside the player. */
+function personBesidePlayer(): Villager | null {
+  const [px, py] = player.occupies();
+  return (
+    villagersHere().find((n) => {
+      if (n === dog || n.def.sprite || n.fade <= 0.02 || n.actor.isMoving) return false;
+      const [ox, oy] = n.actor.occupies();
+      return Math.abs(ox - px) + Math.abs(oy - py) === 1;
+    }) ?? null
+  );
+}
+
+function personPastDog(): Villager | null {
+  const [px, py] = player.occupies();
+  const [fx, fy] = player.facingCell();
+  const beyond: [number, number] = [fx + (fx - px), fy + (fy - py)];
+  const people = villagersHere().filter((n) => n !== dog && !n.def.sprite && n.fade > 0.02 && !talkedHere.has(n.def.id));
+  const at = (c: [number, number]) =>
+    people.find((n) => {
+      const [ox, oy] = n.actor.occupies();
+      return ox === c[0] && oy === c[1];
+    });
+  const past = at(beyond);
+  if (past) return past;
+  const beside = people.filter((n) => {
+    const [ox, oy] = n.actor.occupies();
+    return Math.abs(ox - px) + Math.abs(oy - py) === 1;
+  });
+  return beside.find((n) => n === threadAim) ?? beside.find((n) => n.def.id === taskLead()) ?? beside[0] ?? null;
+}
+
 /** Session pet counter for the dog. Resets on reload; affection does not. */
 let pets = 0;
 /** Sloshes taken while carrying Teófilo's caporal. */
 let sloshes = 0;
 /** White camera-flash timer, in seconds remaining. */
 let flashT = 0;
+/** Chasca's fresh print, shown once per photograph, after the flash. */
+const printPop = new PrintPop($('hud'));
+/** Prints already earned at boot are old news; only a new frame pops. */
+const printsShown = new Set(PHOTOS.filter((p) => state.has(p.flag)).map((p) => p.flag));
 /** Either reduced-motion signal: the in-game calm toggle or the OS setting. */
 const calmFlash = () =>
   document.body.classList.contains('reduce-motion') ||
@@ -4213,6 +4324,12 @@ function endDialogue() {
     state.clearFlag('photo.flash');
     flashT = calmFlash() ? 0.25 : 0.5;
     audio.shutter();
+    // The frame she just caught, as a print that tucks into the journal.
+    const fresh = PHOTOS.find((p) => state.has(p.flag) && !printsShown.has(p.flag));
+    if (fresh) {
+      printsShown.add(fresh.flag);
+      printPop.show(fresh, calmFlash());
+    }
   }
   if (state.has('carry.chicha') && sloshes === 0 && !state.has('chicha.hinted')) {
     state.set('chicha.hinted');
@@ -4283,11 +4400,22 @@ function openPendingLetter(): boolean {
   if (!pendingLetter) return false;
   const def = pickLetter(LETTERS, pendingLetter, (w) => state.check(w));
   openLetterId = pendingLetter;
+  letterReply = def?.reply ?? null;
   pendingLetter = null;
   if (def) {
     player.frozen = true;
     audio.pageFlip();
-    title.showLetter({ from: def.from, body: def.body, typed: def.typed });
+    title.showLetter({ from: def.from, body: def.body, typed: def.typed, telegram: def.telegram });
+    if (def.telegram) {
+      // No band under this one; the strips arrive a word at a time.
+      audio.setCut(true);
+      telegramShow = revealTelegram(
+        $('letter'),
+        () => audio.typebar(),
+        calmFlash(),
+        keysOrTaps('press Space', 'tap to put it down'),
+      );
+    }
     return true;
   }
   openLetterId = null;
@@ -4406,8 +4534,18 @@ function startNpcDialogue(v: Villager) {
     return;
   }
 
+  if (v !== dog) talkedHere.add(v.def.id);
+  // Asked past the dog, the person turns to you wherever you stand beside them.
+  {
+    const [ox, oy] = v.actor.occupies();
+    const [px, py] = player.occupies();
+    if (Math.abs(ox - px) + Math.abs(oy - py) === 1) player.face(ox > px ? 'right' : ox < px ? 'left' : oy > py ? 'down' : 'up');
+  }
   const away = v.def.visiting?.[v.def.map];
-  const entry = away ? { node: away } : v.def.entry.find((e) => state.check(e.when));
+  const entry =
+    typeof away === 'string'
+      ? { node: away }
+      : (away ?? v.def.entry).find((e) => state.check(e.when));
   if (!entry) return;
   // Back to whoever offered a declined card: it may come back after this.
   forgiveDeclinesBy(v.def.id);
@@ -4553,16 +4691,22 @@ const CREAKY_SEATS = new Set(['bench', 'charpai', 'stool']);
 /** Thoughts rise from the sitter's head, in Nani's hand (ui/thoughts.ts). */
 const sitThoughts = new SitThoughts($('hud'), () => calmFlash());
 
-function startSitting(kind = '') {
+/** `kind`: the seat sat on. `breath` (after the telegram): no seat, sat
+ * down where you stand, and nothing rises for a long while. */
+function startSitting(kind = '', breath = false) {
   sitting = true;
   if (CREAKY_SEATS.has(kind)) audio.creak();
-  sitT = 0;
+  sitT = breath ? -24 : 0;
   sitTotal = 0;
   sitLineIdx = 0;
   player.frozen = true;
   player.pose = 'sit';
   audio.setSitting(true);
-  toasts.show(keysOrTaps('you sit. (any key to rise)', 'you sit. (tap anywhere to rise)'));
+  toasts.show(
+    breath
+      ? keysOrTaps('you sit down where you are. (any key to rise)', 'you sit down where you are. (tap to rise)')
+      : keysOrTaps('you sit. (any key to rise)', 'you sit. (tap anywhere to rise)'),
+  );
 }
 
 function standUp() {
@@ -4779,7 +4923,7 @@ function tryInteract(aimFirst = true): boolean {
   });
   if (v) {
     if (v === threadAim) threadAim = null;
-    startNpcDialogue(v);
+    startNpcDialogue(v === dog ? (personPastDog() ?? v) : v);
     return true;
   }
   const aside = steppedAsideFrom(fx, fy);
@@ -4860,16 +5004,14 @@ function settleBesideProp(fx: number, fy: number) {
 // ---------------------------------------------------------------- nani's red thread
 //
 // The band Carmen ties in chapter one carries the same red thread Zoila
-// sewed into the journal's spine. Ask it (N) and it unspools from your feet
-// a short way along the ground toward where the story continues, sways once
-// like settling yarn, and fades. Her hand pointing, not a quest arrow: when
-// nothing resolves, the thread simply rests, because a wrong thread would be
-// worse than none.
+// sewed into the journal's spine. Ask it (N) and a needle runs it out from
+// your feet along the ground, the whole way to where the story continues
+// (or to the door that leads there), and it stays down while you follow it,
+// fading behind your heels. It used to lay seven tiles and stop, and a road
+// took ten asks. Her hand pointing, not a quest arrow: when nothing
+// resolves, the thread simply rests, because a wrong thread would be worse
+// than none.
 
-/** How far the thread unspools, in tiles of actual walking. */
-const THREAD_MAX_TILES = 7;
-/** ...unless the end is no further than this: then it goes all the way. */
-const THREAD_REACH_TILES = 12;
 /** The resting whisper may repeat at most this often, in ms. */
 const THREAD_TOAST_COOLDOWN = 60000;
 /** The band's glint: an invitation to press N, never a spoiler. Seconds;
@@ -5072,8 +5214,8 @@ function threadTargetFor(
 }
 
 /**
- * The walk path the thread would lie along, from `from` toward the first
- * open task that resolves, capped at THREAD_MAX_TILES. Walkable ground only,
+ * The walk path the thread would lie along, from `from` to the first open
+ * task that resolves, the whole way. Walkable ground only,
  * bodies ignored: the thread is yarn on the floor, not a route around
  * whoever is passing. A task with nowhere to point hands the thread to the
  * next one down; only when none resolves does the thread rest.
@@ -5091,24 +5233,10 @@ function threadPathFrom(
     if (!path && !aim.adjacent) path = pathBeside(from, aim.cell);
     if (!path) continue;
     path = straightenThread(from, path);
-    // Close enough to arrive, it arrives: a thread that stops four tiles
-    // short of the karaoke reads as pointing at the empty floor it stops on.
-    const reaches = path.length <= THREAD_REACH_TILES;
-    // Running out on the way, it runs out on bare floor: an end lying on a
-    // tuft or a hose reads as pointing at the tuft. Back off a step or two.
-    let n = reaches ? path.length : THREAD_MAX_TILES;
-    if (!reaches) {
-      for (let k = n; k >= Math.max(1, n - 3); k--) {
-        const c = path[k - 1]!;
-        if (!dressedCell(c[0], c[1])) {
-          n = k;
-          break;
-        }
-      }
-    }
+    // The whole way, always: it arrives at the person, the thing, or the door.
     return {
-      tiles: [from, ...path.slice(0, n)],
-      loop: reaches ? aim.cell : null,
+      tiles: [from, ...path],
+      loop: aim.cell,
       task,
       // Where the person it leads to stands (a thing or a door: null).
       person: aim.adjacent && villagersHere().some((v) => v.actor.occupies().join() === aim.cell.join()) ? aim.cell : null,
@@ -5143,7 +5271,19 @@ function summonThread(from: [number, number] = player.occupies()): boolean {
     }
     return false;
   }
-  renderer.showThread(found.tiles, found.loop);
+  layThread(found);
+  // One soft note from Carmen's loom, the terracotta string, same as the
+  // band; then the yarn's faint zip for as long as the needle runs.
+  audio.weaveNote(0);
+  if (!calmFlash()) audio.threadZip(threadRunTime(renderer.threadLength));
+  queueWhisper();
+  return true;
+}
+
+/** Put a resolved thread on the ground and remember what it points at.
+ * `instant`: laid again for someone who moved, with no needle run. */
+function layThread(found: NonNullable<ReturnType<typeof threadPathFrom>>, instant = false) {
+  renderer.showThread(found.tiles, found.loop, instant);
   // Remember who the thread leads to: at its end, Space greets them
   // before any crate or bicycle that happens to be in front of you.
   const loop = found.person;
@@ -5154,10 +5294,8 @@ function summonThread(from: [number, number] = player.occupies()): boolean {
       }) ?? null)
     : null;
   threadAimMap = map.id;
-  // One soft note from Carmen's loom: the terracotta string, same as the band.
-  audio.weaveNote(0);
   threadShownAt = performance.now();
-  const end = found.tiles[found.tiles.length - 1] ?? from;
+  const end = found.tiles[found.tiles.length - 1] ?? found.tiles[0]!;
   threadLast = {
     task: found.task.text,
     end,
@@ -5166,8 +5304,33 @@ function summonThread(from: [number, number] = player.occupies()): boolean {
     tiles: found.tiles,
     under: found.tiles.filter(([x, y]) => renderer.overhung(map)[y * map.w + x] === 1).length,
   };
-  queueWhisper();
-  return true;
+}
+
+/**
+ * While the yarn is down, it follows the player's feet (the walked part
+ * fades) and stays honest about its end: if the person it loops has moved
+ * on (a wanderer, or Bantu leaving the langar for the night), it is laid
+ * again from where you stand to wherever the errand now is, or let go when
+ * nothing resolves. It once kept looping an empty seat.
+ */
+let threadCheckT = 0;
+function tendThread(dt: number) {
+  if (!renderer.threadOut) return;
+  const [rx, ry] = player.renderPos();
+  renderer.followThread(rx, ry, dt);
+  threadCheckT -= dt;
+  if (threadCheckT > 0 || !threadLast?.loop || threadAimMap !== map.id) return;
+  threadCheckT = 0.4;
+  const aimV = threadAim;
+  const loop = threadLast.loop;
+  if (!aimV) return;
+  const here = villagersHere().includes(aimV) && aimV.fade > 0.02;
+  const [ox, oy] = aimV.actor.occupies();
+  if (here && Math.abs(ox - loop[0]) + Math.abs(oy - loop[1]) <= 1) return;
+  if (here && aimV.actor.isMoving) return;
+  const found = threadPathFrom(player.occupies());
+  if (found) layThread(found, true);
+  else renderer.clearThread();
 }
 
 /** The engine half of ask-a-villager: the same thread, from their feet. */
@@ -5615,6 +5778,8 @@ function letterAdvance() {
     title.hideLetter();
     beginPlay(true);
   } else if (title.letterOpen) {
+    // Space while the strips are still coming lays them all down at once.
+    if (telegramShow?.finish()) return;
     audio.confirm();
     title.hideLetter();
     if (openLetterId) {
@@ -5622,9 +5787,30 @@ function letterAdvance() {
       openLetterId = null;
     }
     player.frozen = false;
+    // One line written back, chosen once the letter is down.
+    if (letterReply && !pendingTravel) {
+      const node = letterReply;
+      letterReply = null;
+      startNarration(node);
+      return;
+    }
+    if (telegramShow) {
+      // After it, nothing prompts: you sit where you stand, the music comes
+      // back slowly, and the thread rests until you get up yourself.
+      telegramShow = null;
+      audio.setCut(false);
+      if (!takeTravel()) {
+        startSitting('', true);
+      }
+      return;
+    }
     takeTravel();
   }
 }
+/** The node a letter asks to be answered with, while it is open. */
+let letterReply: string | null = null;
+/** The telegram's strips while its form is open (see src/ui/telegram.ts). */
+let telegramShow: ReturnType<typeof revealTelegram> | null = null;
 
 // ---------------------------------------------------------------- loop
 
@@ -5711,6 +5897,7 @@ function update(dt: number) {
   updateEndLight(dt);
   updateLampShot(dt);
   updateShots(dt);
+  tendThread(dt);
   renderer.setNight(moodFor(shownMap().id) === 'interior' ? 0 : nightNow());
   renderer.setSun(sunNow());
   // The coast's mood follows the clock (garúa lid, noon glare), so keep it live.
@@ -6302,6 +6489,11 @@ function renderFrame() {
       flicker: 0.1,
     });
   }
+  // The vigil candle Refugio lit for you, in your hands until it is set.
+  if (vm.id === 'camposanto' && state.has('c9.candle') && !state.has('c9.candle.set') && !vistaOn) {
+    const [rx, ry] = player.renderPos();
+    specs.push({ x: rx + TILE / 2 + 3 - cam.x, y: ry + 2 - cam.y, r: 30, color: 0xffc070, flicker: 0.35 });
+  }
   // And after the book, wherever you wander in the village, a little of it goes with you.
   // (At the well itself its own pool already holds you.)
   if (afterglow && !vistaOn) {
@@ -6824,6 +7016,7 @@ function villagerAtPoint(wx: number, wy: number): Villager | undefined {
       .map((v) => ({
         who: v,
         at: v.actor.renderPos(),
+        small: v === dog,
         left:
           stagedControls(v) || stationControls(v)
             ? undefined

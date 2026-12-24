@@ -118,35 +118,52 @@ export function trackUiScale(): void {
   window.addEventListener('resize', apply);
 }
 
-/** How long a new thread reads in full on a phone before the chip folds. */
+/** How long a new thread reads in full before the chip folds to two lines. */
 export const CHIP_FRESH_MS = 8000;
+/** The quill's pass over a rewritten chip, left to right (CSS matches). */
+export const CHIP_WRITE_MS = 650;
 
 /**
- * The task chip on a phone: a new thread reads in full, then folds to one
- * line so the world keeps the room (the journal always has the whole of
- * it). The clock starts only once the chip can be seen, since a thread
- * usually changes at the end of a conversation, while the HUD is still
- * hushed. Only the `fresh` class is toggled; the fold itself is CSS behind
- * a coarse pointer, so a desk never sees anything change.
+ * The errand chip: a new thread reads in full, then folds to two lines so
+ * the world keeps the room (an ellipsis says there is more; a hover or a tap
+ * opens it again, and the journal always has the whole of it). The clock
+ * starts only once the chip can be seen, since a thread usually changes at
+ * the end of a conversation, while the HUD is still hushed. So does the
+ * quill: a changed errand is written onto the chip, left to right, with a
+ * turn of paper, the moment the HUD comes back, so the player knows the goal
+ * moved even when the wording is close. Only classes are toggled here:
+ * `fresh` (unfolded), `open` (a tap's reading time), `writing` (the quill).
  */
 export class ChipFold {
   private text = '';
   /** 0 while fresh but unseen; the fold time once the clock is running. */
   private foldAt = 0;
+  /** A rewrite waiting for the HUD to show it, and when its quill ends. */
+  private writeDue = false;
+  private writeEnd = 0;
+  private openUntil = 0;
 
-  constructor(private el: HTMLElement) {}
+  /** `onWrite`: the quill touches the chip (the paper sound goes here). */
+  constructor(
+    private el: HTMLElement,
+    private onWrite: () => void = () => {},
+  ) {}
 
-  /** The chip's text was (re)written; a different thread reads fresh. */
+  /**
+   * The chip's text was (re)written; a different thread reads fresh. The
+   * very first errand of a session is not a change, so it is not written.
+   */
   note(text: string): void {
     if (text === this.text) return;
+    if (this.text !== '') this.writeDue = true;
     this.text = text;
     this.foldAt = 0;
     this.el.classList.add('fresh');
   }
 
   /**
-   * Point at the chip without repeating it: it unfolds fresh (a phone shows
-   * the whole thread again) and glows once.
+   * Point at the chip without repeating it: it unfolds fresh (the whole
+   * thread again) and glows once.
    */
   call(): void {
     this.foldAt = 0;
@@ -157,9 +174,32 @@ export class ChipFold {
     this.el.classList.add('call');
   }
 
+  /** A tap on the folded chip: the whole errand for `ms`, then folded again. */
+  open(ms = 6000, now = performance.now()): void {
+    this.openUntil = now + ms;
+    this.el.classList.add('open');
+  }
+
   /** Once per frame with whether the HUD is hushed. */
   tick(quiet: boolean, now = performance.now()): void {
-    if (!this.el.classList.contains('fresh') || quiet) return;
+    if (this.writeEnd && now >= this.writeEnd) {
+      this.writeEnd = 0;
+      this.el.classList.remove('writing');
+    }
+    if (this.openUntil && now >= this.openUntil) {
+      this.openUntil = 0;
+      this.el.classList.remove('open');
+    }
+    if (quiet) return;
+    if (this.writeDue) {
+      this.writeDue = false;
+      this.writeEnd = now + CHIP_WRITE_MS;
+      this.el.classList.remove('writing');
+      void (this.el as { offsetWidth?: number }).offsetWidth;
+      this.el.classList.add('writing');
+      this.onWrite();
+    }
+    if (!this.el.classList.contains('fresh')) return;
     if (this.foldAt === 0) this.foldAt = now + CHIP_FRESH_MS;
     else if (now >= this.foldAt) this.el.classList.remove('fresh');
   }

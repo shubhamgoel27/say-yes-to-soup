@@ -71,8 +71,6 @@ const KNOWN_WALK: string[] = [
   // crowd task (pass 3): these people used to be met by accident before their
   // own task opened. Each needs its task's scene ahead of the first-meeting
   // entry (or the meeting folded into it) in the chapter's npcs.ts.
-  '[oaxaca] "Chela’s chiles wait at Eugenia’s stall on the mark": the first talk to eugenia (c9.eugenia.first) is not the one it promises (c9.eugenia.chiles)',
-  '[oaxaca] "Chocolate next: Tacho at the panadería grinds caca": the first talk to tacho (c9.pan.first) is not the one it promises (c9.pan.choco)',
 ];
 const KNOWN_FINISH: string[] = [];
 
