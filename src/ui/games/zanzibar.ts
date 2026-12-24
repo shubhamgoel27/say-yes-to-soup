@@ -1659,7 +1659,7 @@ export class UrojoPanel {
   private fedLine() {
     const sc = this.scene;
     platePop(sc, { name: 'urojo', dish: paintUrojo, plate: false, from: [BOWL_X, BOWL_Y], petals: PETALS.zanzibar, onWrite: () => this.audio.pen() });
-    crowd(sc, { x0: 452, x1: 612, y: 236, n: 3, height: 58, delay: 0.25, inks: ['#a8432c', '#2f6a73', '#b88a2a'] });
+    crowd(sc, { x0: 452, x1: 612, y: 236, n: 3, height: 58, delay: 0.25, inks: ['#6a3326', '#28474c', '#73582a'] }); // their kanzu and kanga, against the dusk
     if (!this.hard && this.answered === UROJO_ROUNDS.length) {
       popIn(sc, { draw: paintSlate('Zuberi', RUN.who ?? 'and you'), x: 540, y: 112, at: 0.9, size: 0.78 });
     }
