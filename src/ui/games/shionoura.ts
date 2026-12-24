@@ -324,7 +324,7 @@ export class KingyoPanel {
       return;
     }
     this.phase = 'done';
-    this.audio.weaveDone();
+    this.audio.served();
     this.scene.flash('#ffd9a0', 0.32);
     if (!calm()) this.scene.thump(3, 0.03);
     this.scene.burst(256, 168, { n: calm() ? 6 : 14, color: '#f2e6d0', size: 2.8, speed: 90, grav: 60, life: 0.8 });
@@ -1248,7 +1248,7 @@ export class DashiPanel {
           });
           if (this.packed >= 2) {
             this.phase = 'done';
-            this.audio.weaveDone();
+            this.audio.served();
             this.scene.flash('#ffd9a0', 0.35);
             this.hint =
               'Two onigiri, pressed firm and kind, a tuck of umeboshi in each heart. Fumi wraps them while the miso blooms in the dashi. Space.';

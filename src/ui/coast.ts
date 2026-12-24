@@ -534,7 +534,7 @@ export class WavePanel {
       }
       if (this.rideT >= this.rideNeed) {
         this.stage = 'done';
-        this.audio.weaveDone();
+        this.audio.served(!this.hard && this.set === 1 ? 'plain' : 'crowd');
         this.hint =
           !this.hard && this.set === 1
             ? 'The wave sets you down on the sand like a parcel. The boys on the beach are already pointing past you at the next set, bigger: "Otra, otra." Space to paddle out again.'
@@ -1088,7 +1088,7 @@ export class NetPanel {
         this.hint = 'That stretch is whole. Then Don Simón hauls the next one across your knees: "This is where the pelican went through." Space.';
       } else if (this.holes.size === 0) {
         this.done = true;
-        this.audio.weaveDone();
+        this.audio.served();
         this.hint = 'The net is whole. So, somehow, is the evening. Press Space.';
         // Whole, but the hands fumbled along the way: owe the honest tip.
         if (this.misties >= 3) tip('net.start', this.netAdvice());
@@ -1795,7 +1795,7 @@ export class CevichePanel {
       }
       case 'pour': {
         this.pour = 1;
-        this.audio.weaveDone();
+        this.audio.served('clink');
         this.advance();
         // Done with a wobble: Petro's second lisa was promised, so a spoiled
         // fish leaves the win (and the hard star) standing; the next card

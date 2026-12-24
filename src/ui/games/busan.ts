@@ -589,7 +589,7 @@ export class HotteokPanel {
         const passed = this.hard ? this.darks <= 1 : this.golden + this.thumbs > 0;
         this.phase = passed ? 'done' : 'burnt';
         if (passed) {
-          this.audio.weaveDone();
+          this.audio.served('sizzle');
           this.hint = this.hard
             ? 'Past gold, and that is the batch. "Those are mine, then," says Mi-ja, entirely unbothered. Press Space.'
             : `Past gold, and that is the batch. "That one is mine, then," says Mi-ja. ${this.storyVerdict()}`;
@@ -628,7 +628,7 @@ export class HotteokPanel {
         ][(this.golden - 1) % 3] as string);
     if (this.round >= this.rounds) {
       this.phase = 'done';
-      this.audio.weaveDone();
+      this.audio.served('sizzle');
       this.hint = this.hard
         ? this.darks === 0
           ? 'Five golden. Mi-ja looks at you the way she looks at the sea. Press Space.'

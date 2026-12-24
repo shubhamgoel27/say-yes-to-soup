@@ -404,7 +404,7 @@ export class SailPanel {
       } else if (this.hard && this.tideLeft <= 0) this.loseRun('tide');
       else if (this.dist >= this.need) {
         this.phase = 'done';
-        this.audio.weaveDone();
+        this.audio.served('crowd');
         this.scene.flash('#ffe9b8', 0.3);
         if (!calm()) this.scene.thump(3, 0.04);
         this.hint = 'Bakari puts the tiller over and the village swings back into view. Press Space to come ashore.';
@@ -1557,7 +1557,7 @@ export class UrojoPanel {
         // A rush survived with slips still coaches: the next how-to hands the
         // dominant miss back, so a pass with a wobble is re-armed too. The card forgives two slips, so the win (and the star) stands.
         if (this.hard && this.slips > 0) tip(UROJO_FLAG, this.coachLine());
-        this.audio.weaveDone();
+        this.audio.served('clink');
         this.scene.flash('#ffe9b8', 0.3);
         this.scene.burst(BOWL_X, BOWL_Y - 30, { n: calm() ? 6 : 14, color: '#f2d98a', speed: 90, grav: 140, size: 3, life: 0.8 });
         this.hint =

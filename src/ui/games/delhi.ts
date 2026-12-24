@@ -909,7 +909,7 @@ export class ParanthaPanel {
     }
     if (this.phase === 'served') {
       this.phase = 'done';
-      this.audio.weaveDone();
+      this.audio.served('hush');
       this.hint = this.hard
         ? 'Silence, four plates deep, in the middle of a dinner rush. Kamla will be telling this one for a week. Press Space.'
         : 'Silence, the good kind, three plates deep. In this gali that is a standing ovation. Press Space.';
@@ -2415,6 +2415,8 @@ export class PatangPanel {
     // The CUT: the sky gets one kite lighter and one roar louder.
     const s = this.scene;
     const look = this.looks[this.rivalIdx] ?? { paper: '#332b36', patch: '#8a7f98' };
+    // "Woh kata!" from every roof on the block.
+    this.audio.cheer(0.8);
     if (s) {
       s.flash('#ffe4b8', 0.3);
       if (!calm()) s.thump(7, 0.07);
@@ -2506,7 +2508,7 @@ export class PatangPanel {
     if (this.phase === 'between') {
       if (this.rivalIdx >= this.rivals.length) {
         this.phase = 'done';
-        this.audio.weaveDone();
+        this.audio.served('crowd');
         this.hint = `The patang comes down hand over hand, polite as a guest. ${this.verdict()} Press Space.`;
         s?.flash('#ffe9c0', 0.3);
       } else {
@@ -2526,7 +2528,7 @@ export class PatangPanel {
     }
     if (this.phase === 'storm') {
       this.phase = 'done';
-      this.audio.weaveDone();
+      this.audio.served('crowd');
       this.hint = `The sky opens properly. Nobody leaves the roofs; the kites come down and the kulhads come out. ${this.verdict()} Press Space.`;
       if (s) {
         s.flash('#fff3d8', 0.35);

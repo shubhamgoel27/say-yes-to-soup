@@ -396,7 +396,7 @@ export class RowPanel {
       this.x = 1;
       if (this.progress >= 1) {
         this.phase = 'done';
-        this.audio.weaveDone();
+        this.audio.served('crowd');
         this.hint = 'The finish post flies past. Somewhere behind you, the whole bank is roaring. Press Space.';
         if (sc) {
           sc.flash('#ffe9b0', 0.5);
@@ -1367,7 +1367,7 @@ export class SadyaPanel {
           : '"Away, correct!" says Auntie Rosamma. "Toward you means satisfied," says Auntie Leela, folding hers toward. Press Space.';
     } else if (this.phase === 'gag') {
       this.phase = 'done';
-      this.audio.weaveDone();
+      this.audio.served();
       if (sc) sc.flash('#ffe9b0', 0.4);
       this.hint =
         !this.hard && this.misses === 0
@@ -1985,7 +1985,7 @@ export class ChayaPanel {
     }
     if (this.phase === 'serve') {
       this.phase = 'done';
-      this.audio.weaveDone();
+      this.audio.served('clink');
       if (sc) sc.flash('#ffe9b0', 0.4);
       if (!this.hard) {
         this.hint =

@@ -625,7 +625,7 @@ export class GalleyPanel {
       const name = (this.wantName(worst) ?? 'garlic').toLowerCase();
       tip('c3.cook.start', `You kept reaching past the ${name}; it sits ${shelfSpot(this.wantName(worst) ?? '')}. Go straight to it and the pot stays calm.`);
     }
-    this.audio.weaveDone();
+    this.audio.served('clink');
     this.sc.flash('#ffe2b0', 0.3);
     this.sc.tween(1, 0.58, 0.45, easeOutCubic, (v) => {
       this.lidT = v;
@@ -1595,7 +1595,7 @@ export class StarPanel {
         this.hint = `${t.found} ${next.ask}`;
       } else {
         this.done = true;
-        this.audio.weaveDone();
+        this.audio.served('bell');
         this.hint = this.hard ? `${t.found} Three skies, one river. Press Space.` : `${t.found} Three skies, one river, and a cross that is yours to keep. Press Space.`;
         // Found them all, but by long wandering: one pointed line for next time.
         if (this.missesTotal >= 5) {

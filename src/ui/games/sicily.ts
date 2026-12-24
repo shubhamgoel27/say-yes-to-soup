@@ -1053,7 +1053,7 @@ export class ScopaPanel {
         // A win with real misses in it still earns the one true sentence.
         if (this.missedSette + this.missedCap + this.gifts > 0) this.coachRun(false);
         this.hint = `${this.myPts} to ${this.oppPts}. The table thumps; the chair is yours now, officially. Press Space.`;
-        this.audio.weaveDone();
+        this.audio.served('crowd');
         const sc = this.scene;
         if (sc) {
           sc.flash('#ffe1a0', 0.4);
@@ -1716,7 +1716,8 @@ export class PisciPanel {
                 : 'Almost aboard, and gone again in a sheet of spray. The saint on the steps looks unsurprised.';
           } else {
             this.phase = 'done';
-            this.audio.weaveDone();
+            this.audio.served('crowd');
+            this.audio.ring();
             if (sc) {
               sc.flash('#ffe9b0', 0.4);
               if (!calm()) sc.thump(5, 0.05);
@@ -2482,7 +2483,7 @@ export class CannoloPanel {
         this.hint = `${this.cust(this.shell)?.call ?? ''} The ricotta runs faster as the bag warms. Space to pipe.`;
       } else {
         this.phase = 'done';
-        this.audio.weaveDone();
+        this.audio.served();
         if (sc) {
           sc.flash('#ffe9c0', 0.35);
           if (!calm()) sc.thump(4, 0.04);

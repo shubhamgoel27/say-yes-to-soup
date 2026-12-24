@@ -404,7 +404,7 @@ export class MolePanel {
         if (this.rounds === this.goalRounds - 1) this.chocoT = 0;
         if (this.rounds >= this.goalRounds) {
           this.done = true;
-          this.audio.weaveDone();
+          this.audio.served('bell');
           sc?.flash('#ffdda8', 0.3);
           this.hint =
             !this.hard && this.hurries >= 8
@@ -1306,7 +1306,7 @@ export class OfrendaPanel {
     this.idx++;
     if (this.idx >= this.items.length) {
       this.done = true;
-      this.audio.weaveDone();
+      this.audio.served('bell');
       this.straightT = 0;
       this.hint = this.hurried >= OFRENDA_HURRIED
         ? 'Refugio lights the last candle: so nobody trips on the dark, she says. Then, gently: "Next year, slower. The dead are in no hurry, and neither is the altar." Press Space.'
