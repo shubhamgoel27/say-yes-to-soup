@@ -420,14 +420,14 @@ renderer.setFires((fireCells[map.id] ?? []).map(([fx, fy]) => [fx, fy]));
 const toasts = new Toasts($('toasts'));
 const errandEl = $('errand');
 trackUiScale();
-const chipFold = new ChipFold(errandEl);
-// On glass the folded chip opens again under a tap (the fold mark says so),
-// and the tap stays on the chip instead of walking you toward it.
+// A rewritten errand turns its paper as the quill writes it in.
+const chipFold = new ChipFold(errandEl, () => audio.paper());
+// The folded chip opens again under a tap or a click (a hover opens it on a
+// desk, in CSS), and the press stays on the chip instead of walking you.
 errandEl.addEventListener('pointerdown', (e) => {
-  if (!isCoarseTouch()) return;
   e.preventDefault();
   e.stopPropagation();
-  chipFold.call();
+  chipFold.open();
 });
 const fadeEl = $('fade');
 /** The dialogue box itself, for the one dip (the vista) that must not dim it. */
@@ -965,34 +965,31 @@ function refreshTaskChip() {
  * sit at the top of the frame, and the person just north of the player
  * stands exactly there: on a phone lying down the chip covered Don
  * Aurelio's face on the very first frame. Whoever is near enough to talk
- * to has their head measured against each overlay. The chip, which has to
- * stay readable, moves to the foot of the frame (`face-moved`); the plate
- * and the whispers, which pass, go faint (`over-face`), as does the chip if
- * a face is down there too. Measured a few times a second, and the chip is
- * judged from its home corner (cached), never from where it went, or it
- * would bounce between the two.
+ * to has their head measured against the plate and the whispers, which go
+ * faint (`over-face`). The chip holds its one place, always: it used to
+ * jump to the foot of the frame and back, and a box that moves reads as a
+ * new message. It goes faint instead (`aside`) over anyone's body, and over
+ * the very landmark its own errand names, so the red flag it sends you to
+ * is never hidden behind it; a hover or a tap brings it back to full.
+ * Measured a few times a second.
  */
 const FACE_HUD_MS = 120;
 let faceHudAt = 0;
-let chipHome: DOMRect | null = null;
-let chipHomeText = '';
-window.addEventListener('resize', () => {
-  chipHome = null;
-});
 function faceClearHud(quiet: boolean) {
   const now = performance.now();
   if (now - faceHudAt < FACE_HUD_MS) return;
   faceHudAt = now;
   const toastsEl = $('toasts');
   if (quiet || mode !== 'play') {
-    for (const el of [errandEl, plateEl, toastsEl]) el.classList.remove('over-face');
+    for (const el of [plateEl, toastsEl]) el.classList.remove('over-face');
+    errandEl.classList.remove('aside');
     return;
   }
   const s = viewScale();
   const [px, py] = player.occupies();
   type Box = [number, number, number, number];
   const heads: Box[] = [];
-  // The chip is a standing card, not a passing whisper: it steps aside for
+  // The chip is a standing card, not a passing whisper: it makes way for
   // anyone it would cover, head to feet, near the player or not (Carmen at
   // her loom sat under it, eleven tiles off), and for the player too when a
   // map edge pins them into the corner.
@@ -1014,11 +1011,28 @@ function faceClearHud(quiet: boolean) {
     const [l, t] = worldToScreen(rx + 2, ry - 14);
     heads.push([l, t, l + (TILE - 4) * s, t + 16 * s]);
   }
+  // Where the errand points, and the ground around it its sentence would
+  // name (the house with the red flag beside Rosa): a few tiles each side,
+  // and up the height of a roof.
+  const marks: Box[] = [];
+  const top = journalUI.activeTaskDefs()[0];
+  if (top) {
+    const at = atFor(top, state);
+    let cell: [number, number] | null = at && at[0] === map.id ? [at[1], at[2]] : null;
+    if (!cell) {
+      const lead = taskLead();
+      const v = lead ? villagersHere().find((n) => n.def.id === lead) : undefined;
+      if (v) cell = v.actor.occupies();
+    }
+    if (cell) {
+      const [l, t] = worldToScreen((cell[0] - 2) * TILE, (cell[1] - 4) * TILE);
+      marks.push([l, t, l + 5 * TILE * s, t + 6 * TILE * s]);
+    }
+  }
   const over = (boxes: Box[], r: DOMRect) =>
     r.width > 0 && boxes.some(([l, t, rr, b]) => r.left < rr && r.right > l && r.top < b && r.bottom > t);
   // A body counts when a real piece of it is under the chip, not a pair of
-  // feet peeking in at the frame's top edge: that sent the chip to the foot
-  // of the screen for someone standing off-frame.
+  // feet peeking in at the frame's top edge.
   const BITE = 12;
   const hits = (r: DOMRect) =>
     r.width > 0 &&
@@ -1026,25 +1040,8 @@ function faceClearHud(quiet: boolean) {
       ([l, t, rr, b]) => Math.min(r.right, rr) - Math.max(r.left, l) >= BITE && Math.min(r.bottom, b) - Math.max(r.top, t) >= BITE,
     );
   for (const el of [plateEl, toastsEl]) el.classList.toggle('over-face', over(heads, el.getBoundingClientRect()));
-  // The chip is measured at home whenever it is home, so a new thread (a
-  // new height) or a turned phone is judged from the corner it holds.
-  const moved = errandEl.classList.contains('face-moved');
-  const text = errandEl.textContent ?? '';
-  if (moved && (text !== chipHomeText || !chipHome)) {
-    // Away when the thread changed or the window turned: come home first.
-    errandEl.classList.remove('face-moved', 'over-face');
-    chipHome = null;
-    return;
-  }
-  if (!moved) {
-    chipHome = errandEl.getBoundingClientRect();
-    chipHomeText = text;
-  }
-  const away = !!chipHome && hits(chipHome);
-  errandEl.classList.toggle('face-moved', away);
-  // Moved, it goes faint only over a face: a pair of feet under the foot of
-  // the frame is no reason to stop being readable.
-  errandEl.classList.toggle('over-face', away && moved && over(heads, errandEl.getBoundingClientRect()));
+  const chip = errandEl.getBoundingClientRect();
+  errandEl.classList.toggle('aside', hits(chip) || over(marks, chip));
 }
 
 /** Journal announcements: the pen and the margin-note spark. */
