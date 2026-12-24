@@ -217,15 +217,15 @@ const CSS = `
 .cer-veil { position: absolute; inset: 0; pointer-events: none; opacity: 0;
   background: radial-gradient(120% 70% at 50% 100%, rgba(31,22,12,0.55), rgba(31,22,12,0) 70%); }
 .cer-bowl { position: absolute; left: 50%; bottom: 13%; width: 264px; height: 300px;
-  transform: translateX(-50%) scale(var(--ui-k, 1)); transform-origin: 50% 100%; pointer-events: none; }
+  transform: translateX(-50%) scale(calc(var(--ui-k, 1) * 0.7)); transform-origin: 50% 100%; pointer-events: none; }
 .cer-bowl canvas.cer-dish { position: absolute; left: 0; bottom: 0; width: 264px; height: 192px;
   transform-origin: 50% 85%; }
 .cer-bowl canvas.cer-steam { position: absolute; left: 32px; bottom: 120px; width: 200px; height: 70px; }
 .cer-shadow { position: absolute; left: 50%; bottom: 10px; width: 170px; height: 26px; margin-left: -85px;
   border-radius: 50%; background: radial-gradient(closest-side, rgba(20,12,6,0.45), rgba(20,12,6,0)); }
 .cer-name { position: absolute; left: -60px; right: -60px; bottom: 214px; text-align: center; white-space: nowrap;
-  font-family: var(--hand, 'Caveat', cursive); font-weight: 600; font-size: 46px; line-height: 1;
-  color: rgba(255,251,242,0.96); text-shadow: 0 0 8px rgba(255,248,235,0.75), 0 0 22px rgba(255,248,235,0.35); }
+  font-family: var(--hand, 'Caveat', cursive); font-weight: 600; font-size: 60px; line-height: 1;
+  color: var(--ink, #2b2118); text-shadow: 0 0 3px #f4ead6, 0 0 8px #f4ead6, 0 0 16px rgba(244,234,214,0.9); }
 .cer-name span { display: inline-block; }
 .cer-yes { position: absolute; left: -80px; right: -80px; bottom: -34px; text-align: center; white-space: nowrap;
   font: italic 600 15px/1.2 Literata, Georgia, serif; letter-spacing: 0.06em; color: #f4ead6;
@@ -330,7 +330,8 @@ class BowlRun {
     this.yes.append(b, (rest.join(':') || '').trim());
     host.textboxEl.classList.remove('cer-back');
     host.textboxEl.classList.add('cer-away');
-    this.uiK = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-k')) || 1;
+    // The bowl is held at 0.7 of the UI scale: a bowl handed to you, not a pot.
+    this.uiK = 0.7 * (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-k')) || 1);
     this.paint();
   }
 
