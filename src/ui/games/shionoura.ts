@@ -4,6 +4,8 @@ import { PAL } from '../../engine/config';
 import { Rng, dot, oval, rr, rect, shade, surface, vgrad, glowSpot, softShadow } from '../../art/pix';
 import type { Surface } from '../../art/pix';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, handWords, calm } from './scene';
+import { platePop } from './scene';
+import { PETALS, paintOnigiri } from './plates';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold } from './attend';
 
@@ -323,7 +325,7 @@ export class KingyoPanel {
       this.sheet = 2; // one fish already: nothing to give back
     }
     this.phase = 'done';
-    this.audio.weaveDone();
+    this.audio.served();
     this.scene.flash('#ffd9a0', 0.32);
     if (!calm()) this.scene.thump(3, 0.03);
     this.scene.burst(256, 168, { n: calm() ? 6 : 14, color: '#f2e6d0', size: 2.8, speed: 90, grav: 60, life: 0.8 });
@@ -1259,8 +1261,9 @@ export class DashiPanel {
           });
           if (this.packed >= 2) {
             this.phase = 'done';
-            this.audio.weaveDone();
+            this.audio.served();
             this.scene.flash('#ffd9a0', 0.35);
+            platePop(this.scene, { name: 'onigiri', dish: paintOnigiri, petals: PETALS.shionoura, onWrite: () => this.audio.pen() });
             this.hint =
               'Two onigiri, pressed firm and kind, a tuck of umeboshi in each heart. Fumi wraps them while the miso blooms in the dashi. Space.';
           } else {

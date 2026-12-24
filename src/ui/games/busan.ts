@@ -1,6 +1,8 @@
 import type { Dir } from '../../engine/input';
 import type { AudioBus } from '../../engine/audio';
 import { Scene, mountScene, easeInCubic, easeOutCubic, easeOutElastic, easeInOutSine, wobble, squashed, keyCap, paperTag, PressMarks, offBy, calm } from './scene';
+import { platePop } from './scene';
+import { PETALS, paintHotteok } from './plates';
 import { Rng, dot, oval, rr, rect, vgrad, surface, shade, glowSpot } from '../../art/pix';
 import { RUN, coach, freshRun } from './run';
 import { Hold } from './attend';
@@ -683,7 +685,8 @@ export class HotteokPanel {
         const passed = this.hard ? this.darks <= 1 : true;
         this.phase = passed ? 'done' : 'burnt';
         if (passed) {
-          this.audio.weaveDone();
+          this.audio.served('sizzle');
+          this.plate();
           this.hint = this.hard
             ? 'Past gold, and that is the batch. "Those are mine, then," says Mi-ja, entirely unbothered. Press Space.'
             : `Past gold, and that is the batch. ${this.storyVerdict()}`;
@@ -722,7 +725,8 @@ export class HotteokPanel {
         ][(this.golden - 1) % 3] as string);
     if (this.round >= this.rounds) {
       this.phase = 'done';
-      this.audio.weaveDone();
+      this.audio.served('sizzle');
+      this.plate();
       this.hint = this.hard
         ? this.darks === 0
           ? 'Five golden. Mi-ja looks at you the way she looks at the sea. Press Space.'
@@ -741,6 +745,11 @@ export class HotteokPanel {
   private secondsOff(): number {
     const d = this.t < this.lo ? this.lo - this.t : this.t - this.hi;
     return d / Math.max(0.05, this.speed);
+  }
+
+  /** The batch goes out: the plate moment, the stack in the middle. */
+  private plate() {
+    platePop(this.scene, { name: 'ssiat hotteok', dish: paintHotteok, petals: PETALS.busan, onWrite: () => this.audio.pen() });
   }
 
   /**

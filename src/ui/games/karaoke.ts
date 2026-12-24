@@ -176,7 +176,8 @@ export class SingPanel {
       if (this.scoreT >= 1.1 && this.hint.indexOf('74') < 0) {
         this.hint = this.verdict();
         this.phase = 'done';
-        this.audio.weaveDone();
+        // The whole mess on its feet for the last chorus.
+        this.audio.served('crowd');
         const s = this.scene;
         if (s) {
           s.flash('#ffe9b0', 0.35);

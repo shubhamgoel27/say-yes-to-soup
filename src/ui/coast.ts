@@ -1,6 +1,8 @@
 import type { Dir } from '../engine/input';
 import type { AudioBus } from '../engine/audio';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, keyCap, paperTag, PressMarks, offBy } from './games/scene';
+import { platePop, crowd, type PanelChrome } from './games/scene';
+import { PETALS, paintCeviche } from './games/plates';
 import { surface, type Surface, Rng, dot, oval, rect, rr, vgrad, shade, mute, glowSpot } from '../art/pix';
 import { PAL } from '../engine/config';
 import { RUN, coach, freshRun, tip } from './games/run';
@@ -362,7 +364,7 @@ export class WavePanel {
 
   // Visual state only; game logic never reads these.
   private scene: Scene | null = null;
-  private ui: { setHint: (h: string) => void } | null = null;
+  private ui: PanelChrome | null = null;
   private lunge = 0; // forward surge offset after a punch
   private paddleK = 1; // paddle stroke animation, 0 at strike
   private leanV = 0; // smoothed lean during the ride
@@ -534,7 +536,13 @@ export class WavePanel {
       }
       if (this.rideT >= this.rideNeed) {
         this.stage = 'done';
-        this.audio.weaveDone();
+        // The first set only sets you down; the village's roar waits for the last.
+        if (!this.hard && this.set === 1) this.audio.stinger();
+        else this.audio.served('crowd');
+        // "The village whoops": the village, on the sand behind the horse.
+        if (this.scene && (this.hard || this.set !== 1)) {
+          crowd(this.scene, { x0: 558, x1: 638, y: 250, n: 5, height: 30, delay: 0.3 });
+        }
         this.hint =
           !this.hard && this.set === 1
             ? 'The wave sets you down on the sand like a parcel. The boys on the beach are already pointing past you at the next set, bigger: "Otra, otra." Space to paddle out again.'
@@ -966,7 +974,7 @@ export class NetPanel {
 
   // Visual state only.
   private scene: Scene | null = null;
-  private ui: { setHint: (h: string) => void } | null = null;
+  private ui: PanelChrome | null = null;
   private torn = new Set<number>(); // the holes as first found, for new-rope color
   private vx = 0;
   private vy = 0;
@@ -1218,7 +1226,7 @@ export class NetPanel {
         this.hint = 'That stretch is whole. Then Don Simón hauls the next one across your knees: "This is where the pelican went through." Space.';
       } else if (this.holes.size === 0) {
         this.done = true;
-        this.audio.weaveDone();
+        this.audio.served();
         this.hint =
           this.helped * 2 >= this.knots
             ? 'The net is whole. Don Simón pulled most of the knots round himself and says nothing about it, which is a kindness. Press Space.'
@@ -1709,7 +1717,7 @@ export class CevichePanel {
 
   // Visual state only.
   private scene: Scene | null = null;
-  private ui: { setHint: (h: string) => void } | null = null;
+  private ui: PanelChrome | null = null;
   private chopT = 1; // knife stroke, 0 at the cut
   private rockT = 0; // the knife's rocking clock, while there is fish to cut
   private skids = 0; // presses that met the knife on its way up, this plate
@@ -2013,7 +2021,9 @@ export class CevichePanel {
       }
       case 'pour': {
         this.pour = 1;
-        this.audio.weaveDone();
+        // The first glass is a clink; the last is the dish served.
+        if (!this.hard && this.plate === 1) this.audio.clink();
+        else this.audio.served('clink');
         this.advance();
         // Done with a wobble: Petro's second lisa was promised, so a spoiled
         // fish leaves the win (and the hard star) standing; the next card
@@ -2025,6 +2035,10 @@ export class CevichePanel {
         if (sc) {
           this.pourAt = sc.time;
           sc.flash('#ffe9c0', 0.3);
+        }
+        // The last glass out is the plate moment; the first only hands back the board.
+        if (sc && (this.hard || this.plate !== 1)) {
+          platePop(sc, { name: 'ceviche', dish: paintCeviche, petals: PETALS.caleta, onWrite: () => this.audio.pen() });
         }
         this.hint =
           !this.hard && this.plate === 1

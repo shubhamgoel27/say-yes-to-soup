@@ -569,9 +569,9 @@ export class AudioBus {
   }
 
   /** A short noise burst through a filter: the percussion family. */
-  private thud(freq: number, dur: number, vol: number, type: BiquadFilterType = 'lowpass') {
+  private thud(freq: number, dur: number, vol: number, type: BiquadFilterType = 'lowpass', when = 0) {
     if (!this.ctx || !this.master || !this.sharedNoise) return;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime + when;
     const src = this.ctx.createBufferSource();
     src.buffer = this.sharedNoise;
     const f = this.ctx.createBiquadFilter();
@@ -767,9 +767,6 @@ export class AudioBus {
     const sc = this.style.scale;
     this.pluck(sc[i % sc.length] ?? 220, 0, 0.13, 0.45);
   }
-  weaveDone() {
-    [0, 2, 4, 6].forEach((n, k) => this.pluck(PENTA[n] ?? 220, k * 0.1, 0.12, 0.7));
-  }
 
   /** An on-demand melody visit: the region's own motif, right now. */
   phrase() {
@@ -886,10 +883,214 @@ export class AudioBus {
    * A celebration stinger over ducked ambience: four rising notes from the
    * current region's own scale, so every coast celebrates in its own key.
    */
-  stinger() {
+  stinger(when = 0, vol = 0.12) {
     const sc = this.style.scale;
     const picks = [0, 2, Math.min(4, sc.length - 1), sc.length - 1];
-    picks.forEach((idx, k) => this.pluck((sc[idx] ?? 440) * (k === 3 ? 2 : 1), k * 0.13, 0.12, 0.9));
+    picks.forEach((idx, k) => this.pluck((sc[idx] ?? 440) * (k === 3 ? 2 : 1), when + k * 0.13, vol, 0.9));
+  }
+
+  /**
+   * A minigame's finish: the region's own stinger under one short layer of
+   * foley that says what just happened. Every panel used to end on the same
+   * four notes in a scale no coast plays in, and several finishes measured
+   * quieter than the game before them. The stinger sits a touch above the
+   * play blips so the finish is always the loudest moment of its own game.
+   *
+   * - crowd: a bank, a beach, a table of elders, swelling and calling out
+   * - sizzle: hot iron, a quick hiss
+   * - bell: a struck bell's two inharmonic partials and a long tail
+   * - clink: a glass set down, one bright tick
+   * - hush: the designed silence (Kamla's tawa). The whole bed drops out,
+   *   holds, and one low "mm" answers it before the stinger.
+   */
+  served(kind: 'crowd' | 'sizzle' | 'bell' | 'clink' | 'hush' | 'plain' = 'plain') {
+    if (kind === 'hush') {
+      this.hush(0.6);
+      this.mm(0.68);
+      this.cadence(1.2);
+      return;
+    }
+    this.cadence(kind === 'crowd' ? 0.18 : 0.06);
+    if (kind === 'crowd') this.cheer();
+    else if (kind === 'sizzle') this.sizzle();
+    else if (kind === 'bell') this.ring();
+    else if (kind === 'clink') this.clink();
+  }
+
+  /**
+   * The stinger, landing: its four rising notes, and on the last one the
+   * home note and its fifth an octave up struck together, so the finish
+   * arrives as a chord rather than one more note than the game played.
+   */
+  private cadence(when: number) {
+    const sc = this.style.scale;
+    this.stinger(when, 0.15);
+    const land = when + 0.39;
+    this.pluck((sc[0] ?? 220) * 2, land, 0.13, 1.1);
+    this.pluck((sc[Math.min(3, sc.length - 1)] ?? 330) * 2, land + 0.012, 0.11, 1.0);
+    this.pluck(sc[0] ?? 220, land + 0.02, 0.12, 1.2);
+  }
+
+  /**
+   * A crowd that whoops: band-passed noise swelling like a bank coming to its
+   * feet, and three to five "hey!"s in the region's own babble voice, each a
+   * different throat. Also usable mid-game (a kite cut, a scopa).
+   */
+  cheer(size = 1) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.sharedNoise) return;
+    const out = this.sfxGain ?? this.master;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.sharedNoise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(700, t);
+    bp.frequency.linearRampToValueAtTime(1100, t + 0.8);
+    bp.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22 * size, t + 0.8);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    src.connect(bp).connect(g).connect(out);
+    src.start(t, Math.random() * 0.7, 2.3);
+    const v = VOICES[this.region] ?? VOICES['andes'];
+    if (!v) return;
+    const n = 3 + Math.floor(Math.random() * 3 * size);
+    for (let i = 0; i < n; i++) {
+      // Grown voices, an octave under the babble, each their own pitch.
+      const f = (v.base / 2) * Math.pow(2, (Math.random() * 9 - 3) / 12);
+      const at = t + 0.25 + i * (0.16 + Math.random() * 0.14);
+      const osc = ctx.createOscillator();
+      osc.type = v.wave === 'sine' ? 'triangle' : v.wave;
+      // "hey!": up into the vowel, then falling away.
+      osc.frequency.setValueAtTime(f * 0.86, at);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.12, at + 0.06);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.8, at + 0.22);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      const vg = ctx.createGain();
+      vg.gain.setValueAtTime(0.0001, at);
+      vg.gain.exponentialRampToValueAtTime((v.wave === 'sawtooth' ? 0.07 : 0.11) * size, at + 0.03);
+      vg.gain.exponentialRampToValueAtTime(0.0001, at + 0.26);
+      osc.connect(lp).connect(vg).connect(out);
+      osc.start(at);
+      osc.stop(at + 0.3);
+    }
+  }
+
+  /** Hot iron: high-passed noise with a fast fall and a few pops in it. */
+  sizzle(vol = 0.13) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.sharedNoise) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.sharedNoise;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 4000;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    src.connect(hp).connect(g).connect(this.sfxGain ?? this.master);
+    src.start(t, Math.random() * 2, 1);
+    for (let i = 0; i < 4; i++) this.pluck(2400 + Math.random() * 1600, 0.05 + Math.random() * 0.5, 0.025, 0.02);
+  }
+
+  /** A struck bell: two inharmonic partials, two seconds of tail. */
+  ring(freq = this.style.scale[0] ?? 330, vol = 0.09) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime;
+    const f0 = freq < 300 ? freq * 2 : freq;
+    for (const [ratio, v, tail] of [[1, vol, 2.2], [2.76, vol * 0.45, 1.2]] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f0 * ratio;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(v, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+      osc.connect(g).connect(this.sfxGain ?? this.master);
+      osc.start(t);
+      osc.stop(t + tail + 0.05);
+    }
+  }
+
+  /** A glass set down: two bright partials and a tick of grit. */
+  clink(vol = 0.08) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime;
+    for (const [f, v] of [[2637, vol], [3951, vol * 0.6]] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(v, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      osc.connect(g).connect(this.sfxGain ?? this.master);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    }
+    this.thud(5000, 0.03, 0.05, 'highpass');
+  }
+
+  /**
+   * Everything but the next sound drops out: band, wind, and the world, for
+   * `hold` seconds, then breathes back in. Mute is untouched (it lives on the
+   * master), so a muted game stays muted through it.
+   */
+  hush(hold: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const back = (node: GainNode | null, level: number) => {
+      if (!node) return;
+      node.gain.cancelScheduledValues(t);
+      node.gain.setValueAtTime(node.gain.value, t);
+      node.gain.setTargetAtTime(0, t, 0.03);
+      node.gain.setTargetAtTime(level, t + hold, 0.4);
+    };
+    back(this.musicGain, this.musicLevel());
+    back(this.ambGain, this.mix.ambience);
+    back(this.windGain, this.windGain?.gain.value ?? 0);
+  }
+
+  /** A pen across paper: three small scratches, the name going into the book. */
+  pen() {
+    for (let i = 0; i < 3; i++) this.thud(2600 + Math.random() * 900, 0.05, 0.035, 'bandpass', i * 0.09 + Math.random() * 0.03);
+  }
+
+  /** A palm on a wooden table: elders agreeing loudly. */
+  slap() {
+    this.thud(150, 0.14, 0.16);
+    this.thud(1800, 0.04, 0.06, 'highpass');
+  }
+
+  /** One low, satisfied "mm" from somebody who has eaten well. */
+  private mm(when: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const v = VOICES[this.region] ?? VOICES['andes'];
+    const f = ((v?.base ?? 600) / 4) * 0.94;
+    const t = ctx.currentTime + when;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(f * 1.06, t);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.9, t + 0.55);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 700;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.34, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    osc.connect(lp).connect(g).connect(this.sfxGain ?? this.master);
+    osc.start(t);
+    osc.stop(t + 0.65);
   }
 
   // ------------------------------------------------------------- the yes

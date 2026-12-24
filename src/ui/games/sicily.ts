@@ -1,6 +1,8 @@
 import type { Dir } from '../../engine/input';
 import type { AudioBus } from '../../engine/audio';
 import { Scene, easeInCubic, easeOutBack, easeOutCubic, keyCap, mountScene, squashed, wobble, PressMarks, offBy, calm } from './scene';
+import { platePop, crowd, slapHands } from './scene';
+import { PETALS, paintCannoli } from './plates';
 import { Rng, dot, oval, rect, rr, shade, surface } from '../../art/pix';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold, missLine } from './attend';
@@ -1081,12 +1083,14 @@ export class ScopaPanel {
       this.hint = mine > theirs
         ? `${mine} to ${theirs}. The table thumps; the chair is yours now, officially. Press Space.`
         : `${count} until Peppino slaps the table: "The chair's point! House rule since 1962." Nobody has ever seen the house rule written down. Press Space.`;
-      this.audio.weaveDone();
+      this.audio.served('crowd');
       const sc = this.scene;
       if (sc) {
         sc.flash('#ffe1a0', 0.4);
         if (!calm()) sc.thump(5, 0.05);
         sc.burst(320, 150, { n: calm() ? 8 : 24, color: '#e8c86a', speed: 160, life: 0.9, size: 3, grav: 160 });
+        // "The table thumps": two old palms, one and then the other.
+        slapHands(sc, { table: 232, left: 150, right: 490, onSlap: () => this.audio.slap() });
       }
     } else if (this.phase === 'between') {
       const over = this.myPts >= this.target || this.oppPts >= this.target;
@@ -1096,12 +1100,14 @@ export class ScopaPanel {
         // A win with real misses in it still earns the one true sentence.
         if (this.missedSette + this.missedCap + this.gifts > 0) this.coachRun(false);
         this.hint = `${this.myPts} to ${this.oppPts}. The table thumps; the chair is yours now, officially. Press Space.`;
-        this.audio.weaveDone();
+        this.audio.served('crowd');
         const sc = this.scene;
         if (sc) {
           sc.flash('#ffe1a0', 0.4);
           if (!calm()) sc.thump(5, 0.05);
           sc.burst(320, 150, { n: calm() ? 8 : 24, color: '#e8c86a', speed: 160, life: 0.9, size: 3, grav: 160 });
+          // "The table thumps": two old palms, one and then the other.
+          slapHands(sc, { table: 232, left: 150, right: 490, onSlap: () => this.audio.slap() });
         }
       } else if (over && this.oppPts > this.myPts) {
         // He wins one. Nothing is lost except the game, and the game was
@@ -1761,12 +1767,15 @@ export class PisciPanel {
                 : 'Almost aboard, and gone again in a sheet of spray. The saint on the steps looks unsurprised.';
           } else {
             this.phase = 'done';
-            this.audio.weaveDone();
+            this.audio.served('crowd');
+            this.audio.ring();
             if (sc) {
               sc.flash('#ffe9b0', 0.4);
               if (!calm()) sc.thump(5, 0.05);
               sc.burst(160, 130, { n: calm() ? 10 : 26, color: '#e8c86a', size: 3, speed: 170, life: 0.9, grav: 200 });
               sc.burst(160, 170, { n: calm() ? 6 : 16, color: 'rgba(238,250,252,0.9)', size: 2.6, speed: 120, life: 0.6, grav: 320 });
+              // The whole shore on its feet under the campanile.
+              crowd(sc, { x0: 92, x1: 300, y: SEA_Y, n: 10, height: 13, delay: 0.15, inks: ['#2e2a36', '#5a3a30', '#2b3a4a'] });
             }
             this.hint = 'The fish surrenders, grinning, hauled up to bells and roaring. Press Space.';
             // A win with a wobble still earns the one true sentence, as a tip.
@@ -2533,11 +2542,12 @@ export class CannoloPanel {
         this.hint = `${this.cust(this.shell)?.call ?? ''} The ricotta runs faster as the bag warms. Space to pipe.`;
       } else {
         this.phase = 'done';
-        this.audio.weaveDone();
+        this.audio.served();
         if (sc) {
           sc.flash('#ffe9c0', 0.35);
           if (!calm()) sc.thump(4, 0.04);
           sc.burst(552, 250, { n: calm() ? 8 : 20, color: '#e8c86a', size: 2.6, speed: 130, life: 0.8, grav: 200 });
+          platePop(sc, { name: 'cannoli', dish: paintCannoli, from: [552, 250], steam: false, petals: PETALS.sicily, onWrite: () => this.audio.pen() });
         }
         this.hint = this.hard
           ? 'Five shells at feast pace, zero soggy lies. Alfio looks at the bag, then at you, and does not hold out his hand. Tonight you carry it home. Press Space.'
