@@ -2256,6 +2256,10 @@
       .w-panel { line-height: 1.45; }
       .g-stage { margin: 10px 0 8px; }
       .g-stage canvas { box-shadow: inset 0 0 0 1.5px rgba(43, 33, 24, 0.35); }
+      /* A finger on the art plays the game (point.ts): without this a drag
+       * began a pan, the browser cancelled the touch, and the poi never
+       * followed nor dipped. */
+      .mg-overlay .g-stage canvas { touch-action: none; }
       .w-panel {
         /* The scenes inside are painted 640 logical px wide. This cap was
          * set for the old bar-and-dot panels and never revisited, so every

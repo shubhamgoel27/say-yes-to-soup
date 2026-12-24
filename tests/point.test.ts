@@ -252,3 +252,9 @@ describe('a panel that answers the finger says so on glass', () => {
     }
   });
 });
+
+describe('a drag on the art is the game\'s, not the page\'s', () => {
+  it('the art opts out of panning, so a drag is never cancelled into a scroll', () => {
+    assert.match(readFileSync('index.html', 'utf8'), /\.mg-overlay \.g-stage canvas \{ touch-action: none; \}/);
+  });
+});
