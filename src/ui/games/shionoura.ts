@@ -261,7 +261,7 @@ export class KingyoPanel {
         if (this.flight) this.flight.t = v;
       }, () => {
         this.flight = null;
-        this.bowlFish = Math.min(this.caught, 5);
+        this.bowlFish = Math.min(this.caught - this.released, 5);
         this.ripples.push({ x: BOWL.x, y: BOWL.y, r: 5, a: 0.5 });
         this.scene.burst(BOWL.x, BOWL.y - 8, { n: calm() ? 3 : 7, color: '#bfe0ea', size: 2.2, speed: 60, grav: 200, life: 0.45 });
       });
