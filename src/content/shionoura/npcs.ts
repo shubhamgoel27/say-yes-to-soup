@@ -999,6 +999,29 @@ export const SHIONOURA_NODES: NodeMap = {
     ],
     effects: ['letter:c4.marisol'],
   },
+  'c4.mail.neko': {
+    lines: [
+      { text: 'The house cat is asleep on an envelope with your name on it, postmarked Callao, and declines to be moved.' },
+      { who: 'Fumi', text: 'It came yesterday. She has been keeping it warm for you. Lift her like a lid; she allows it.' },
+    ],
+    effects: ['letter:c4.marisol'],
+  },
+  // One line back to Marisol, on a postcard of the inland sea.
+  'c4.reply.marisol': {
+    lines: [{ text: 'Fumi slides a postcard of the inland sea across the table, and a pen. There is room for one line.' }],
+    choices: [
+      { text: '"The fish man here has a scale as honest as yours."', goto: 'c4.reply.scale' },
+      { text: '"Keep my yapa warm. I am coming back for it."', goto: 'c4.reply.yapa' },
+    ],
+  },
+  'c4.reply.scale': {
+    lines: [{ text: 'You write it small, to fit. Fumi posts it with the morning ferry, as if it were her own.' }],
+    effects: ['set:c4.reply.scale'],
+  },
+  'c4.reply.yapa': {
+    lines: [{ text: 'You write it small, to fit. Fumi posts it with the morning ferry, as if it were her own.' }],
+    effects: ['set:c4.reply.yapa'],
+  },
   'c4.ex.postbox': {
     lines: [
       { text: 'The red pillar box. Collection at eight and two, and the box has never once been late.' },
@@ -1560,6 +1583,8 @@ export const SHIONOURA_EXAMINES: Record<string, ExamineArm[]> = {
     { node: 'c4.ex.neko2b' },
   ],
   nekonap: [
+    // Marisol's letter came to the house, not the window: under the cat.
+    { map: 'minshuku', when: { has: ['c4.arrived'], not: ['letter.read.c4.marisol'] }, node: 'c4.mail.neko', cue: true },
     { when: { not: ['c4.seen.neko3'] }, node: 'c4.ex.neko3' },
     { node: 'c4.ex.neko3b' },
   ],

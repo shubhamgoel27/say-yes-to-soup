@@ -4236,6 +4236,7 @@ function openPendingLetter(): boolean {
   if (!pendingLetter) return false;
   const def = pickLetter(LETTERS, pendingLetter, (w) => state.check(w));
   openLetterId = pendingLetter;
+  letterReply = def?.reply ?? null;
   pendingLetter = null;
   if (def) {
     player.frozen = true;
@@ -5536,6 +5537,13 @@ function letterAdvance() {
       openLetterId = null;
     }
     player.frozen = false;
+    // One line written back, chosen once the letter is down.
+    if (letterReply && !pendingTravel) {
+      const node = letterReply;
+      letterReply = null;
+      startNarration(node);
+      return;
+    }
     if (telegramShow) {
       // After it, nothing prompts: you sit where you stand, the music comes
       // back slowly, and the thread rests until you get up yourself.
@@ -5549,6 +5557,8 @@ function letterAdvance() {
     takeTravel();
   }
 }
+/** The node a letter asks to be answered with, while it is open. */
+let letterReply: string | null = null;
 /** The telegram's strips while its form is open (see src/ui/telegram.ts). */
 let telegramShow: ReturnType<typeof revealTelegram> | null = null;
 

@@ -138,6 +138,9 @@ export type LetterDef = {
   /** The telegram itself: a Telégrafos form, struck strips revealed one at a
    * time, the music cut, and a seated breath after (src/ui/telegram.ts). */
   telegram?: boolean;
+  /** A node opened once the letter is put down: one line written back,
+   * chosen from two, which the sender can quote in a later letter. */
+  reply?: string;
 };
 
 /**

@@ -213,3 +213,23 @@ describe('the "In [earlier place] they call it" callback, once a chapter', () =>
     }
   });
 });
+
+describe('mail arrives in the world, and one line goes back', () => {
+  it('Marisol\'s letters wait under Fumi\'s cat and in Sun-hee\'s basin, not only at a window', async () => {
+    const { EXAMINES } = await import('../src/content/world');
+    assert.ok(EXAMINES['nekonap']!.some((a) => a.map === 'minshuku' && a.node === 'c4.mail.neko'));
+    assert.ok(EXAMINES['basin']!.some((a) => a.map === 'busan' && a.node === 'c5.mail.fish'));
+    assert.ok(NODES['c4.mail.neko']!.effects!.includes('letter:c4.marisol'));
+    assert.ok(NODES['c5.mail.fish']!.effects!.includes('letter:c5.marisol'));
+  });
+
+  it('the line written back to Marisol is quoted in her next letter', async () => {
+    const { LETTERS } = await import('../src/content/world');
+    const first = LETTERS.find((l) => l.id === 'c4.marisol' && l.reply)!;
+    const reply = NODES[first.reply!]!;
+    const flags = reply.choices!.map((c) => NODES[c.goto]!.effects!.find((e) => e.startsWith('set:'))!.slice(4));
+    for (const f of flags) {
+      assert.ok(LETTERS.some((l) => l.id === 'c5.marisol' && l.when?.has?.includes(f)), `no Busan letter answers ${f}`);
+    }
+  });
+});

@@ -757,6 +757,13 @@ export const BUSAN_NODES: NodeMap = {
     ],
     effects: ['letter:c5.marisol'],
   },
+  'c5.mail.fish': {
+    lines: [
+      { text: 'In the basin by Sun-hee’s elbow, the extra fish is wrapped twice: newspaper, then an envelope with your name on it.' },
+      { who: 'Sun-hee', text: 'The post auntie gave it to me, I gave it to the fish. Fish keeps letters better than pockets.' },
+    ],
+    effects: ['letter:c5.marisol'],
+  },
   'c5.post.idle': {
     lines: [
       { text: 'MULMANG-GOL POST. Clerk asleep with great dignity. No more mail today.' },
@@ -1080,6 +1087,8 @@ export const BUSAN_EXAMINES: Record<string, ExamineArm[]> = {
   barrow: [{ node: 'c5.ex.barrow' }],
   fishrack: [{ node: 'c5.ex.rack' }],
   basin: [
+    // Marisol's letter came to the fish, not the window: Sun-hee kept it dry.
+    { map: 'busan', when: { has: ['c5.arrived'], not: ['letter.read.c5.marisol'] }, node: 'c5.mail.fish', cue: true },
     // Once the market cat has processed you, a basin offers the customary
     // tribute; the cat issues its receipt on the next visit.
     { when: { has: ['c5.cat.seen'], not: ['egg.c5.scale'] }, node: 'c5.egg.scale' },
@@ -1186,6 +1195,27 @@ export const BUSAN_LETTERS: LetterDef[] = [
       'Dear traveler. The museum thrives. The gift shop opened Tuesday. It sells rocks.',
       'Some customers claim they saw these rocks in an earlier scheme of mine. Correct. The rocks have experience now, and experienced rocks cost more.',
       'The dog has opinions about the gift shop. As he pays in neither facts nor money, they are noted and ignored.',
+    ],
+  },
+  {
+    // She got your postcard, and answers the line you wrote.
+    id: 'c5.marisol',
+    from: 'Marisol, the stall on the malecón',
+    when: { has: ['c2.casero', 'c4.reply.scale'] },
+    body: [
+      'To my regular. Your postcard came. "A scale as honest as yours," you wrote. I read it to the pelican twice.',
+      'Tell the Korea aunties their scales will be inspected when I visit, which is never, so they are safe.',
+      'Learn their word for the yapa and bring it home to me, pe.',
+    ],
+  },
+  {
+    id: 'c5.marisol',
+    from: 'Marisol, the stall on the malecón',
+    when: { has: ['c2.casero', 'c4.reply.yapa'] },
+    body: [
+      'To my regular. Your postcard came. "Keep my yapa warm," it says. It is warm. It is also getting bigger, pe.',
+      'The bonito came back the week you left. Typical. Your fish waits for no one, but your stall remembers you.',
+      'They tell me the markets there are run by the aunties. Learn their word for the yapa and bring it home to me.',
     ],
   },
   {
