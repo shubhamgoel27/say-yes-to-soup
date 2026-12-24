@@ -6,6 +6,7 @@ import { GALLEY_MAP, SHIP_MAP } from './map';
 import { RECALL } from './recall';
 import { COURT_DRESSING, STAGING } from './staging';
 import { GalleyPanel, StarPanel } from '../../ui/games/crossing';
+import { SingPanel } from '../../ui/games/karaoke';
 import { handWords } from '../../ui/games/scene';
 
 /** Chapter Three: the Crossing. Thirty-one days; the ship is a village. */
@@ -48,6 +49,17 @@ export const CHAPTER: ChapterDef = {
       hardHow:
         'The hard telling: the marks shrink to the heart of each sky, Hana keeps her counsel, and you have only till eight bells.',
       make: (root, audio) => new StarPanel(root, audio as AudioBus),
+    },
+    {
+      // Your turn at the karaoke: a short song on a beat, never lost.
+      flag: 'c3.sing.start',
+      doneNode: 'c3.sung',
+      title: 'Karaoke night',
+      replayable: false,
+      howTo: [
+        handWords('Space as the gold ball lands on each word. Miss one and the crew hums it for you; the song never waits and never stops.'),
+      ],
+      make: (root, audio) => new SingPanel(root, audio as AudioBus),
     },
   ],
   recall: RECALL,

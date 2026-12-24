@@ -25,7 +25,7 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'c5.hotteok.flipped',
       title: 'The hotteok griddle',
       howTo: [
-        handWords('Space presses and flips in one motion. Time it to the golden middle of the heat gauge: three for the stall, then two more when the friends arrive.'),
+        handWords('Hold Space to lean on the press, and let go when the dough fills the chalk ring. Then Space flips it on the golden middle of the heat gauge. Three for the stall.'),
         'Burn one and nothing is lost: Mi-ja eats the dark one herself, and the next dough drops onto the iron on its own.',
         'Press while the dough is still pale and Mi-ja holds your wrist; that disc keeps your thumbprint and never turns gold.',
       ],

@@ -5,7 +5,7 @@ import { DELHI_JOURNAL, DELHI_TASKS } from './journal';
 import { DELHI_HAVELI_MAP, DELHI_LANGAR_MAP, DELHI_MAP, DELHI_ROOFTOP_MAP } from './map';
 import { DELHI_STATION_EVENTS, DELHI_STATION_NODES } from './stations';
 import { RECALL } from './recall';
-import { ParanthaPanel, PatangPanel } from '../../ui/games/delhi';
+import { LetGoPanel, ParanthaPanel, PatangPanel } from '../../ui/games/delhi';
 import { handWords } from '../../ui/games/scene';
 import { keysOrTaps } from '../../ui/responsive';
 
@@ -68,6 +68,15 @@ export const CHAPTER: ChapterDef = {
       hardHow:
         'The hard telling: waxed dor on every rival roof, rivals that saw while you hesitate, more pigeons than sky, and three patangs on the charkhi with not one more behind them. The kucha will remember either way.',
       make: (root, audio) => new PatangPanel(root, audio as AudioBus, true),
+    },
+    {
+      // The goodbye kite: watched, not flown, so no card stands in front of it.
+      flag: 'c11.letgo.start',
+      doneNode: 'c11.yusuf.five',
+      title: 'The fifth kite',
+      replayable: false,
+      cardless: true,
+      make: (root, audio) => new LetGoPanel(root, audio as AudioBus),
     },
   ],
   recall: RECALL,

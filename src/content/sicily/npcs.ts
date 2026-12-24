@@ -678,7 +678,7 @@ export const SICILY_NODES: NodeMap = {
   },
   'c8.scopa.done': {
     lines: [
-      { text: 'The last sweep is yours. SCOPA, and it comes out of you at the correct volume, which is too loud.' },
+      { text: 'The last card goes down, and SCOPA comes out of you anyway, at the correct volume, which is too loud.' },
       { who: 'The Elders', text: 'Ha! The chair chose well. You lose the next hundred games, of course, but this one is yours forever.' },
     ],
     effects: ['clear:c8.scopa.start', 'set:c8.scopa.won', 'journal:people.elders'],

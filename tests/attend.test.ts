@@ -80,9 +80,9 @@ const roll = (): Bot => {
 type Case = { flag: string; careful: () => Bot; masher: () => Bot; before: number; slower?: number };
 const CASES: Case[] = [
   { flag: 'wave.start', careful: BOTS['wave.start']!, masher: () => mash(), before: 15, slower: 1.5 },
-  { flag: 'c2.cook.start', careful: BOTS['c2.cook.start']!, masher: () => mash(), before: 10, slower: 1.5 },
+  { flag: 'c2.cook.start', careful: BOTS['c2.cook.start']!, masher: () => mash(), before: 11.9, slower: 1.5 },
   { flag: 'c3.cook.start', careful: BOTS['c3.cook.start']!, masher: () => mash(), before: 9 },
-  { flag: 'c5.hotteok.start', careful: BOTS['c5.hotteok.start']!, masher: () => mash(), before: 8.1 },
+  { flag: 'c5.hotteok.start', careful: BOTS['c5.hotteok.start']!, masher: () => mash(), before: 7.2 },
   { flag: 'c8.cook.start', careful: BOTS['c8.cook.start']!, masher: () => mash(), before: 10, slower: 2 },
   // Pass 5: the story's phase changes now hold Space for a beat (and the dig
   // waits a second for Justina's stick), so leftover presses cannot dig a
@@ -257,7 +257,7 @@ describe('gold is for the hand that waits', () => {
     assert.ok(r.done, 'the masher was locked out');
     assert.equal(r.panel.golden, 0, 'mashing still earned gold');
     const careful = storyRun('c5.hotteok.start', BOTS['c5.hotteok.start']!(), 1);
-    assert.ok(careful.panel.golden >= 4, 'a careful batch should be mostly gold');
+    assert.equal(careful.panel.golden, careful.panel.rounds, 'a careful batch should be all gold');
   });
 });
 

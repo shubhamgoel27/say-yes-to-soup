@@ -168,6 +168,22 @@ function hyacinth(g: CanvasRenderingContext2D, x: number, y: number, s: number, 
   g.restore();
 }
 
+/** What a clean stroke does to the boat, said a little differently each time. */
+const SURGES = [
+  'A hundred blades bite as one, and the boat SURGES.',
+  'The spray goes up in one white sheet.',
+  'A hundred oars, one sound, and the bank slides back.',
+  'She lifts and runs; the singer grins without missing a word.',
+];
+
+/** Auntie Leela's nod to a course well seated, in turns. */
+const JUST_SO: ((next: string) => string)[] = [
+  (n) => `Just so. Now the ${n}, with the right hand, like you have done this all your life.`,
+  (n) => `Seated. The aunties say nothing, which is praise. Now the ${n}.`,
+  (n) => `Right where it lives. Now the ${n}, and mind the leaf's tip.`,
+  (n) => `Auntie Leela allows it with one eyebrow. The ${n} next.`,
+];
+
 const ROW_LEGEND = [{ keys: ['space'], does: 'pull on the call, when the blade is in the water' }] as const;
 
 export class RowPanel {
@@ -348,7 +364,7 @@ export class RowPanel {
         this.speed += this.tune.speedInc;
         this.audio.slosh();
         this.call = (this.call + 1) % CALLS.length;
-        this.hint = `${CALLS[this.call]} A hundred blades bite as one, and the boat SURGES.`;
+        this.hint = `${CALLS[this.call]} ${SURGES[this.good % SURGES.length]}`;
         if (this.tune === ROW_EASY && !this.rival && this.progress >= RIVAL_AT) {
           // The race's twist: a rival chundan noses level, and the singer
           // answers by doubling the song. Quicker, never narrower.
@@ -547,7 +563,7 @@ export class RowPanel {
     cap(
       g,
       this.phase === 'row'
-        ? `${prog}m of 100 · ${this.good} clean strokes`
+        ? `${prog}m of 100 · ${this.good} clean stroke${this.good === 1 ? '' : 's'}`
         : this.phase === 'wallow'
           ? 'the song got away · the boat wallows'
           : 'across the line',
@@ -1313,7 +1329,7 @@ export class SadyaPanel {
               ? (this.course % 2
                   ? `The boy inspects the ${c.item} and allows it. Now the ${next.item}.`
                   : `Into its seat; he does not look up from it. Now the ${next.item}.`)
-              : `Just so. Now the ${next.item}, with the right hand, like you have done this all your life.`;
+              : (JUST_SO[this.course % JUST_SO.length] as (n: string) => string)(next.item);
         } else if (!this.hard && this.leaf === 1) {
           // The story's second beat: the leaf beside yours, from memory.
           this.phase = 'next';
@@ -1613,6 +1629,15 @@ const SPILL_LIMIT = 3;
 const HARD_PULL_TARGETS = [0.6, 0.76, 0.9];
 /** Story: the boatman's glass, pulled higher, two pulls and no warm-up. */
 const BOATMAN_TARGETS = [0.7, 0.86];
+/** The boatman's pulls get their own words; the first glass's are spent. */
+const BOATMAN_PRAISE = [
+  'Higher than the first glass, and the rain gets a share of the stream. The froth stands up proud.',
+  'Arm at full stretch over the steps. The boatman whistles once across the water. That is chaya.',
+];
+/** Froth on the glass, in pixels over the tea, per unit of arm: the pour's own meter. */
+const FROTH_PER_ARM = 34;
+/** Seconds the milk takes to boil; a wait you feel, not one you sit through. */
+const BOIL_S = 3.8;
 const CHAYA_HARD = { arm: 0.58, armAccel: 0.3, spills: 2, boilOver: 2.2 };
 const CHAYA_EASY = { arm: 0.45, armAccel: 0.25, spills: SPILL_LIMIT, boilOver: Infinity };
 
@@ -1732,6 +1757,7 @@ export class ChayaPanel {
   private lows = 0;
   private overs = 0;
   private boils = 0;
+  private lowRun = 0; // story: short pours in a row, for Shaji's hand
   /** Story: the first glass is served; this pull is the boatman's. */
   private glass = 1;
 
@@ -1769,6 +1795,7 @@ export class ChayaPanel {
     this.lows = 0;
     this.overs = 0;
     this.boils = 0;
+    this.lowRun = 0;
     this.serve = 'under';
     this.glass = 1;
     this.hint = this.hard
@@ -1791,7 +1818,7 @@ export class ChayaPanel {
     const sc = this.scene;
     if (this.phase === 'boil') {
       const was = this.boil;
-      this.boil = Math.min(1, this.boil + dt / 4.5);
+      this.boil = Math.min(1, this.boil + dt / BOIL_S);
       if (was < 1 && this.boil >= 1) {
         this.audio.chime();
         this.hint = this.hard
@@ -1939,11 +1966,19 @@ export class ChayaPanel {
         this.audio.blip();
         this.hint = 'The arm climbs, the stream thins and sings. Let go when the height feels like bragging.';
       } else {
-        this.lifting = false;
         const target = this.targets[this.pullIdx] ?? 0.8;
+        if (!this.hard && this.lowRun >= 3 && this.arm < target) {
+          // Story: after a run of short pours Shaji takes your elbow and does
+          // not let it drop until the froth is up. Slower than trusting the
+          // wrist, never stuck.
+          this.hint = 'Shaji\'s hand is under your elbow, lifting. "Higher. Watch the froth climb."';
+          return;
+        }
+        this.lifting = false;
         if (this.arm >= target) {
+          this.lowRun = 0;
           this.audio.chime();
-          this.hint = PULL_PRAISE[Math.min(PULL_PRAISE.length - 1, this.pullIdx + (this.glass > 1 ? 1 : 0))] as string;
+          this.hint = (this.glass > 1 ? BOATMAN_PRAISE[this.pullIdx] : PULL_PRAISE[this.pullIdx]) ?? (PULL_PRAISE[PULL_PRAISE.length - 1] as string);
           this.pullIdx++;
           this.arm = 0;
           this.pourGlow = 1;
@@ -1961,6 +1996,7 @@ export class ChayaPanel {
           this.audio.bump();
           this.arm = 0;
           this.lows++;
+          this.lowRun++;
           this.chayaCoach();
           this.hint = missLine(SURRENDER_LINES, this.lows - 1, SURRENDER_HELP);
           if (sc && !calm()) sc.thump(2.5, 0);
@@ -1989,8 +2025,10 @@ export class ChayaPanel {
       if (sc) sc.flash('#ffe9b0', 0.4);
       if (!this.hard) {
         this.hint =
-          this.serve === 'under'
-            ? 'The boatman takes it one hand under, the way it was given, and drinks it standing in the boat. Shaji nods like a co-conspirator. Press Space.'
+          this.lows >= 3
+            ? 'The boatman drinks it standing in the boat and pronounces it chaya. Shaji rubs his elbow. "Tomorrow, kunje, your own arm." Press Space.'
+            : this.serve === 'under'
+            ? 'The boatman takes it one hand under, the way it was given, and drinks it standing in the boat. Shaji grins like a co-conspirator. Press Space.'
             : 'You hand it down to the boat with a flourish and the boatman toasts you with it. Shaji\'s eyebrow files a small report. Press Space.';
         return;
       }
@@ -2042,7 +2080,7 @@ export class ChayaPanel {
     } else if (this.phase === 'pull') {
       this.paintPull(g, t);
       const wet = this.spills > 0 ? `  ·  counter: wet x${this.spills}` : '';
-      cap(g, `pull ${Math.min(this.pullIdx + 1, 3)} of 3${wet}`);
+      cap(g, `pull ${Math.min(this.pullIdx + 1, this.targets.length)} of ${this.targets.length}${wet}`);
     } else {
       this.paintServe(g, t);
       cap(
@@ -2123,9 +2161,21 @@ export class ChayaPanel {
     label(g, 'to here', 243, targetY + 5, 'rgba(240,240,230,0.65)', 15);
 
     // The catch glass, filling and frothing, a thin curl of steam above.
+    // The froth is the meter: it climbs with the arm, and the chalk tick on
+    // the glass is where tonight's pull wants it.
     const fill = Math.min(1, 0.22 + this.pullIdx * 0.24 + (this.lifting ? this.arm * 0.1 : 0));
-    const froth = 2.5 + this.pullIdx * 5 + (this.lifting ? this.arm * 4 : 0) + this.pourGlow * 3;
+    const froth = this.lifting ? 3 + this.arm * FROTH_PER_ARM : 2.5 + this.pullIdx * 5 + this.pourGlow * 3;
     this.paintGlass(g, 410, 250, 1, fill, froth, t);
+    const surf = 250 - 4 - fill * (46 - 8);
+    const tickY = surf - 3 - target * FROTH_PER_ARM;
+    const made = this.lifting && this.arm >= target;
+    g.strokeStyle = made ? 'rgba(255,222,140,0.95)' : 'rgba(240,240,230,0.8)';
+    g.lineWidth = made ? 3 : 2;
+    g.beginPath();
+    g.moveTo(388, tickY);
+    g.lineTo(432, tickY);
+    g.stroke();
+    label(g, made ? 'froth!' : 'froth to here', 476, tickY + 5, made ? 'rgba(255,222,140,0.95)' : 'rgba(240,240,230,0.7)', 14);
     g.strokeStyle = 'rgba(240,246,242,0.35)';
     g.lineWidth = 1.8;
     g.lineCap = 'round';
