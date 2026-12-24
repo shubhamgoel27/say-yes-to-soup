@@ -168,6 +168,22 @@ function hyacinth(g: CanvasRenderingContext2D, x: number, y: number, s: number, 
   g.restore();
 }
 
+/** What a clean stroke does to the boat, said a little differently each time. */
+const SURGES = [
+  'A hundred blades bite as one, and the boat SURGES.',
+  'The spray goes up in one white sheet.',
+  'A hundred oars, one sound, and the bank slides back.',
+  'She lifts and runs; the singer grins without missing a word.',
+];
+
+/** Auntie Leela's nod to a course well seated, in turns. */
+const JUST_SO: ((next: string) => string)[] = [
+  (n) => `Just so. Now the ${n}, with the right hand, like you have done this all your life.`,
+  (n) => `Seated. The aunties say nothing, which is praise. Now the ${n}.`,
+  (n) => `Right where it lives. Now the ${n}, and mind the leaf's tip.`,
+  (n) => `Auntie Leela allows it with one eyebrow. The ${n} next.`,
+];
+
 const ROW_LEGEND = [{ keys: ['space'], does: 'pull on the call, when the blade is in the water' }] as const;
 
 export class RowPanel {
@@ -348,7 +364,7 @@ export class RowPanel {
         this.speed += this.tune.speedInc;
         this.audio.slosh();
         this.call = (this.call + 1) % CALLS.length;
-        this.hint = `${CALLS[this.call]} A hundred blades bite as one, and the boat SURGES.`;
+        this.hint = `${CALLS[this.call]} ${SURGES[this.good % SURGES.length]}`;
         if (this.tune === ROW_EASY && !this.rival && this.progress >= RIVAL_AT) {
           // The race's twist: a rival chundan noses level, and the singer
           // answers by doubling the song. Quicker, never narrower.
@@ -547,7 +563,7 @@ export class RowPanel {
     cap(
       g,
       this.phase === 'row'
-        ? `${prog}m of 100 · ${this.good} clean strokes`
+        ? `${prog}m of 100 · ${this.good} clean stroke${this.good === 1 ? '' : 's'}`
         : this.phase === 'wallow'
           ? 'the song got away · the boat wallows'
           : 'across the line',
@@ -1313,7 +1329,7 @@ export class SadyaPanel {
               ? (this.course % 2
                   ? `The boy inspects the ${c.item} and allows it. Now the ${next.item}.`
                   : `Into its seat; he does not look up from it. Now the ${next.item}.`)
-              : `Just so. Now the ${next.item}, with the right hand, like you have done this all your life.`;
+              : (JUST_SO[this.course % JUST_SO.length] as (n: string) => string)(next.item);
         } else if (!this.hard && this.leaf === 1) {
           // The story's second beat: the leaf beside yours, from memory.
           this.phase = 'next';

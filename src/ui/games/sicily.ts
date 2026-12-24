@@ -2486,13 +2486,19 @@ export class CannoloPanel {
           this.fill = 0;
           this.hint = generous
             ? 'Generous, but the shell holds. "Now the other end. A cannolo has no back door, friend; both ends or it is a lie with a hole in it."'
-            : 'Clean stop. "Now the other end. A cannolo has no back door, friend. Both ends, always."';
+            : ([
+                'Clean stop. "Now the other end. A cannolo has no back door, friend. Both ends, always."',
+                'Clean. "The other end, and the same courage."',
+                'Clean again. Alfio does not even look. "Other end."',
+              ][this.shell] ?? 'Clean stop. The other end.');
         } else {
           this.creamDone1 = this.fill;
           this.phase = 'garnish';
           this.audio.chime();
           sc?.flash('#fff2d8', 0.18);
-          this.hint = generous
+          this.hint = this.shell > 0
+            ? (['Both ends full. Garnish, by arrows; Alfio is already wrapping the last one.', 'Both ends, and the shell sings when you set it down. Garnish it.'][this.shell - 1] ?? 'Both ends full. Garnish it.')
+            : generous
             ? 'Both ends full to the brim and holding. "Now the ends get dressed. Arrows choose the garnish; there is no wrong door on this one."'
             : 'Both ends, filled at the moment, no sooner. "Now the garnish. Arrows choose; every answer is correct, which is rare in this country."';
         }

@@ -1312,7 +1312,8 @@ export class OfrendaPanel {
         ? 'Refugio lights the last candle: so nobody trips on the dark, she says. Then, gently: "Next year, slower. The dead are in no hurry, and neither is the altar." Press Space.'
         : 'Refugio lights the last candle: so nobody trips on the dark, she says. Press Space.';
     } else {
-      this.hint = 'The village watches, and nobody corrects a single placement. Next: choose a level, Space to set.';
+      // The village's silence is said once; after that the echoes speak.
+      this.hint = this.idx === 1 ? 'The village watches, and nobody corrects a single placement. Next: choose a level, Space to set.' : 'Next: choose a level, Space to set.';
     }
   }
 
