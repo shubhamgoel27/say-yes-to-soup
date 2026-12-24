@@ -919,7 +919,9 @@ export const ZANZIBAR_NODES: NodeMap = {
   },
   'c7.ali.sail': {
     lines: [{ text: 'The freighter takes you the way the coast gave you everything: without hurry. Zanzibar lowers itself into the sea line, pole pole.' }],
-    effects: ['travel:sicily'],
+    // The chapter closes here, on the launch, after the empty bench and the
+    // waving girl: never in the middle of the walk down to the jetty.
+    effects: ['set:c7.seenoff', 'travel:sicily'],
   },
   'c7.ali.wait': {
     lines: [{ who: 'Ali', text: 'Haya. The sea does not run out of north.' }],

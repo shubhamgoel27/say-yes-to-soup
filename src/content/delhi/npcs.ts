@@ -434,6 +434,17 @@ export const DELHI_NODES: NodeMap = {
       { text: 'Bantu has found his place on the long dari, plate held out for the dal.' },
       { who: 'Bantu', text: 'Same dal for the teacher, the uncle and me. Best restaurant in Delhi, and nobody gets a bill.' },
     ],
+    // With the chit in hand the evening is no reason to strand you: the red
+    // thread sends you to him wherever he eats, so the ride is offered here
+    // too, and the rickshaw waits outside the gurdwara gate.
+    choices: [
+      { text: 'Ride to the station', goto: 'c11.bantu.langarGo', when: { has: ['c11.complete'] } },
+      { text: 'Not yet; finish the dal', goto: 'c11.bantu.stay', when: { has: ['c11.complete'] } },
+    ],
+  },
+  'c11.bantu.langarGo': {
+    lines: [{ who: 'Bantu', text: 'After the dal. Chalo! The rickshaw is parked at the gate, eating nothing.' }],
+    next: 'c11.depart',
   },
   'c11.bantu.idle': {
     lines: [
