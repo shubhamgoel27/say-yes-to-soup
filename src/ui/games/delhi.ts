@@ -1,6 +1,6 @@
 import type { Dir } from '../../engine/input';
 import type { AudioBus } from '../../engine/audio';
-import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, PressMarks, offBy, calm } from './scene';
+import { Scene, mountScene, type PanelChrome, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, PressMarks, offBy, calm } from './scene';
 import { crowd } from './scene';
 import { RUN, coach, freshRun, tip } from './run';
 import { AxisStrokes, type PointPhase, Touch } from './point';
@@ -1809,6 +1809,27 @@ function stormBank(): HTMLCanvasElement {
   return cv;
 }
 
+let stormTailCache: HTMLCanvasElement | null = null;
+/** The storm bank feathered at its west and lower edges: the back of a storm going away. */
+function stormTail(): HTMLCanvasElement {
+  if (stormTailCache) return stormTailCache;
+  const { cv, g } = surface(380, 170);
+  g.drawImage(stormBank(), 0, 0);
+  g.globalCompositeOperation = 'destination-in';
+  const west = g.createLinearGradient(0, 0, 150, 0);
+  west.addColorStop(0, 'rgba(0,0,0,0)');
+  west.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = west;
+  g.fillRect(0, 0, 380, 170);
+  const low = g.createLinearGradient(0, 90, 0, 165);
+  low.addColorStop(0, 'rgba(0,0,0,1)');
+  low.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = low;
+  g.fillRect(0, 0, 380, 170);
+  stormTailCache = cv;
+  return cv;
+}
+
 /**
  * A paper patang: diamond on a bamboo spine, bowed cross, tassel tail.
  * Rotation follows flight; the tail flutters against the wind's grain.
@@ -3075,40 +3096,68 @@ export class PatangPanel {
 // ------------------------------------------------------------ the fifth kite
 
 /**
- * LetGoPanel: Delhi's goodbye, done rather than told. One plain patang goes
- * up over the domes with no rival in the sky; the dor runs out past the
- * knot, the charkhi spins empty, and the kite goes west into the gold,
- * small, then smaller. Yusuf scratches a fifth kite into the parapet beside
- * the four already there. No input: it plays itself in about ten seconds,
- * and Space at any point lands straight on the last frame.
+ * LetGoPanel: Delhi's goodbye, done with the hands. One plain patang waits
+ * on a short line over the domes, minutes after the storm, its last cloud
+ * going east. Hold Space (or a finger on the sky) and the dor is in your
+ * fingers: she climbs while you hold, and dips, patient, when you ease off.
+ * Once she is as high as the dor goes, letting go is the goodbye: the dor
+ * runs out past the knot, the charkhi spins empty, and the kite goes west
+ * into the gold. Yusuf watches from the parapet and scratches a fifth kite
+ * beside the four. Nothing skips it; a player who never lets go has their
+ * fingers opened for them, gently, by Yusuf.
  */
 const LETGO_FLAG = 'c11.letgo.start';
-/** The release's beats, in seconds: up, let go, gone west, the tally. */
+/** Held seconds to climb as high as the dor goes; then the release's beats. */
 const LG_CLIMB = 3;
 const LG_LOOSE = 4;
 const LG_GONE = 8.4;
 const LG_END = 10;
+/** Seconds a let-up line sinks the kite per second, never below the start. */
+const LG_DIP = 0.4;
+/** Seconds of holding at the top before Yusuf opens your fingers for you. */
+const LG_HAND = 6;
+/** A press without a held key (a tap screen, the test rig) is a tug of this many held seconds. */
+const LG_TUG = 0.75;
 /** Where the four old marks and the fresh one are scratched on the parapet. */
 const TALLY_X = 470;
 const TALLY_Y = 300;
+/** Yusuf at the parapet: his feet's x, and the crown of his topi. */
+const YUSUF_X = 604;
+const YUSUF_TOP = 196;
 
+/** The goodbye's lines once the kite is loosed, keyed to the release clock. */
 const LETGO_LINES: [number, string][] = [
-  [0, 'Plain paper, no rival up. It climbs over the domes on its own.'],
   [LG_CLIMB, 'You open your fingers, and the dor runs out past the knot.'],
-  [LG_LOOSE + 1.2, 'West over the roofs it goes, small, then smaller.'],
+  [LG_LOOSE + 1.2, 'West over the wet roofs it goes, small, then smaller.'],
   [LG_GONE - 1, 'Below, a child shouts woh kata at nobody.'],
   [LG_GONE + 0.4, 'Yusuf scratches a fifth kite into the parapet, beside the four. Press Space.'],
 ];
 
+const LG_LEGEND = [{ keys: ['space'], does: 'hold the dor · let go when ready', touch: 'hold a finger on the sky · lift it to let go' }] as const;
+const LG_LEGEND_DONE = [{ keys: ['space'], does: 'go on', touch: null }] as const;
+
 export class LetGoPanel {
   /** 'done' is the won payoff and only that; see GamePanel.phase. */
-  phase: 'release' | 'done' = 'release';
+  phase: 'hold' | 'release' | 'done' = 'hold';
+  /** The kite's clock: held seconds while climbing, then the release's own. */
   private t = 0;
-  private hint = '';
+  hint = '';
   private onDone: (() => void) | null = null;
   private scene: Scene | null = null;
-  private setHint: ((h: string) => void) | null = null;
+  private chrome: PanelChrome | null = null;
   private scratched = false;
+  /** Space held, a finger on the sky, and whether this run hears held keys at all. */
+  private keyHeld = false;
+  private finger = false;
+  private holdSeen = false;
+  /** A key already down when the panel opened is the last line's Space, not a grip. */
+  private armed = false;
+  /** Seconds held at the top without letting go. */
+  private topT = 0;
+  /** Did Yusuf open your fingers, or did you? */
+  private helped = false;
+  /** Rising notes already sounded on the climb, so each plays once. */
+  private climbNotes = 0;
 
   constructor(
     private root: HTMLElement,
@@ -3122,38 +3171,97 @@ export class LetGoPanel {
   open(onDone: () => void) {
     this.onDone = onDone;
     freshRun(LETGO_FLAG);
-    this.phase = 'release';
+    this.phase = 'hold';
     this.t = 0;
+    this.topT = 0;
     this.scratched = false;
-    this.hint = LETGO_LINES[0]![1];
+    this.helped = false;
+    this.keyHeld = false;
+    this.finger = false;
+    this.holdSeen = false;
+    this.armed = false;
+    this.climbNotes = 0;
+    this.hint = 'The dor is in your fingers, the roofs still wet. Hold Space, and she climbs.';
     this.root.hidden = false;
     this.scene ??= new Scene();
     this.scene.restart();
-    this.setHint = mountScene(this.root, 'The Fifth Kite', this.scene, [{ keys: ['space'], does: 'go on' }]).setHint;
-    this.setHint(this.hint);
+    this.chrome = mountScene(this.root, 'The Fifth Kite', this.scene, LG_LEGEND);
+    this.chrome.setHint(this.hint);
+  }
+
+  /** The key that opened the panel is up: a grip from here on is a grip. */
+  get ready(): boolean {
+    return this.armed;
+  }
+
+  /** She is as high as the dor goes; letting go now is the goodbye. */
+  get atTop(): boolean {
+    return this.phase === 'hold' && this.t >= LG_CLIMB;
+  }
+
+  private get held(): boolean {
+    return this.armed && (this.keyHeld || this.finger);
   }
 
   tick(dt: number) {
     if (!this.isOpen) return;
-    const was = this.t;
-    this.t = Math.min(LG_END, this.t + dt);
-    this.beats(was);
-    for (const [at, line] of LETGO_LINES) if (this.t >= at) this.hint = line;
+    if (this.phase === 'hold') this.climb(dt);
+    else {
+      const was = this.t;
+      this.t = Math.min(LG_END, this.t + dt);
+      this.beats(was);
+      for (const [at, line] of LETGO_LINES) if (this.t >= at) this.hint = line;
+      if (this.helped && this.t < LG_LOOSE + 1.2) this.hint = 'Yusuf comes over and opens your fingers, one at a time. "Like that." The dor runs out past the knot.';
+    }
     this.scene?.frame(dt, (g) => this.paint(g));
-    this.setHint?.(this.hint);
+    this.chrome?.setHint(this.hint);
   }
 
-  /** The few sounds and sparks that mark the beats as the clock passes them. */
-  private beats(was: number) {
-    const s = this.scene;
-    const past = (at: number) => was < at && this.t >= at;
-    if (past(LG_CLIMB)) {
-      this.audio.slosh(); // the dor hissing off the charkhi
-      if (s && !calm()) s.burst(ANCHOR.x, 312, { n: 8, color: '#f4ead8', kind: 'spark', speed: 70, grav: 120, size: 1.8, life: 0.5 });
+  /** The held part: she climbs while you hold, dips while you do not, waits at the top. */
+  private climb(dt: number) {
+    if (this.held) {
+      this.t = Math.min(LG_CLIMB, this.t + dt);
+      if (this.t >= LG_CLIMB) this.topT += dt;
+    } else if (this.t >= LG_CLIMB && this.armed && this.holdSeen) {
+      this.letGo();
+      return;
+    } else {
+      this.t = Math.max(0, this.t - LG_DIP * dt);
     }
+    // A note up the scale for each quarter of the climb: holding is a rising tune.
+    const step = Math.floor((this.t / LG_CLIMB) * 4 + 1e-6);
+    if (step > this.climbNotes) {
+      this.climbNotes = step;
+      this.audio.weaveNote(step);
+    }
+    if (this.topT >= LG_HAND) {
+      this.helped = true;
+      this.letGo();
+      return;
+    }
+    if (this.t >= LG_CLIMB) this.hint = 'As high as the dor goes, over the domes and the last of the cloud. Let go when you are ready.';
+    else if (this.held) this.hint = 'Plain paper, no rival up. She climbs as long as you keep the line.';
+    else if (this.t > 0) this.hint = 'The line eases and she dips, patient. Hold Space and she climbs again.';
+  }
+
+  /** The goodbye itself: the dor runs out, and from here the sky does the rest. */
+  private letGo() {
+    this.phase = 'release';
+    this.t = LG_CLIMB;
+    this.hint = LETGO_LINES[0]![1];
+    this.chrome?.setLegend([]);
+    this.audio.slosh(); // the dor hissing off the charkhi
+    const s = this.scene;
+    if (s && !calm()) s.burst(ANCHOR.x, 312, { n: 8, color: '#f4ead8', kind: 'spark', speed: 70, grav: 120, size: 1.8, life: 0.5 });
+  }
+
+  /** The few sounds and sparks that mark the release's beats as the clock passes them. */
+  private beats(was: number) {
+    const past = (at: number) => was < at && this.t >= at;
     if (past(LG_GONE)) this.scratch();
     if (this.t >= LG_END && this.phase !== 'done') {
       this.phase = 'done';
+      this.chrome?.setLegend(LG_LEGEND_DONE);
       // Delhi's own cadence, plain: a goodbye still lands on its home note.
       this.audio.served();
     }
@@ -3171,13 +3279,26 @@ export class LetGoPanel {
   }
 
   onDir(_dir: Dir) {
-    // Nothing to steer: this one is only watched.
+    // Nothing to steer: the wind has the kite, you have only the dor.
   }
 
-  /** On glass a touch anywhere on the sky is Space; the end answers the compass. */
+  /** Space held this frame. Nothing counts until the key that ended the last line is up. */
+  hold(down: boolean) {
+    this.holdSeen = true;
+    if (!down) this.armed = true;
+    this.keyHeld = down;
+  }
+
+  /** On glass the sky is the dor: a finger down holds it, lifted lets it go. The end answers the compass. */
   onPoint(_u: number, _v: number, phase: 'down' | 'move' | 'up'): boolean {
     if (this.phase === 'done') return false;
-    if (phase === 'down') this.onAction();
+    if (this.phase === 'hold') {
+      if (phase === 'down') {
+        this.armed = true;
+        this.holdSeen = true;
+      }
+      this.finger = phase !== 'up';
+    }
     return true;
   }
 
@@ -3189,17 +3310,17 @@ export class LetGoPanel {
       done?.();
       return;
     }
-    // Space skips to the last frame, tally and all; the next Space goes on.
-    const was = this.t;
-    this.t = LG_END;
-    this.beats(was);
-    this.hint = LETGO_LINES[LETGO_LINES.length - 1]![1];
+    // A held key does the work in tick(); only a hand with no held keys
+    // (a tap screen, the test rig) climbs by tugs, and lets go by a tug at the top.
+    if (this.phase !== 'hold' || this.holdSeen) return;
+    if (this.t >= LG_CLIMB) this.letGo();
+    else this.t = Math.min(LG_CLIMB, this.t + LG_TUG);
   }
 
   /** The kite's place in the sky at time t: up on its line, then away west. */
   private kite(t: number): { x: number; y: number; s: number; a: number } {
-    if (t < LG_CLIMB) {
-      const k = easeOutCubic(t / LG_CLIMB);
+    if (t < LG_CLIMB || this.phase === 'hold') {
+      const k = easeOutCubic(Math.min(1, t / LG_CLIMB));
       return { x: 300 + 120 * k, y: 262 - 160 * k, s: 22 + 4 * k, a: 1 };
     }
     // Loosed: a lazy drift west and up toward the low sun, shrinking.
@@ -3213,19 +3334,22 @@ export class LetGoPanel {
     if (!s) return;
     const time = s.time;
     const t = this.t;
+    const loosed = this.phase !== 'hold';
     g.drawImage(skyBg(), 0, 0);
+    this.paintStormTail(g, time);
     g.drawImage(hazeFar(), -34 + Math.sin(time * 0.05) * 8, 126);
     g.drawImage(hazeMid(), -46 + Math.sin(time * 0.045 + 1.3) * 11, 194);
 
     const k = this.kite(t);
-    // The dor: taut from the charkhi while held, then a loose thread trailing
-    // the kite away once it runs past the knot.
+    // The dor: taut from the charkhi while held, a lazy belly while eased,
+    // then a loose thread trailing the kite away once it runs past the knot.
     g.strokeStyle = 'rgba(244,236,220,0.75)';
     g.lineWidth = 1.3;
     g.beginPath();
-    if (t < LG_CLIMB) {
+    if (!loosed) {
+      const sag = this.held ? 10 : 26;
       g.moveTo(ANCHOR.x, ANCHOR.y - 8);
-      g.quadraticCurveTo((ANCHOR.x + k.x) / 2, (ANCHOR.y + k.y) / 2 + 10, k.x, k.y + k.s);
+      g.quadraticCurveTo((ANCHOR.x + k.x) / 2, (ANCHOR.y + k.y) / 2 + sag, k.x, k.y + k.s);
     } else if (k.a > 0.02) {
       const run = Math.min(1, (t - LG_CLIMB) / 1.2);
       const tail = 70 + 90 * run;
@@ -3237,15 +3361,18 @@ export class LetGoPanel {
     g.globalAlpha = 1;
     if (k.a > 0.02) {
       g.globalAlpha = k.a;
-      drawPatang(g, k.x, k.y, Math.sin(time * 1.6) * 0.08 - (t > LG_CLIMB ? 0.2 : 0), Math.max(3, k.s), '#efe6d2', '#d9cbb0', time, 4);
+      const lean = loosed ? -0.2 : this.held ? 0 : 0.12;
+      drawPatang(g, k.x, k.y, Math.sin(time * 1.6) * 0.08 + lean, Math.max(3, k.s), '#efe6d2', '#d9cbb0', time, 4);
       g.globalAlpha = 1;
     }
 
     g.drawImage(parapet(), 0, 200);
+    this.paintWet(g, time);
     this.paintTally(g, time);
+    this.paintYusuf(g, time, k);
     this.paintCharkhi(g, time);
     // The child far below, shouting at nobody, for exactly as long as it takes.
-    if (t >= LG_GONE - 1 && t < LG_GONE + 1.4) {
+    if (loosed && t >= LG_GONE - 1 && t < LG_GONE + 1.4) {
       const a = Math.min(1, (t - (LG_GONE - 1)) / 0.3, (LG_GONE + 1.4 - t) / 0.4);
       g.save();
       g.globalAlpha = a;
@@ -3254,18 +3381,210 @@ export class LetGoPanel {
       g.fillStyle = '#fff3d8';
       g.strokeStyle = 'rgba(43,33,24,0.7)';
       g.lineWidth = 3;
-      g.strokeText('woh kata!', 560, 252 - (t - (LG_GONE - 1)) * 4);
-      g.fillText('woh kata!', 560, 252 - (t - (LG_GONE - 1)) * 4);
+      g.strokeText('woh kata!', 470, 252 - (t - (LG_GONE - 1)) * 4);
+      g.fillText('woh kata!', 470, 252 - (t - (LG_GONE - 1)) * 4);
       g.restore();
     }
     g.drawImage(vignette(), 0, 0);
   }
 
-  /** The charkhi: spinning while the dor runs out, then still and empty. */
+  /**
+   * Minutes after the storm: its back going away east under a gold rim, a
+   * faint bow standing in it opposite the low sun, the last drops thinning
+   * out. The west stays clear gold, where the kite is going.
+   */
+  private paintStormTail(g: CanvasRenderingContext2D, time: number) {
+    const away = Math.min(1, time / 40);
+    g.save();
+    g.globalAlpha = 0.78;
+    g.drawImage(stormTail(), 300 + away * 30, -40);
+    g.restore();
+    // The sun is low in the west, so the cloud's west edges catch it.
+    const rng = new Rng(64);
+    for (let i = 0; i < 7; i++) {
+      const x = 410 + away * 30 + rng.next() * 110;
+      const y = 6 + rng.next() * 70;
+      oval(g, x, y, 24 + rng.next() * 30, 3 + rng.next() * 2.4, `rgba(255,214,160,${0.22 + rng.next() * 0.14})`);
+    }
+    // The bow, centered opposite the sun, standing only in the wet east.
+    const bands = ['rgba(232,96,80,', 'rgba(240,170,80,', 'rgba(236,222,110,', 'rgba(120,190,120,', 'rgba(110,140,210,', 'rgba(140,110,190,'];
+    g.save();
+    g.beginPath();
+    g.rect(400, 0, 240, 210);
+    g.clip();
+    g.lineWidth = 3.2;
+    bands.forEach((c, i) => {
+      g.strokeStyle = `${c}${0.13 - i * 0.01})`;
+      g.beginPath();
+      g.arc(640, 300, 236 - i * 3.2, Math.PI * 1.05, Math.PI * 1.62);
+      g.stroke();
+    });
+    g.restore();
+    // The last few drops, thinning to none over the first few seconds.
+    const drops = Math.max(0, 1 - time / 5);
+    if (drops > 0.01 && !calm()) {
+      g.strokeStyle = `rgba(232,236,244,${0.32 * drops})`;
+      g.lineWidth = 1;
+      for (let i = 0; i < 14; i++) {
+        const rx = ((i * 131) % 600) + 20;
+        const ry = ((time * 380 + i * 97) % 360) - 20;
+        g.beginPath();
+        g.moveTo(rx, ry);
+        g.lineTo(rx - 4, ry + 11);
+        g.stroke();
+      }
+    }
+  }
+
+  /** The parapet still wet from the storm: its top holds the gold, a puddle or two. */
+  private paintWet(g: CanvasRenderingContext2D, time: number) {
+    g.fillStyle = 'rgba(46,24,18,0.22)';
+    g.fillRect(0, 296, 640, 6);
+    const sheen = g.createLinearGradient(0, 0, 640, 0);
+    sheen.addColorStop(0, 'rgba(255,226,170,0.55)');
+    sheen.addColorStop(0.45, 'rgba(255,214,160,0.22)');
+    sheen.addColorStop(1, 'rgba(255,214,160,0.08)');
+    g.fillStyle = sheen;
+    g.fillRect(0, 296, 640, 1.6);
+    for (const [px, pw] of [[120, 22], [432, 14]] as const) {
+      oval(g, px, 299, pw, 1.6, 'rgba(250,216,160,0.5)');
+      oval(g, px - pw * 0.3 + Math.sin(time * 0.7 + px) * 2, 298.6, pw * 0.3, 0.7, 'rgba(255,246,222,0.7)');
+    }
+  }
+
+  /**
+   * Yusuf at the parapet, hands behind him, watching the sky instead of you.
+   * His face follows the kite. When it is gone he bends to the tally with a
+   * stub of brick and scratches the fifth, then straightens.
+   */
+  private paintYusuf(g: CanvasRenderingContext2D, time: number, k: { x: number; y: number; a: number }) {
+    const t = this.t;
+    const loosed = this.phase !== 'hold';
+    // The bend toward the tally, in and out around the scratch.
+    const bend = loosed ? Math.max(0, Math.min(1, (t - (LG_GONE - 0.8)) / 0.5, (LG_GONE + 0.9 - t) / 0.5)) : 0;
+    const x = YUSUF_X;
+    const hip = 300;
+    const kurta = '#ece2cf';
+    const kurtaShade = '#c9b99c';
+    const skin = '#9a6a48';
+    const rim = 'rgba(255,214,150,0.85)';
+    // Churidar legs under the hem, then the frame's edge.
+    rect(g, x - 11, 316, 8, 26, '#e2d8c4');
+    rect(g, x + 3, 316, 8, 26, shade('#e2d8c4', -0.12));
+    g.save();
+    g.translate(x, hip);
+    g.rotate(-0.32 * bend);
+    g.translate(-x, -hip);
+    const top = YUSUF_TOP + 4 * bend;
+    // The kurta, long and loose, a touch of breeze in the hem.
+    const sway = Math.sin(time * 1.3) * 1.2;
+    g.fillStyle = kurta;
+    g.beginPath();
+    g.moveTo(x - 15, top + 32);
+    g.quadraticCurveTo(x - 20, top + 80, x - 21 + sway, top + 124);
+    g.lineTo(x + 21 + sway, top + 124);
+    g.quadraticCurveTo(x + 20, top + 80, x + 15, top + 32);
+    g.closePath();
+    g.fill();
+    g.fillStyle = kurtaShade;
+    g.beginPath();
+    g.moveTo(x + 4, top + 34);
+    g.quadraticCurveTo(x + 18, top + 80, x + 21 + sway, top + 124);
+    g.lineTo(x + 8 + sway, top + 124);
+    g.quadraticCurveTo(x + 10, top + 80, x + 4, top + 34);
+    g.closePath();
+    g.fill();
+    // The sadri over it, bottle green, buttoned to the throat.
+    g.fillStyle = '#3f5238';
+    g.beginPath();
+    g.moveTo(x - 14, top + 32);
+    g.quadraticCurveTo(x - 17, top + 62, x - 15, top + 90);
+    g.lineTo(x + 15, top + 90);
+    g.quadraticCurveTo(x + 17, top + 62, x + 14, top + 32);
+    g.quadraticCurveTo(x, top + 38, x - 14, top + 32);
+    g.fill();
+    for (let b = 0; b < 4; b++) dot(g, x - 1, top + 44 + b * 11, 1.2, '#d9c08a');
+    // The arm: tucked behind his back, or reaching down to the tally.
+    if (bend > 0.05) {
+      const sx = x - 10;
+      const sy = top + 38;
+      g.restore();
+      // The hand's target is drawn in the unrotated frame: the fifth mark.
+      const c = Math.cos(-0.32 * bend);
+      const sn = Math.sin(-0.32 * bend);
+      const wx = x + (sx - x) * c - (sy - hip) * sn;
+      const wy = hip + (sx - x) * sn + (sy - hip) * c;
+      const hx = wx + (TALLY_X + 4 * 22 + 4 - wx) * bend;
+      const hy = wy + (TALLY_Y - 2 - wy) * bend;
+      g.strokeStyle = kurta;
+      g.lineWidth = 7;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(wx, wy);
+      g.quadraticCurveTo((wx + hx) / 2 - 4, (wy + hy) / 2 + 8, hx, hy);
+      g.stroke();
+      dot(g, hx, hy, 3.4, skin);
+      rect(g, hx - 3, hy + 1, 5, 3, '#a8553a'); // the stub of brick
+      g.save();
+      g.translate(x, hip);
+      g.rotate(-0.32 * bend);
+      g.translate(-x, -hip);
+    } else {
+      // Sleeves going back: the hands are clasped behind him, out of sight.
+      g.strokeStyle = kurtaShade;
+      g.lineWidth = 6;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(x - 14, top + 36);
+      g.quadraticCurveTo(x - 19, top + 58, x - 9, top + 74);
+      g.moveTo(x + 14, top + 36);
+      g.quadraticCurveTo(x + 19, top + 58, x + 9, top + 74);
+      g.stroke();
+    }
+    // The head turns to wherever the kite is; once it is gone, west.
+    const lookX = k.a > 0.05 ? k.x : 160;
+    const lookY = k.a > 0.05 ? k.y : 170;
+    const face = Math.max(-1, Math.min(1, (lookX - x) / 140));
+    const up = Math.max(0, Math.min(1, (top + 16 - lookY) / 160)) * (1 - bend);
+    const hx = x + face * 2;
+    const hy = top + 16;
+    g.fillStyle = skin;
+    g.beginPath();
+    g.arc(hx, hy, 9.5, 0, Math.PI * 2);
+    g.fill();
+    // Nose and brow on the side he faces; a glint of his spectacles.
+    const fx = hx + face * 8.5;
+    dot(g, fx, hy - up * 3 + 1, 2.2, shade(skin, -0.08));
+    rect(g, hx + face * 4 - 2.5, hy - 3 - up * 3, 5, 1.4, 'rgba(255,236,200,0.8)');
+    // The white beard, trimmed, following the jaw.
+    g.fillStyle = '#efe9de';
+    g.beginPath();
+    g.moveTo(hx - 8, hy + 1);
+    g.quadraticCurveTo(hx + face * 3, hy + 22 - up * 3, hx + 8, hy + 1);
+    g.quadraticCurveTo(hx + face * 2, hy + 9, hx - 8, hy + 1);
+    g.fill();
+    // The crocheted topi.
+    oval(g, hx, hy - 7, 9.6, 5.2, '#f3eee4');
+    rect(g, hx - 9.6, hy - 7, 19.2, 2.4, '#ddd3c2');
+    // The low sun is behind him to the west: a gold rim down his west side.
+    g.strokeStyle = rim;
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.arc(hx, hy, 9.8, Math.PI * 0.62, Math.PI * 1.38);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(x - 15.5, top + 33);
+    g.quadraticCurveTo(x - 20.5, top + 80, x - 21.5 + sway, top + 122);
+    g.stroke();
+    g.restore();
+  }
+
+  /** The charkhi: steady in your hands while held, spinning as the dor runs out, then still and empty. */
   private paintCharkhi(g: CanvasRenderingContext2D, time: number) {
     const cx = ANCHOR.x;
     const cy = 314;
-    const spin = t2spin(this.t);
+    const loosed = this.phase !== 'hold';
+    const spin = loosed ? t2spin(this.t) : Math.sin(time * 1.3) * 0.05 + (this.t / LG_CLIMB) * 2.4;
     g.save();
     g.translate(cx, cy);
     g.rotate(spin);
@@ -3274,7 +3593,7 @@ export class LetGoPanel {
       oval(g, sx, 0, 3, 8.5, '#a87d4e');
     }
     // Wound dor while held, bare spool once it has all run out.
-    const wound = this.t < LG_CLIMB ? 1 : Math.max(0, 1 - (this.t - LG_CLIMB) / 1.2);
+    const wound = !loosed ? 1 - 0.25 * (this.t / LG_CLIMB) : Math.max(0, 0.75 - (0.75 * (this.t - LG_CLIMB)) / 1.2);
     rr(g, -11, -7 * wound, 23, 14 * wound + 0.01, 6, '#e8dcc4');
     g.strokeStyle = 'rgba(43,33,24,0.6)';
     g.lineWidth = 2;
@@ -3283,7 +3602,6 @@ export class LetGoPanel {
     g.lineTo(15, 0);
     g.stroke();
     g.restore();
-    void time;
   }
 
   /** Yusuf's tally on the parapet: four faded kites, and a fresh fifth. */
@@ -3316,10 +3634,9 @@ export class LetGoPanel {
   }
 }
 
-/** How far the charkhi has turned: still, then spinning hard as the dor runs out, then still. */
+/** How far the charkhi has turned once loosed: spinning hard as the dor runs out, then still. */
 function t2spin(t: number): number {
-  if (t < LG_CLIMB) return Math.sin(t * 1.3) * 0.05;
   const k = Math.min(1, (t - LG_CLIMB) / 1.2);
   // Fast at first, easing to a stop: the integral of a falling speed.
-  return 18 * (k - (k * k) / 2) * 2;
+  return 2.4 + 18 * (k - (k * k) / 2) * 2;
 }

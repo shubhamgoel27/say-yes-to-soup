@@ -272,8 +272,20 @@ describe('a drag on the art is the game\'s, not the page\'s', () => {
   });
 });
 
+describe('the fifth kite is held by a finger on the sky', () => {
+  it('a finger down anywhere grips the dor and she climbs; lifted at the top, she is let go', () => {
+    const p = open('c11.letgo.start');
+    assert.equal(at(p, 20, 20, 'down'), true);
+    for (let i = 0; i < 60 * 3.2; i++) p.tick(1 / 60);
+    assert.equal(p.atTop, true, 'held for the climb, she is as high as the dor goes');
+    at(p, 20, 20, 'up');
+    p.tick(1 / 60);
+    assert.equal(p.phase, 'release');
+  });
+});
+
 describe('one-button games take a tap anywhere on glass', () => {
-  for (const flag of ['c3.sing.start', 'c11.letgo.start']) {
+  for (const flag of ['c3.sing.start']) {
     it(`${flag}: a touch on the far corner of the scene is Space`, () => {
       const p = open(flag);
       let pressed = 0;

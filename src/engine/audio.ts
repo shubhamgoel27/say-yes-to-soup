@@ -1059,7 +1059,7 @@ export class AudioBus {
     const held = voice === 'quena' || voice === 'venu' || voice === 'bansuri' || voice === 'breath' || voice === 'hum';
     this.sungOn = this.sfxGain;
     try {
-      this.sing(voice, sung, this.ctx.currentTime + when, held ? 0.075 : voice === 'marimba' ? 0.13 : 0.2, c.fig.length);
+      this.sing(voice, sung, this.ctx.currentTime + when, held ? 0.1 : voice === 'marimba' ? 0.13 : 0.27, c.fig.length);
     } finally {
       this.sungOn = null;
     }

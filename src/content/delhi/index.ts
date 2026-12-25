@@ -70,10 +70,15 @@ export const CHAPTER: ChapterDef = {
       make: (root, audio) => new PatangPanel(root, audio as AudioBus, true),
     },
     {
-      // The goodbye kite: watched, not flown, so no card stands in front of it.
+      // The goodbye kite: one verb, named under the painting, so no card
+      // stands in front of it; ? still finds these lines.
       flag: 'c11.letgo.start',
       doneNode: 'c11.yusuf.five',
       title: 'The fifth kite',
+      howTo: [
+        'One plain patang on a short line over the domes. Hold Space and the dor stays in your fingers: she climbs while you hold, and dips, patient, when you ease off.',
+        'When she is as high as the dor goes, let go. That is the whole of it.',
+      ],
       replayable: false,
       cardless: true,
       make: (root, audio) => new LetGoPanel(root, audio as AudioBus),
