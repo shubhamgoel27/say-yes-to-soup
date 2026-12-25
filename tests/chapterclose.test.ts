@@ -81,3 +81,36 @@ describe('the spread, put down or swept away', () => {
     ui.close(true);
   });
 });
+
+const { postcardsOwed } = await import('../src/ui/bagpage');
+
+describe('a postcard not sent at the time', () => {
+  const first = CHAPTERS[0]!.id;
+
+  it('is owed once its chapter’s card was put down without one', () => {
+    assert.deepEqual(postcardsOwed(new Set(['story.complete'])), []);
+    assert.deepEqual(postcardsOwed(new Set(['story.complete', closeSeenMark('story.complete')])), [first]);
+    assert.deepEqual(postcardsOwed(new Set(['story.complete', closeSeenMark('story.complete'), `postcard.${first}.0.1`])), []);
+  });
+
+  it('is written from the q’epi as the postcard alone, and leaving it puts it all down', () => {
+    const root = { hidden: true, innerHTML: '', querySelector: () => null, querySelectorAll: () => [] } as unknown as HTMLElement;
+    const state = new GameState();
+    const ui = new ChapterCloseUI(root, state);
+    let heard: boolean | null = null;
+    ui.openPostcard(CHAPTERS[0]!, (forgotten) => (heard = forgotten));
+    assert.equal(ui.isOpen, true);
+    assert.equal(ui.onBack(), true, 'Esc on the front leaves the postcard');
+    assert.equal(ui.isOpen, false);
+    assert.equal(heard, false);
+  });
+
+  it('is not offered again once written', () => {
+    const root = { hidden: true, innerHTML: '', querySelector: () => null, querySelectorAll: () => [] } as unknown as HTMLElement;
+    const state = new GameState();
+    state.set(`postcard.${first}.0.0`);
+    const ui = new ChapterCloseUI(root, state);
+    ui.openPostcard(CHAPTERS[0]!, () => {});
+    assert.equal(ui.isOpen, false);
+  });
+});

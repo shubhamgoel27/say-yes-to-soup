@@ -110,6 +110,9 @@ export class ChapterCloseUI {
   private line = 0;
   /** The stamp's fall, 0..1, while it comes down; null when still. */
   private stampK: number | null = null;
+  /** The postcard alone, opened from the q'epi for a card not sent at the
+   * time: no chapter card behind it, so leaving it puts it all down. */
+  private solo = false;
   /** The sounds a postcard makes; main wires them to the audio bus. */
   fx: { select(): void; turn(): void; stamp(): void; shutter(): void } | null = null;
   /** A card saved as a picture; main says so. */
@@ -143,9 +146,28 @@ export class ChapterCloseUI {
     this.onClose = onClose;
     this.chapter = chapter;
     this.hues = hues;
+    this.solo = false;
     this.mode = 'close';
     this.sel = 0;
     this.renderCard();
+    this.root.hidden = false;
+  }
+
+  /**
+   * The postcard by itself, for a chapter whose card was put down without
+   * one (Onward is the default, and a quick Space spent the chance): the
+   * same front, back and stamp, written from the q'epi later.
+   */
+  openPostcard(chapter: ChapterDef, onClose: (forgotten: boolean) => void) {
+    if (!POSTCARD_LINES[chapter.id] || postcardFor(this.state.flagSet(), chapter.id)) return;
+    this.onClose = onClose;
+    this.chapter = chapter;
+    this.hues = [];
+    this.solo = true;
+    this.front = 0;
+    this.line = 0;
+    this.mode = 'front';
+    this.renderFront();
     this.root.hidden = false;
   }
 
@@ -310,7 +332,7 @@ export class ChapterCloseUI {
           <button type="button" class="pc-save" data-cx="${phone ? 'save-tall' : 'save'}">${phone ? 'send it home' : 'save it as a picture'}</button>
           <button type="button" class="pc-save alt" data-cx="${phone ? 'save' : 'save-tall'}">${phone ? 'wide' : 'tall, 4:5'}</button>
         </div>
-        <div class="pc-go" data-cx="back">&#9656; back to the card</div>
+        <div class="pc-go" data-cx="back">&#9656; ${this.solo ? 'back to the journal' : 'back to the card'}</div>
         <div class="cx-hint">${this.hintFor('done')}</div>
       </div>`;
     const stop = ROUTE.findIndex((s) => s.id === chapter.id);
@@ -323,12 +345,13 @@ export class ChapterCloseUI {
 
   private hintFor(mode: Mode): string {
     if (lastDevice() === 'pad') {
-      return mode === 'front' ? 'left, right choose &middot; A turn over &middot; B back' : mode === 'back' ? 'up, down choose &middot; A stamp &middot; B back' : 'A back to the card';
+      return mode === 'front' ? 'left, right choose &middot; A turn over &middot; B back' : mode === 'back' ? 'up, down choose &middot; A stamp &middot; B back' : this.solo ? 'A back to the journal' : 'A back to the card';
     }
-    if (COARSE) return mode === 'done' ? 'tap to go back to the card' : 'tap to choose';
+    const to = this.solo ? 'the journal' : 'the card';
+    if (COARSE) return mode === 'done' ? `tap to go back to ${to}` : 'tap to choose';
     if (mode === 'front') return '&#8592;&#8594; choose a front &middot; Space turn it over &middot; Esc back';
     if (mode === 'back') return '&#8593;&#8595; choose a line &middot; Space stamp it &middot; Esc back';
-    return 'Space back to the card &middot; D saves a picture &middot; Shift+D tall';
+    return `Space back to ${to} &middot; D saves a picture &middot; Shift+D tall`;
   }
 
   private render() {
@@ -466,6 +489,11 @@ export class ChapterCloseUI {
   }
 
   private leavePostcard() {
+    if (this.solo) {
+      this.fx?.turn();
+      this.close();
+      return;
+    }
     this.sel = 0;
     this.go('close');
   }

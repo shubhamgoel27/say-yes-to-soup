@@ -564,6 +564,19 @@ journalUI.onSaved = (what) => {
   audio.shutter();
   toasts.show(what);
 };
+// A postcard not sent at the chapter's close, written later from the q'epi:
+// the journal steps aside for the card and opens again where it was.
+journalUI.onWrite = (id) => {
+  const chapter = CHAPTERS.find((c) => c.id === id);
+  if (!chapter) return;
+  journalUI.close();
+  audio.pageFlip();
+  chapterClose.openPostcard(chapter, (forgotten) => {
+    if (forgotten) return;
+    journalUI.open();
+    audio.pageFlip();
+  });
+};
 chapterClose.fx = {
   select: () => audio.select(),
   turn: () => audio.pageTurn(),

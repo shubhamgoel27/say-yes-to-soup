@@ -1,4 +1,5 @@
 import { ROUTE } from '../content/route';
+import { CHAPTERS } from '../content/world';
 import { charmsHeld } from '../art/charms';
 import { stampName } from './passport';
 import { makeHerBack, makeHerCard } from '../art/hercards';
@@ -24,6 +25,18 @@ const HERS: { flag: string; card: string }[] = [
 ];
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * Chapters whose closing card was put down without a postcard written, in
+ * route order: the q'epi offers to write each one later, from a pencil frame.
+ */
+export function postcardsOwed(flags: ReadonlySet<string>): string[] {
+  const written = new Set(postcardsIn(flags).map((w) => w.chapter));
+  return CHAPTERS.filter((c, i) => {
+    const flag = i === 0 ? 'story.complete' : c.completion?.flag;
+    return !!flag && flags.has(`seen.close.${flag}`) && !!POSTCARD_LINES[c.id] && !written.has(c.id);
+  }).map((c) => c.id);
+}
 
 /** Which of her four cards have been looked at, as the bag's look tells it. */
 export function herCardsRead(flags: ReadonlySet<string>): boolean[] {
@@ -57,8 +70,13 @@ export function bagHtml(flags: ReadonlySet<string>): string {
             <div><div class="bg-place">${esc(printPlace(p))} &middot; a print you kept</div><div class="bg-line">${esc(printTitle(p.key))}</div>
             <button type="button" class="jp-save" data-j-act="save-print:${p.id}">${save}</button></div></li>`,
     );
-  const yours = cards.length || prints.length
-    ? [...cards, ...prints].join('')
+  // A card not sent at the time can still be written: a pencil frame each.
+  const owed = postcardsOwed(flags).map((id) => {
+    const place = stampName(ROUTE.findIndex((s) => s.id === id));
+    return `<li class="bg-pencil"><button type="button" class="jp-save pencil" data-j-act="write-postcard:${id}">&#9993; write the one from ${esc(place)} you did not send${prefersShare() ? '' : ' (P)'}</button></li>`;
+  });
+  const yours = cards.length || prints.length || owed.length
+    ? [...cards, ...owed, ...prints].join('')
     : `<li class="bg-none">None of yours yet. At the close of a chapter, the journal offers you a card; at a finish worth keeping, K keeps a copy.</li>`;
   const charms = charmsHeld(flags);
   const straps = charms.length
@@ -205,6 +223,7 @@ export const BAG_CSS = `
   .bg-place { font-family: var(--display); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #8a6a3c; }
   .bg-line { font-family: var(--hand); font-size: 18px; line-height: 1.15; color: #2b2118; margin: 2px 0 4px; }
   .bg-all { margin: -4px 0 12px; }
+  .jp-save.pencil { border-style: dashed; font-family: var(--hand); font-style: normal; font-size: 17px; background: transparent; }
   .bg-none { font-style: italic; color: #6f5c40; font-size: var(--fs-13, 13px); }
   .bg-charms { display: grid; gap: 6px; }
   .bg-charms li { display: grid; gap: 1px; }

@@ -12,7 +12,7 @@ import { CHAPTERS } from '../content/world';
 import { ROUTE } from '../content/route';
 import { keysOrTaps, lastDevice } from './responsive';
 import { PASSPORT_CSS, mountPassportArt, passport, passportHtml, paintPassport } from './passport';
-import { BAG_CSS, bagHtml, mountBagArt, paintPilePicture } from './bagpage';
+import { BAG_CSS, bagHtml, mountBagArt, paintPilePicture, postcardsOwed } from './bagpage';
 import { paintPostcardPicture, postcardFor, printPlace } from './postcards';
 import { ensureCss, fileSlug, paintAndHandOver, prefersShare } from './keepsave';
 import { paintPrintPicture, printsIn } from './keepcopy';
@@ -364,6 +364,8 @@ export class JournalUI {
 
   /** A keepsake left the book as a picture; main gives it a shutter and a word. */
   onSaved: ((what: string) => void) | null = null;
+  /** A postcard not sent at the time, to write now; main opens the card. */
+  onWrite: ((chapter: string) => void) | null = null;
 
   open() {
     this.root.hidden = false;
@@ -862,6 +864,10 @@ export class JournalUI {
       );
       return true;
     }
+    if (what.startsWith('write-postcard:')) {
+      this.onWrite?.(what.slice('write-postcard:'.length));
+      return true;
+    }
     if (what === 'save-pile') {
       handOver('your postcards', () => paintPilePicture(flags, (id) => this.state.hasPage(id), name, tall), `soup-postcards-${slug}`);
       return true;
@@ -879,6 +885,9 @@ export class JournalUI {
   onKey(code: string): boolean {
     if (!this.isOpen) return false;
     if (code === 'KeyS' && TABS[this.tab]?.id === 'stamps') return this.act('save-stamps');
+    // P on the q'epi writes the first postcard not sent at the time.
+    const owed = TABS[this.tab]?.id === 'bag' ? postcardsOwed(this.state.flagSet())[0] : undefined;
+    if (code === 'KeyP' && owed) return this.act(`write-postcard:${owed}`);
     return false;
   }
 
