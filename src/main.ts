@@ -9,7 +9,7 @@ import { DevBridge } from './engine/devbridge';
 import { TileMap, stepFrom, type TileDef, type TriggerDef } from './engine/grid';
 import { DIR_VEC, Input, type Dir } from './engine/input';
 import { startLoop } from './engine/loop';
-import { Renderer, threadRunTime, type Sprite } from './engine/renderer';
+import { Renderer, WALL_KIND, threadRunTime, type Sprite } from './engine/renderer';
 import { GameState, activeSlot, firstBlankSlot, peekSlot, setActiveSlot, type TalkKind } from './engine/state';
 import { PLAYER_LOOK, makeYesSheet, makeSheet, type Look } from './art/character';
 import { lookFor } from './art/looks';
@@ -69,7 +69,7 @@ import { atFor, doorsFrom, nextMapToward, npcMap, threadWho } from './content/gu
 import { asideFlag } from './content/guide';
 import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath, straighten } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
-import { aimedAt } from './engine/aim';
+import { aimedAt, thingAimed } from './engine/aim';
 import { PETAL_LANE } from './content/oaxaca/map';
 import { BAJADA_NANI, BAJADA_SEAT, BAJADA_VIEW, bajadaDescent } from './content/dev/labajada';
 import { slideAround } from './engine/slide';
@@ -841,8 +841,10 @@ function openPanel(g: GameEntry) {
   if (state.has(asideFlag(g.def.flag))) state.clearFlag(asideFlag(g.def.flag));
   readyBeat();
   finishedChrome = null;
+  holdGameMoment(g);
   g.panel.open(() => {
     player.frozen = false;
+    dropGameMoment();
     const wasHard = RUN.hard;
     RUN.hard = false;
     const verdict = verdictFor(g.def.flag, state.has('replay.mode'), wasHard);
@@ -961,6 +963,27 @@ function showHowto(g: GameEntry, ref = false) {
   howtoEl.innerHTML = ''; // a new card starts at its top
   renderHowto();
   audio.pageFlip();
+  if (!ref) holdGameMoment(g);
+}
+
+/**
+ * A story game's card or panel is the moment on the table, written into the
+ * journal the way a talk is (state.talk), so a journal put down mid-adobo
+ * opens on Continue with its card offered again, where the hands left it,
+ * instead of the chip and a walk back to ask (r3 fresh: the loom, the adobo
+ * and the tawa). A replay is only ever for the joy of it: none is kept.
+ */
+function holdGameMoment(g: GameEntry) {
+  if (state.has('replay.mode')) return;
+  state.talk = { node: g.def.flag, who: howtoOfferedBy, kind: 'game' };
+  state.save();
+}
+
+/** The game moment is over: played, stepped away from, or put off. */
+function dropGameMoment() {
+  if (state.talk?.kind !== 'game') return;
+  state.talk = null;
+  state.save();
 }
 
 /** A story game offered for the first time, with no advice waiting for it. */
@@ -994,6 +1017,7 @@ function closeHowto(pick: string | null) {
     player.frozen = false; // the story's start flag stays; the offer keeps
     // ...but it waits where it was made, instead of following the player.
     armed.setAside(g.def.flag, hereSpot(howtoOfferedBy));
+    dropGameMoment();
     state.set(asideFlag(g.def.flag));
   }
 }
@@ -1032,6 +1056,7 @@ function stripActivate() {
   } else if (pick === 'Step away') {
     g.root.hidden = true;
     player.frozen = false;
+    dropGameMoment();
     // A walked-away hard run must not haunt the next open. ("Start over"
     // keeps it: the panel's open() reads RUN.hard again, same telling.)
     RUN.hard = false;
@@ -1070,7 +1095,7 @@ function refreshTaskChip() {
   // player had stepped away from (or one left behind in an earlier village)
   // froze the chip for chapters: Kerala's errand in Delhi, the red awning at
   // Busan's goodbye, the chicheria while Carmen's loom waited after Continue.
-  if (chipHolds({ activityOnScreen: uiCardOpen() || anyGameOpen(), showing: !!errandEl.textContent && !errandEl.hidden })) {
+  if (chipHolds({ talk: textbox.isOpen, card: uiCardOpen(), panel: anyGameOpen(), showing: !!errandEl.textContent && !errandEl.hidden })) {
     chipStale = true;
     return;
   }
@@ -3129,6 +3154,10 @@ function moundsHere(): Sprite[] {
   return mounds.filter((m) => !state.has(m.spot.flag)).map((m) => m.sprite);
 }
 
+function moundCells(): [number, number][] {
+  return moundsHere().map((m) => [m.actor.x, m.actor.y]);
+}
+
 function villagersHere(): Villager[] {
   // A villager with a `when` is only in town while it holds (travelers,
   // homecomings). Everyone else simply lives here. The fully night-faded are
@@ -3382,7 +3411,15 @@ let walkHeading: Dir | null = null;
 /** The cell the player has been pushing into, and how many knocks running. */
 let pushCell: [number, number] | null = null;
 let pushKnocks = 0;
+/** When the last knock landed, on feetClock. */
 let pushAt = 0;
+/**
+ * Game seconds, for timings that must keep pace with the feet. Knocks come
+ * every BUMP_DUR of game time, so a wall-clock window between them never
+ * held on a device drawing six frames a second: the knocks never added up,
+ * and a villager parked on the plaza road never made way (r3 fresh).
+ */
+let feetClock = 0;
 /** Bodies mid-way through a step out of the player's way. */
 const yielding = new Set<Actor>();
 
@@ -3402,7 +3439,7 @@ function inPlayersWay(v: Villager, x: number, y: number): boolean {
       if (tiles[i]![0] === x && tiles[i]![1] === y) return true;
     }
   }
-  return !!pushCell && pushCell[0] === x && pushCell[1] === y && pushKnocks >= 3 && performance.now() - pushAt < 500;
+  return !!pushCell && pushCell[0] === x && pushCell[1] === y && pushKnocks >= 3 && feetClock - pushAt < 0.5;
 }
 
 /** Seconds the player stands still in someone's column before they make room. */
@@ -3471,8 +3508,8 @@ function steppedAsideFrom(fx: number, fy: number): Villager | null {
   return null;
 }
 
-/** How long the knock lasts before held feet step round a lone thing, in ms. */
-const SLIDE_AFTER_MS = 150;
+/** How long the knock lasts before held feet step round a lone thing, in game seconds. */
+const SLIDE_AFTER = 0.15;
 /** The way the player's last step went, for the slide's choice of side. */
 let lastStepDir: Dir | null = null;
 function stepDirBetween(a: [number, number], b: [number, number]): Dir | null {
@@ -3483,23 +3520,42 @@ function stepDirBetween(a: [number, number], b: [number, number]): Dir | null {
 }
 
 /**
- * A held key into a lone rock, cactus or tree: one knock (the lean says
- * "something is here", and Space still reads it), then, still held, the
- * feet step round it and carry on (engine/slide.ts). Walls and anything
- * wider than one cell stay solid. True when it stepped.
+ * A held key into a lone rock, cactus or tree, or a small clump of loose
+ * things (a tree and its brick stack, a villager by a pot): one knock (the
+ * lean says "something is here", and Space still reads it), then, still
+ * held, the feet step round it and carry on (engine/slide.ts). Walls and
+ * anything wider stay solid, and a seat is never slid past. A person gets
+ * a second knock first, since the first is usually the hello, and the one
+ * the chip or the thread is about is never walked round at all. True when
+ * it stepped.
  */
 function slideIfSnagged(held: Dir): boolean {
   if (player.isMoving || player.frozen) return false;
   const [px, py] = player.occupies();
   const [ox, oy] = stepFrom(px, py, held);
   // Only once a knock against this very thing has landed, still pushing.
-  const since = performance.now() - pushAt;
-  if (!pushCell || pushCell[0] !== ox || pushCell[1] !== oy || since < SLIDE_AFTER_MS || since > 450) return false;
+  const since = feetClock - pushAt;
+  if (!pushCell || pushCell[0] !== ox || pushCell[1] !== oy || since < SLIDE_AFTER || since > 0.45) return false;
+  const body = (x: number, y: number) => heldByOther(x, y, player);
+  if (body(ox, oy) && pushKnocks < 2) return false;
+  const lead = taskLead();
+  const meantPerson = (x: number, y: number) =>
+    villagersHere().some((v) => {
+      if (v !== threadAim && v.def.id !== lead) return false;
+      return bodyCells(v.actor).some(([cx, cy]) => cx === x && cy === y);
+    });
   const side = slideAround(
     {
-      solid: (x, y) => !map.inBounds(x, y) || map.solid(x, y),
+      solid: (x, y) => !map.inBounds(x, y) || map.solid(x, y) || body(x, y),
       free: (x, y) =>
         map.inBounds(x, y) && !map.solid(x, y) && !map.triggerAt(x, y) && !heldByOther(x, y, player),
+      loose: (x, y) => {
+        if (body(x, y)) return true;
+        if (!map.inBounds(x, y) || map.ground(x, y).solid) return false;
+        const o = map.object(x, y);
+        return !!o?.solid && o.t !== 'blocked' && !renderer.isBuildingKind(o.t) && !WALL_KIND.test(o.t);
+      },
+      meant: (x, y) => sitKindsOn(map.id).has(map.object(x, y)?.t ?? '') || meantPerson(x, y),
     },
     [px, py],
     held,
@@ -3940,6 +3996,14 @@ function arriveAt(trig: TriggerDef & { type: 'door' }) {
   const [px, py] = player.renderPos();
   camera.follow(px, py, map.w, map.h);
   state.place = { map: map.id, x: player.x, y: player.y, dir: player.dir };
+  // The scene this dark was let fall for (endWarp plays it as the light comes
+  // up) is already the moment on the table, as far as a journal put down in
+  // the dark knows. It wrote down nothing at all, and Continue stood the
+  // traveler at Neptune's court with the court never sat (r3 fresh).
+  if (!textbox.isOpen) {
+    const due = timePassed ? CUES.find((c) => c.map === map.id && state.check(c.when)) : undefined;
+    state.talk = due ? { node: due.node, who: null, kind: 'narration' } : null;
+  }
   state.save();
   // New ground can retire a whole chapter's threads (openTasks scopes by
   // map), and nothing else would tell the chip until the next flag.
@@ -4505,7 +4569,12 @@ textbox.onEnter = (id) => {
   }
 };
 textbox.onLeave = () => {
-  state.talk = null;
+  // A talk that ends in a journey is still the moment on the table until
+  // the journey lands (arriveAt writes down what comes next). Put down in
+  // the dark between, Continue tells it again and takes the journey; it
+  // used to forget it, and left the traveler where they stood with the
+  // journey's flags already raised.
+  if (!pendingTravel) state.talk = null;
   state.save();
 };
 
@@ -4540,6 +4609,18 @@ function resumeInterrupted() {
       .filter((f) => f.startsWith('letter.due.'))
       .map((f) => f.slice('letter.due.'.length))
       .filter((id) => !state.has(`letter.read.${id}`));
+    // A game's card or panel was on the table: the card comes back, ready
+    // to begin again (dropOrphanedReplays has already set it aside, so a
+    // "Not yet" here leaves it waiting with its host as ever).
+    if (talk?.kind === 'game') {
+      state.talk = null;
+      const g = gameByFlag(talk.node);
+      if (g && state.has(g.def.flag) && (GAME_MAPS[g.def.flag]?.has(map.id) ?? true)) {
+        howtoOfferedBy = talk.who;
+        offerGame(g);
+        return;
+      }
+    }
     const node = talk ? NODES[talk.node] : undefined;
     // Only a talk that carries the story: examines and pets are not worth
     // standing the player back in front of, and a villager not here, or not
@@ -4547,17 +4628,21 @@ function resumeInterrupted() {
     // catch a reload up).
     const v = talk?.who ? villagers.find((x) => x.def.id === talk.who && x.def.map === map.id) : undefined;
     const near = !!v && Math.abs(v.actor.x - player.x) + Math.abs(v.actor.y - player.y) <= 4;
+    // A talk that ends in a journey is told again wherever its speaker now
+    // stands: the flags it raised may already have walked them to the far
+    // end of it (the bosun, to Neptune's hatch), and the journey is owed.
+    const journey = !!node?.effects?.some((e) => e.startsWith('travel:'));
     const resumable =
       !!talk &&
       !!node &&
       talk.kind !== 'examine' &&
       talk.kind !== 'pet' &&
-      (talk.who === null || near) &&
+      (talk.who === null || near || journey) &&
       !!(node.effects?.length || node.choices?.length || node.next);
     if (talk && node && resumable) {
       // A letter owed from before unfolds when this talk closes.
       if (due[0]) pendingLetter = due[0];
-      if (v) {
+      if (v && near) {
         v.actor.face(OPPOSITE[player.dir]);
         v.actor.frozen = true;
         player.frozen = true;
@@ -5975,6 +6060,7 @@ function motionWitness() {
 /** Reused every frame; see renderer.setKept. */
 const keptBodies: Actor[] = [];
 function update(dt: number) {
+  feetClock += dt;
   renderer.tick(dt);
   textbox.tick(dt);
   yes.ceremonies.tick(dt);
@@ -6026,8 +6112,8 @@ function update(dt: number) {
       toasts.setHeld(quiet);
       holdPlate(quiet);
     }
-    // A refresh held back behind a card runs the moment the card is gone.
-    if (chipStale && !uiCardOpen() && !anyGameOpen()) refreshTaskChip();
+    // A refresh held back behind a scene runs the moment the scene is gone.
+    if (chipStale && !textbox.isOpen && !uiCardOpen() && !anyGameOpen()) refreshTaskChip();
     chipFold.tick(quiet);
     faceClearHud(quiet);
   }
@@ -6072,7 +6158,7 @@ function update(dt: number) {
     renderer.setHint(null);
   }
   // The undug mounds glint until they are dug, wherever you stand.
-  renderer.setGlints(moundsHere().map((m) => [m.actor.x, m.actor.y]));
+  renderer.setGlints(moundCells());
   updatePapas(dt);
   updateSitting(dt);
   updateWarp(dt);
@@ -6396,10 +6482,10 @@ function update(dt: number) {
         // A villager stepped into the planned path; route around them.
         // Leaning on someone with the keys: after a few knocks, they make way.
         const into = stepFrom(...player.occupies(), player.dir);
-        if (pushCell && pushCell[0] === into[0] && pushCell[1] === into[1] && performance.now() - pushAt < 500) pushKnocks++;
+        if (pushCell && pushCell[0] === into[0] && pushCell[1] === into[1] && feetClock - pushAt < 0.5) pushKnocks++;
         else pushKnocks = 1;
         pushCell = into;
-        pushAt = performance.now();
+        pushAt = feetClock;
         if (autoGoal) replanAuto();
         // The full caporal does not appreciate walls.
         if (state.has('carry.chicha')) {
@@ -7432,7 +7518,12 @@ glCanvas.addEventListener('pointerdown', (e) => {
   const [wx, wy] = screenToWorld(e.clientX, e.clientY);
   const tx = Math.floor(wx / TILE);
   const ty = Math.floor(wy / TILE);
-  if (map.inBounds(tx, ty)) requestMove(tx, ty, villagerAtPoint(wx, wy));
+  if (!map.inBounds(tx, ty)) return;
+  const hit = villagerAtPoint(wx, wy);
+  // A click near a glinting mound is the mound's: walk to it and dig.
+  const mound = thingAimed(wx, wy, moundCells(), !!hit);
+  if (mound) requestMove(mound[0], mound[1]);
+  else requestMove(tx, ty, hit);
 });
 
 // Cursor affordance: a pointer over anything the action button would engage.
@@ -7448,7 +7539,7 @@ glCanvas.addEventListener('pointermove', (e) => {
     const [wx, wy] = screenToWorld(e.clientX, e.clientY);
     const tx = Math.floor(wx / TILE);
     const ty = Math.floor(wy / TILE);
-    if (map.inBounds(tx, ty) && (villagerAtPoint(wx, wy) || interactableAt(tx, ty))) cursor = 'pointer';
+    if (map.inBounds(tx, ty) && (villagerAtPoint(wx, wy) || interactableAt(tx, ty) || thingAimed(wx, wy, moundCells()))) cursor = 'pointer';
   }
   if (glCanvas.style.cursor !== cursor) glCanvas.style.cursor = cursor;
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { aimedAt, AIM_LAG_MS } from '../src/engine/aim';
+import { aimedAt, AIM_LAG_MS, MOUND_DROP, thingAimed } from '../src/engine/aim';
 import { wordsLiftTarget } from '../src/engine/camera';
 import { TILE } from '../src/engine/config';
 import { slideAround, type SlideGround } from '../src/engine/slide';
@@ -49,6 +49,26 @@ describe('a click means the person it was aimed at', () => {
   it('a near miss by a pixel or two still lands', () => {
     const bodies = [{ who: 'bantu', at: at(5, 5) }];
     assert.equal(aimedAt(5 * TILE + 1, 5 * TILE + 8, bodies), 'bantu');
+  });
+});
+
+describe('a click near a glinting mound means the mound (r3 fresh, s10)', () => {
+  const heart = (cx: number, cy: number): [number, number] => [cx * TILE + TILE / 2, cy * TILE + TILE / 2 + MOUND_DROP];
+  it('on it, or a little under it on the path, is the mound', () => {
+    const [hx, hy] = heart(5, 5);
+    assert.deepEqual(thingAimed(hx, hy, [[5, 5]]), [5, 5]);
+    // The critic's click: the path cell below, most of a tile under the heart.
+    assert.deepEqual(thingAimed(hx, 6 * TILE + 6, [[5, 5]]), [5, 5]);
+  });
+  it('two tiles off is a walk, and the nearer of two mounds wins', () => {
+    const [hx, hy] = heart(5, 5);
+    assert.equal(thingAimed(hx + 2 * TILE, hy, [[5, 5]]), null);
+    assert.deepEqual(thingAimed(hx + TILE * 0.7, hy, [[5, 5], [6, 5]]), [6, 5]);
+  });
+  it('a person drawn there keeps the click unless it is on the mound itself', () => {
+    const [hx, hy] = heart(5, 5);
+    assert.equal(thingAimed(hx, hy + TILE * 0.7, [[5, 5]], true), null);
+    assert.deepEqual(thingAimed(hx, hy + 2, [[5, 5]], true), [5, 5]);
   });
 });
 
@@ -101,6 +121,70 @@ describe('held keys slip round single small things', () => {
     const g = ground(['.....', '.....', '...o.', '.....', '.....']);
     assert.ok(['up', 'down'].includes(slideAround(g, [2, 2], 'right') ?? ''));
     assert.ok(['left', 'right'].includes(slideAround(ground(['.....', '..o..', '.....']), [2, 0], 'down') ?? ''));
+  });
+});
+
+/**
+ * A small map with loose things: `o` a rock or tree, `b` a standing body,
+ * `s` a seat, `#` a wall, `.` floor. Rocks, trees and bodies are loose;
+ * a seat is solid and meant; a wall is neither.
+ */
+function clumps(rows: string[]): SlideGround {
+  const at = (x: number, y: number) => rows[y]?.[x] ?? '#';
+  return {
+    solid: (x, y) => at(x, y) !== '.',
+    free: (x, y) => at(x, y) === '.',
+    loose: (x, y) => at(x, y) === 'o' || at(x, y) === 'b',
+    meant: (x, y) => at(x, y) === 's',
+  };
+}
+
+describe('held keys go round a small clump of loose things (r3 fresh)', () => {
+  it('a tree with a stack at its foot: round the end that is nearer', () => {
+    // East of Rosa's house: the queñua, and bricks below it.
+    const g = clumps([
+      '.....',
+      '..o..',
+      '..o..',
+      '.....',
+    ]);
+    assert.equal(slideAround(g, [1, 1], 'right'), 'up');
+    assert.equal(slideAround(g, [1, 2], 'right'), 'down');
+    // Halfway round, the next knock carries on the same way.
+    assert.equal(slideAround(g, [1, 2], 'right', 'up'), 'down');
+  });
+
+  it('two sidesteps when the near end is the far one, never through a corner', () => {
+    const g = clumps([
+      '.#...',
+      '..o..',
+      '..o..',
+      '.....',
+    ]);
+    // Up is a wall beside the walker: down and round, two cells.
+    assert.equal(slideAround(g, [1, 1], 'right'), 'down');
+    // Boxed in on both sides: the knock stands.
+    const boxed = clumps(['.#...', '..o..', '..o..', '.#...']);
+    assert.equal(slideAround(boxed, [1, 1], 'right'), null);
+  });
+
+  it('a standing body is stepped round like a tree', () => {
+    const g = clumps(['.....', '..b..', '..o..', '.....']);
+    assert.equal(slideAround(g, [1, 1], 'right'), 'up');
+  });
+
+  it('walls, fences and long rows stay solid', () => {
+    // A tree against a wall is part of the wall.
+    assert.equal(slideAround(clumps(['.....', '..o#.', '..o..', '.....']), [1, 1], 'right'), null);
+    assert.equal(slideAround(clumps(['..o..', '..o..', '..o..', '..o..', '..o..']), [1, 2], 'right'), null);
+    // Three across, met in the middle: two sidesteps, the leaned-to side.
+    assert.equal(slideAround(clumps(['.....', '..o..', '..o..', '..o..', '.....']), [1, 2], 'right', 'down'), 'down');
+  });
+
+  it('a seat is never slid past: the knock is how you come to face it', () => {
+    assert.equal(slideAround(clumps(['.....', '..s..', '.....']), [2, 2], 'up'), null);
+    // Not even a lone one with open ground all round.
+    assert.equal(slideAround(clumps(['.....', '.....', '..s..', '.....', '.....']), [1, 2], 'right'), null);
   });
 });
 

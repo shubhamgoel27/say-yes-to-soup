@@ -413,7 +413,8 @@ export const DELHI_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c11.arrived'], not: ['c11.complete'] },
-    text: 'Kucha Aab-o-Daana: the gali of the griddle, the spice end, the chowk, the rooftops. Walk it slowly; it is loud, but it notices.',
+    text: 'Kucha Aab-o-Daana ({tally} met): the gali of the griddle, the spice end, the chowk, the rooftops. Walk it slowly; it is loud, but it notices.',
+    tally: ['c11.met.bantu', 'c11.met.kamla', 'c11.met.jog', 'c11.met.yusuf', 'c11.met.mehr', 'c11.met.sushila', 'c11.met.akhtar', 'c11.met.sethji'],
     who: ['bantu', 'kamla', 'joginder', 'yusuf', 'mehr', 'sushila', 'akhtar', 'sethji'],
   },
 ];

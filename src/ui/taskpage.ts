@@ -100,7 +100,9 @@ function leaf(i: number, tasks: WorldTask[], open: Set<WorldTask>, s: TaskPageSt
     .map((x) => ({ ...x, at: closedAt(x.t) }))
     .sort((a, b) => a.at - b.at || a.k - b.k);
   for (const { t } of mine) {
-    const line = firstSentence(taskText(t, s));
+    // Crossed off, a thread reads without its count: "(4 of 6 met)" on a
+    // closed line looks like work left undone.
+    const line = firstSentence(t.text.replace(/\s*\(\{tally\}[^)]*\)/, ''));
     if (seen.has(line)) continue;
     seen.add(line);
     done.push(line);
@@ -131,15 +133,18 @@ export function taskPage(tasks: WorldTask[], openNow: WorldTask[], s: TaskPageSt
 }
 
 /**
- * Whether the HUD chip keeps its words through a flag change. Only while an
- * activity's how-to card or panel is actually on screen (the start flag has
- * just retired the task that asked for it, and the chip must not jump to the
- * next errand under the card). A start flag merely being up is not enough:
- * an armed card set aside, or one left behind in an earlier village, froze
- * the chip for whole chapters.
+ * Whether the HUD chip keeps its words through a flag change. Only while a
+ * scene is actually on screen: a talk, an activity's how-to card or its
+ * panel. A scene's flags retire the task that asked for it as it opens (the
+ * adobo's start flag is raised in Ben's own talk, and Ben then has nothing
+ * new to say), and the chip re-read mid-scene fell back to whatever was
+ * next: "Ben has fed you; the ship is yours to walk" while Ben's pot was on
+ * the stove (r3 fresh). It reads again when the scene is over. A start flag
+ * merely being up is not enough: an armed card set aside, or one left
+ * behind in an earlier village, froze the chip for whole chapters.
  */
-export function chipHolds(at: { activityOnScreen: boolean; showing: boolean }): boolean {
-  return at.activityOnScreen && at.showing;
+export function chipHolds(at: { talk: boolean; card: boolean; panel: boolean; showing: boolean }): boolean {
+  return (at.talk || at.card || at.panel) && at.showing;
 }
 
 /** Verbs an errand's ask starts with ("Follow the descent to its end."). */

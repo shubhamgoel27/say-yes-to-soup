@@ -282,7 +282,8 @@ export const KERALA_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c6.arrived'], not: ['c6.complete'] },
-    text: 'News outruns boats in Kaithappuram, and the village is curious about you already. Let it get a good look.',
+    text: 'Kaithappuram is curious about you already ({tally} met); news outruns boats here. Let it get a good look.',
+    tally: ['met.mariamma', 'met.shaji', 'met.omana', 'met.varkey', 'met.kuttan', 'met.moosa', 'met.appu', 'met.librarian'],
     who: ['mariamma', 'shaji', 'omana', 'varkey', 'kuttan', 'moosa', 'appu', 'librarian'],
   },
 ];

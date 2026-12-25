@@ -254,12 +254,14 @@ export const CROSSING_TASKS: TaskDef[] = [
     // Fed means the coffee page, not only the meeting: a reload between
     // the two used to say 'Ben has fed you' to someone he had not.
     when: { has: ['c3.arrived', 'c3.met.ben', 'page.dishes.galleycoffee'], not: ['c3.complete'] },
-    text: 'Ben has fed you; the ship is yours to walk. Go round the rail all the way: everyone who lives on this deck has a watch to keep.',
+    text: 'Ben has fed you; now go round the rail all the way ({tally} met). Everyone who lives on this deck has a watch to keep.',
+    tally: ['c3.met.ben', 'c3.met.joseph', 'c3.met.hana', 'c3.met.olena', 'c3.met.bosun', 'c3.met.rios'],
     who: ['hanaC3', 'olena', 'joseph', 'bosun', 'riosC3', 'mangben'],
   },
   {
     when: { has: ['c3.arrived'], not: ['c3.complete'] },
-    text: 'Somewhere under the deckhouse, garlic is frying; the galley is the ship’s front door. After that, walk the rail all the way round. Everyone who lives on this deck has a watch to keep.',
+    text: 'Somewhere under the deckhouse, garlic is frying; the galley is the ship’s front door. After that, walk the rail all the way round ({tally} met). Everyone who lives on this deck has a watch to keep.',
+    tally: ['c3.met.ben', 'c3.met.joseph', 'c3.met.hana', 'c3.met.olena', 'c3.met.bosun', 'c3.met.rios'],
     who: ['mangben', 'joseph', 'hanaC3', 'olena', 'bosun', 'riosC3'],
   },
 ];

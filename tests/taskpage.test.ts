@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { Cond } from '../src/content/schema';
 import { CHAPTERS, TASKS } from '../src/content/world';
 import { openTasks } from '../src/content/guide';
+import { GameState } from '../src/engine/state';
 import { chipHolds, currentChapter, firstSentence, taskDone, taskPage, type TaskPageState } from '../src/ui/taskpage';
 
 /**
@@ -81,12 +82,27 @@ describe('the task page', () => {
     assert.equal(currentChapter(fake([back]), 'village'), ret);
   });
 
-  it('the chip holds its words only while a card or panel is on screen', () => {
+  it('the chip holds its words only while a scene is on screen', () => {
+    const none = { talk: false, card: false, panel: false };
     // An armed card set aside, or left behind in an earlier village, used to
     // freeze the chip for chapters (Kerala's errand shown in Delhi).
-    assert.equal(chipHolds({ activityOnScreen: false, showing: true }), false);
-    assert.equal(chipHolds({ activityOnScreen: true, showing: true }), true);
-    assert.equal(chipHolds({ activityOnScreen: true, showing: false }), false, 'an empty chip always fills');
+    assert.equal(chipHolds({ ...none, showing: true }), false);
+    assert.equal(chipHolds({ ...none, card: true, showing: true }), true);
+    assert.equal(chipHolds({ ...none, panel: true, showing: true }), true);
+    // The talk that raises a start flag holds it too (r3 fresh, the adobo).
+    assert.equal(chipHolds({ ...none, talk: true, showing: true }), true);
+    assert.equal(chipHolds({ ...none, card: true, showing: false }), false, 'an empty chip always fills');
+  });
+
+  it('a start flag raised in its host\'s talk retires the thread that asked for it, so the chip must hold', () => {
+    // Why the hold covers the talk: re-read the moment Ben raises the adobo,
+    // the chip jumped to an older thread and stayed there under the pot.
+    const s = new GameState();
+    for (const f of ['intro.done', 'c2.complete', 'c3.arrived', 'c3.met.ben', 'page.dishes.galleycoffee', 'c3.baon', 'c3.baon.done']) s.set(f);
+    assert.match(openTasks(TASKS, s, 'galley')[0]?.text ?? '', /Lutong bahay night/);
+    // His offer gives its two pages and raises the pot: he has nothing new to say.
+    for (const f of ['page.words.lutongbahay', 'page.dishes.sinigang', 'c3.cook.start']) s.set(f);
+    assert.doesNotMatch(openTasks(TASKS, s, 'galley')[0]?.text ?? '', /Lutong bahay night/);
   });
 
   it('a first sentence stops at the first full stop', () => {

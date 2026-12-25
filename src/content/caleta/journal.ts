@@ -297,12 +297,14 @@ export const CALETA_TASKS: TaskDef[] = [
     // Without this the chip fell back to the arrival line ("The road ends at
     // a fish stall...") right after Marisol made you her casero.
     when: { has: ['c2.casero'], not: ['met.rios', 'c2.complete'] },
-    text: 'A regular now, officially; the malecón has noticed. Out on the pier an old man mends line, and past him a woman with a clipboard watches the ship at anchor.',
+    text: 'A regular now, officially, and the malecón has noticed ({tally} met). Out on the pier an old man mends line, and past him a woman with a clipboard watches the ship at anchor.',
+    tally: ['met.marisol', 'met.simon', 'met.felix', 'met.petro', 'met.rios', 'met.nilda', 'met.rafa', 'met.wili'],
     who: ['rios', 'simon', 'felix', 'nilda', 'rafa', 'wili'],
   },
   {
     when: { has: ['met.rios'], not: ['c2.complete'] },
-    text: 'Capitana Ríos takes only working hands the village knows: be somebody’s regular, learn what la mar carries, make Petro’s kitchen owe you one.',
+    text: 'Capitana Ríos takes only working hands the village knows ({tally}): be somebody’s regular, learn what la mar carries, make Petro’s kitchen owe you one.',
+    tally: ['c2.casero', 'c2.ride.done', 'c2.vouch'],
     // The captain has nothing new to say until you are ready, and a task
     // whose only name has no news hides; this one fell through to the
     // arrival line the moment you met her. The people it names carry it.
@@ -315,7 +317,8 @@ export const CALETA_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c2.arrived'], not: ['c2.complete'] },
-    text: 'The road ends at a fish stall. Marisol sells lisa and directions on the malecón; past her, the picantería breathes ají out of its door, and an old man mends line on the pier.',
+    text: 'The road ends at a fish stall, and the malecón wants to meet you ({tally} met). Marisol sells lisa and directions; past her, the picantería breathes ají out of its door, and an old man mends line on the pier.',
+    tally: ['met.marisol', 'met.simon', 'met.felix', 'met.petro', 'met.rios', 'met.nilda', 'met.rafa', 'met.wili'],
     who: ['marisol', 'simon', 'felix', 'petro', 'rios', 'nilda', 'rafa', 'wili'],
   },
 ];

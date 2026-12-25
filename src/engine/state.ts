@@ -63,9 +63,11 @@ export type SaveData = {
 };
 
 /** A conversation in progress: the node on screen, who is speaking it (a
- * villager's id, or null), and how it was opened. */
+ * villager's id, or null), and how it was opened. A game's card or panel on
+ * the table is a moment too: kind 'game', its start flag in `node`, and the
+ * villager who offered it in `who`. */
 export type Talk = { node: string; who: string | null; kind?: TalkKind };
-export type TalkKind = 'talk' | 'pet' | 'examine' | 'narration';
+export type TalkKind = 'talk' | 'pet' | 'examine' | 'narration' | 'game';
 
 /** The longest name the flyleaf takes ("Bartholomew-Ashwini" fits). */
 export const NAME_MAX = 24;
@@ -117,7 +119,7 @@ function parseSave(raw: string | null): SaveData | null {
     // The open conversation is a convenience, never a reason to refuse a
     // journal: anything malformed simply means none was open.
     const t = data.talk as { node?: unknown; who?: unknown; kind?: unknown } | null | undefined;
-    const kinds = ['talk', 'pet', 'examine', 'narration'];
+    const kinds = ['talk', 'pet', 'examine', 'narration', 'game'];
     data.talk =
       t && typeof t === 'object' && typeof t.node === 'string'
         ? {

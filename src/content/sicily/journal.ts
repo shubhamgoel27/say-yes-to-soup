@@ -302,7 +302,8 @@ export const SICILY_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c8.arrived'], not: ['c8.complete'] },
-    text: 'The town is small and loud and generous: the singing stall, the granita bar, the church steps, the circolo doorway, the black beach. Meet it.',
+    text: 'The town is small and loud and generous ({tally} met): the singing stall, the granita bar, the church steps, the circolo doorway, the black beach. Meet it.',
+    tally: ['met.concetta', 'met.turi', 'met.alfio', 'met.elders', 'met.saro', 'met.nino', 'met.rosaria', 'met.patane'],
     who: ['concetta', 'turi', 'alfio', 'c8elders', 'donsaro', 'nino', 'rosaria', 'patane'],
   },
 ];
