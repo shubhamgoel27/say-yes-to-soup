@@ -338,6 +338,18 @@ const VOICE_KS: Partial<Record<MusicStyle['voice'], [decay: number, bright: numb
   mandolin: [[0.35, 3400, 1], [0.5, 3400, 1]],
 };
 
+/** The voices that pluck or strike: their held note is struck again to hold. */
+const STRUCK_VOICES = new Set<MusicStyle['voice']>(['guitar', 'koto', 'gayageum', 'oud', 'mandolin', 'marimba']);
+/** Their held note's level, against the flutes', measured at the bus (r2 feel, p-yes). */
+const HELD_LEVEL: Partial<Record<MusicStyle['voice'], number>> = {
+  guitar: 7.5,
+  koto: 7,
+  gayageum: 7.5,
+  oud: 9,
+  mandolin: 6.5,
+  marimba: 2.5,
+};
+
 /**
  * Syllables in a word, near enough for a voice to say it: vowel groups,
  * counted across any script that writes vowels as letters, one to six.
@@ -1267,13 +1279,59 @@ export class AudioBus {
   }
 
   /**
-   * One held note in the region's own instrument, the band ducked around it.
-   * Plucked voices let it ring; the flutes and the mandolin's tremolo hold it.
+   * One held note in the region's own instrument. The flutes and the hum
+   * hold it; a string or a bar cannot, so it is struck and then struck again,
+   * softer, the way the mandolin holds a note. A plucked note left to ring
+   * was 20 dB under a quena's (feel r2): the bowl landed in silence in half
+   * the chapters. Now every region's bowl rings about as long and as loud.
    */
   heldNote(seconds = 1.8) {
     if (!this.ctx) return;
     const deg = 4;
-    this.sing(this.style.voice, [{ f: this.degFreq(deg), d: seconds, deg }], this.ctx.currentTime + 0.02, 0.15, 1);
+    const f = this.degFreq(deg);
+    const t0 = this.ctx.currentTime + 0.02;
+    const voice = this.style.voice;
+    if (!STRUCK_VOICES.has(voice)) {
+      this.sing(voice, [{ f, d: seconds, deg }], t0, 0.15, 1);
+      return;
+    }
+    const level = HELD_LEVEL[voice] ?? 1;
+    // The first strike is the voice's own prewarmed string; the re-strikes are short.
+    const [decay = 1.4, bright = 2600] = VOICE_KS[voice]?.[0] ?? [];
+    if (voice === 'marimba') this.marimbaNote(f, t0, 0.3 * level);
+    else this.ks(f, t0, { vol: 0.3 * level, decay, bright });
+    for (let t = t0 + 0.11; t < t0 + seconds - 0.12; t += 1 / 10) {
+      const k = 1 - (0.55 * (t - t0)) / seconds;
+      if (voice === 'marimba') this.marimbaNote(f, t, 0.13 * level * k);
+      else this.ks(f, t, { vol: 0.13 * level * k, decay: 0.4, bright });
+    }
+  }
+
+  /** The first taste: a soft slurp off the rim, or a bite, and then a satisfied "mm". */
+  savor(bite: boolean) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    if (bite) {
+      this.thud(2400, 0.03, 0.05, 'highpass');
+      this.thud(1100, 0.05, 0.05, 'bandpass', 0.08);
+    } else if (this.sharedNoise) {
+      // Air drawn in over the rim: noise through a band that rises.
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.sharedNoise;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 2.2;
+      bp.frequency.setValueAtTime(700, t);
+      bp.frequency.exponentialRampToValueAtTime(2600, t + 0.24);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.06, t + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      src.connect(bp).connect(g).connect(this.sfxGain ?? this.master);
+      src.start(t, Math.random() * 2.5, 0.32);
+    }
+    this.mm(0.3);
   }
 
   /**
@@ -1299,7 +1357,8 @@ export class AudioBus {
       osc.frequency.setValueAtTime(freq, t);
       osc.frequency.exponentialRampToValueAtTime(freq * (last ? 0.93 : 1.03), t + 0.09);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(v.wave === 'sawtooth' ? 0.022 : 0.04, t);
+      // Loud enough to be the word, not more chatter under the band (feel r2: it sat 6 dB over).
+      g.gain.setValueAtTime(v.wave === 'sawtooth' ? 0.06 : 0.085, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + (last ? 0.16 : 0.1));
       osc.connect(g).connect(this.sfxGain ?? this.master);
       osc.start(t);

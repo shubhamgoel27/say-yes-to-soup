@@ -422,8 +422,10 @@ describe('staging: the journal closes a chapter after its goodbye', () => {
     delhi: 'c11.yusuf.five',
     // The launch at the jetty's end, after the bench and the waving girl.
     zanzibar: 'c7.ali.sail',
-    sicily: 'c8.depart.horn',
-    oaxaca: 'c9.bye',
+    // Up the gangway, after the horn and the send-off; Alfio at the rail.
+    sicily: 'c8.sail',
+    // Boarding the colectivo, after the goodbye at the corner.
+    oaxaca: 'c9.depart.go',
   };
 
   it("raises each chapter's close flag in its farewell", () => {

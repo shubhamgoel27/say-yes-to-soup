@@ -64,6 +64,8 @@ export class Textbox {
   /** The action button while the box is held. */
   onHeldAction: (() => void) | null = null;
   private held = false;
+  /** `after:` flags raised in this talk, held until its words close. */
+  private afterWords: string[] = [];
   /** The line waiting to be handed to the screen reader. */
   private liveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -135,6 +137,9 @@ export class Textbox {
   private close() {
     this.stopType();
     this.held = false;
+    // Raised now, before onLeave saves: the scene they strike has been said.
+    const after = this.afterWords.splice(0);
+    if (after.length) this.state.apply(after.map((f) => `set:${f}`));
     this.onLeave?.();
     this.els.root.hidden = true;
     this.els.choices.innerHTML = '';
@@ -183,7 +188,9 @@ export class Textbox {
     this.nodeId = id;
     this.lineIdx = 0;
     this.onEnter?.(id);
-    this.state.apply(node.effects);
+    const effects = node.effects ?? [];
+    for (const e of effects) if (e.startsWith('after:')) this.afterWords.push(e.slice('after:'.length));
+    this.state.apply(effects.filter((e) => !e.startsWith('after:')));
     this.els.choices.innerHTML = '';
     this.showLine();
   }

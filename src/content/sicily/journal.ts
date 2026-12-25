@@ -221,8 +221,14 @@ export const SICILY_TASKS: TaskDef[] = [
     who: 'alfio',
   },
   {
-    when: { has: ['c8.granita'], not: ['c8.arancino'] },
+    when: { has: ['c8.granita', 'c8.pisci.won'], not: ['c8.arancino'] },
     text: 'The fryer at the bar sings around midday. Order the rice cone, and mind the last vowel: this is an arancinO town.',
+    who: 'alfio',
+  },
+  {
+    // After the cards: the bar's other business, and its pastry bag.
+    when: { has: ['c8.arancino', 'c8.scopa.won'], not: ['c8.cannolo'] },
+    text: 'Alfio keeps a row of cannoli shells empty in the case and will not fill one until somebody orders. Go and order.',
     who: 'alfio',
   },
   {

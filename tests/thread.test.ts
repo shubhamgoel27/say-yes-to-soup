@@ -357,6 +357,14 @@ class Walker {
       return null;
     }
     const kind = tm.object(x, y)?.t ?? tm.ground(x, y).t;
+    // The marigold lane: following the thread down it from the arch lets the
+    // petals go a step at a time (main.ts, petalStep), and arriving at the
+    // bottom bend finishes it. Space there only lets one handful go.
+    if (kind === 'petalpath' && this.state.has('c9.path.task') && !this.state.has('c9.path.laid')) {
+      this.walk('c9.path.lay');
+      this.settle();
+      return null;
+    }
     if (sitKindsOn(m).has(kind)) return `the thread ends at ${where} (${kind}), and Space there sits down instead`;
     const arm = EXAMINES[kind]?.find((a) => (!a.map || a.map === m) && this.state.check(a.when));
     if (!arm) return `the thread ends at ${where} (${kind}) and nothing there answers`;
@@ -611,7 +619,7 @@ describe("following only Nani's thread", () => {
     // guide.ts), or raising them would look like idle chatter.
     const dirs = ['src', 'src/engine', 'src/ui', 'src/ui/games', 'src/render'];
     const raised = new Set(
-      Object.values(NODES).flatMap((n) => (n.effects ?? []).filter((e) => e.startsWith('set:')).map((e) => e.slice(4))),
+      Object.values(NODES).flatMap((n) => (n.effects ?? []).filter((e) => /^(set|after):/.test(e)).map((e) => e.slice(e.indexOf(':') + 1))),
     );
     const missing: string[] = [];
     for (const d of dirs) {
@@ -663,7 +671,7 @@ function raisedBy(npcId: string): Set<string> {
       const sep = eff.indexOf(':');
       const kind = sep < 0 ? eff : eff.slice(0, sep);
       const arg = sep < 0 ? '' : eff.slice(sep + 1);
-      if (kind === 'set') {
+      if (kind === 'set' || kind === 'after') {
         out.add(arg);
         for (const g of GAMES) if (g.flag === arg) visit(g.doneNode);
         // The album closes into its own scene, exactly as settle() runs it.

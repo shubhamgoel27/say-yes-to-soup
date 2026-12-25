@@ -441,6 +441,10 @@
       /* Two lines and an ellipsis; a new errand reads whole for a while
        * (fresh), and a hover or a tap (open) unfolds it again. */
       #errand.fresh, #errand.open, #errand:hover { -webkit-line-clamp: unset; }
+      /* Folded, a long errand leads with its ask (foldedAsk, taskpage.ts). */
+      #errand .errand-fold { display: none; }
+      #errand.asks:not(.fresh):not(.open):not(:hover) .errand-whole { display: none; }
+      #errand.asks:not(.fresh):not(.open):not(:hover) .errand-fold { display: inline; }
       /* Over a body, or over the landmark its own errand names, the chip
        * holds its place and goes faint; a hover or a tap brings it back. */
       #errand.aside:not(:hover):not(.open) { opacity: 0.3; }
@@ -511,6 +515,9 @@
         color: var(--ink);
       }
       /* Woven trim along the top, from the locked palette. */
+      /* The words at the top of the frame, for a scene that sits low in it
+       * (the vigil's two lights on the wall's foot). */
+      #textbox.up { top: max(18px, env(safe-area-inset-top)); bottom: auto; }
       #textbox::before {
         content: '';
         position: absolute;
@@ -3914,7 +3921,7 @@
           backdrop-filter: blur(3px);
           z-index: 190;
         }
-        #sideways[hidden], #sidewayspin[hidden] { display: none; }
+        #sideways[hidden] { display: none; }
 
         /* The card is a journal page like every other surface. */
         .sw-card {
@@ -4025,27 +4032,6 @@
           cursor: pointer;
         }
 
-        /* The pin lives in the pad's side column, on top of it, a round
-         * button like its neighbours: as a paper scrap floating above the
-         * column it sat mid-right of the playfield, and a tap meant to walk
-         * east threw the game fullscreen. The column's own quiet (vp-quiet)
-         * hides it under paper overlays. */
-        #sidewayspin {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 2px;
-          /* A pill, not a coin: the word says what it does. */
-          width: auto;
-          min-width: 48px;
-          padding: 0 8px;
-          border-radius: 24px;
-          color: rgba(242, 230, 208, 0.9);
-          font-family: 'Literata', Georgia, serif;
-          cursor: pointer;
-        }
-        #sidewayspin .sw-phone-small { border-color: rgba(242, 230, 208, 0.9); }
         /* The first ask: a scrap of the journal's paper tucked beside the
          * top of the pad's column, in Nani's hand (above the column it sat on
          * the errand chip whenever the chip stepped down off a face). The tap
@@ -4082,14 +4068,6 @@
           100% { transform: rotate(-1.5deg) scale(1); }
         }
         body.reduce-motion #sidewaystab { animation: none; }
-        .sw-pin-word { font-size: 9.5px; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }
-        .sw-phone-small {
-          width: 12px;
-          height: 20px;
-          border-width: 1.5px;
-          border-radius: 3px;
-          animation: none;
-        }
       }
 
       /* A short window (a phone lying down): the place's name shares one

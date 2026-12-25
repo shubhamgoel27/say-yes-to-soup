@@ -46,7 +46,7 @@ export const ART: ChapterArt = {
       [67, -10],
     ],
   },
-  glows: ['comal', 'veladora', 'nicho', 'capilla'],
+  glows: ['comal', 'veladora', 'velanani', 'nicho', 'capilla'],
   pathy: ['petalpath'],
   noInk: ['gallina', 'cohete', 'streetdog'],
   /** Only the cocina: the village's own `floorEarth` cells stay swept earth. */
@@ -68,6 +68,11 @@ export const ART: ChapterArt = {
       ...papelRun(24, 24, 25),
     ],
     cocina: papelRun(2, 12, 8, true),
+    // Her two lights at the vigil: yours (west), and Refugio's with the photograph.
+    camposanto: [
+      { kind: 'velanani', at: [13, 12], v: 0 },
+      { kind: 'velanani', at: [14, 12], v: 1 },
+    ],
   },
   paint(make) {
     // ------------------------------------------------------------ grounds
@@ -220,6 +225,39 @@ export const ART: ChapterArt = {
       for (let i = 0; i < 4; i++) {
         oval(g, 14 + r.int(38), 56 + r.int(5), 2, 1.2, r.chance(0.6) ? MARIGOLD : '#c9581f', r.next() * 3);
       }
+    });
+
+    // Her two lights, once yours is set beside Refugio's: one tall candle
+    // each, brighter than the family jars, inside one ring of marigold that
+    // runs round both cells (v0 the west half, v1 the east), and against
+    // Refugio's, the photograph from her altar, a small square of sepia.
+    make('velanani', 2, (g, r, i) => {
+      const west = i === 0;
+      softShadow(g, 32, 55, 18, 5, 0.16);
+      // The ring: an arc of heads, open toward the other cell.
+      for (let k = 0; k < 18; k++) {
+        const a = (west ? Math.PI * 0.5 : -Math.PI * 0.5) + (k / 17) * Math.PI;
+        const x = (west ? 64 : 0) + Math.cos(a) * 34;
+        const y = 52 + Math.sin(a) * 9;
+        if (x < -2 || x > 66) continue;
+        oval(g, x, y, 3.2, 2, k % 3 === 0 ? MARIGOLD_HI : MARIGOLD, a);
+        if (k % 2 === 0) dot(g, x, y - 1.2, 1.2, '#f6b04a');
+      }
+      if (!west) {
+        // The photograph, leaning on the wall behind the candle.
+        rr(g, 40, 30, 13, 16, 1.5, '#efe3c4');
+        rect(g, 42, 32, 9, 11, '#8a6a48');
+        oval(g, 46.5, 36, 2.4, 2.8, '#c9a47a'); // a face, about to laugh
+        rect(g, 43.5, 39, 6, 4, '#5a3e2a');
+      }
+      // One tall candle in its glass, lit for somebody still walking.
+      const cx = west ? 34 : 26;
+      rr(g, cx - 5, 34, 10, 20, 3, 'rgba(210,232,232,0.55)');
+      rr(g, cx - 4, 38, 8, 15, 2.5, '#f4e9d0');
+      glowSpot(g, cx, 33, 14, '#ffd28a', 0.7);
+      oval(g, cx, 32, 2, 4, '#ffe9ad');
+      dot(g, cx, 30.5, 1, '#fff6d8');
+      void r;
     });
 
     // The place kept on the south wall for your candle: swept earth in a

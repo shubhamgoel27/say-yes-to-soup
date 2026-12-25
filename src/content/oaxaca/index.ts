@@ -4,6 +4,7 @@ import { OAXACA_EVENTS, OAXACA_EXAMINES, OAXACA_NODES, OAXACA_NPCS } from './npc
 import { OAXACA_JOURNAL, OAXACA_TASKS } from './journal';
 import { CAMPOSANTO_MAP, CAMPO_VIGIL_CELLS, COCINA_MAP, OAXACA_MAP, PETAL_LANE, VIGIL_SPOT } from './map';
 import { RECALL } from './recall';
+import { VIGIL_PETATE } from './staging';
 import { MolePanel, OfrendaPanel } from '../../ui/games/oaxaca';
 import { handWords } from '../../ui/games/scene';
 import { keysOrTaps } from '../../ui/responsive';
@@ -224,10 +225,21 @@ export const CHAPTER: ChapterDef = {
       ),
     },
     {
-      // Your candle, set in the place kept for it beside Refugio's.
+      // Your candle, set in the place kept for it beside Refugio's: her two
+      // lights, ringed in marigold, her photograph propped against hers, so
+      // they read as hers and not as one more pair on the wall.
       map: 'camposanto',
       when: { has: ['c9.candle.set'] },
-      cells: [[VIGIL_SPOT[0], VIGIL_SPOT[1], { t: 'veladora', solid: true }]],
+      cells: [
+        [VIGIL_SPOT[0], VIGIL_SPOT[1], { t: 'velanani', solid: true }],
+        [VIGIL_SPOT[0] + 1, VIGIL_SPOT[1], { t: 'velanani', solid: true }],
+      ],
+    },
+    {
+      // The blanket the tellers bring down the rows, laid for the stories.
+      map: 'camposanto',
+      when: { has: ['c9.candle.set'], not: ['c9.vigil.done'] },
+      cells: VIGIL_PETATE.map(([x, y]): [number, number, { t: string }] => [x, y, { t: 'rugPetate' }]),
     },
     {
       map: 'oaxaca',
@@ -247,5 +259,8 @@ export const CHAPTER: ChapterDef = {
   completion: {
     flag: 'c9.complete',
     toasts: ['✦ the ledger closes, both directions', 'the long way home is open'],
+    // The goodbye at the corner completes it; the card waits until you
+    // have boarded the colectivo.
+    closeOn: 'c9.seenoff',
   },
 };

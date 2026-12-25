@@ -89,3 +89,40 @@ describe('the stick anchors where the thumb lands', () => {
     assert.equal(quantizeStick(0, 0, null), null);
   });
 });
+
+describe('a tap in the stick corner is timed by the touch, not the handler', () => {
+  // On a busy phone the handlers ran 0.7 to 10 s after the touch, so every
+  // tap in the stick's corner timed out and never reached the world.
+  it('passes a quick tap through even when its handlers run late', async () => {
+    const { makeStick } = await import('../src/ui/stick');
+    const handlers: Record<string, (e: unknown) => void> = {};
+    const el = (): Record<string, unknown> => ({
+      hidden: false,
+      style: {},
+      className: '',
+      innerHTML: '',
+      appendChild() {},
+      contains: () => false,
+      querySelector: () => el(),
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 300 }),
+    });
+    const root = { ...el(), addEventListener: (t: string, f: (e: unknown) => void) => (handlers[t] = f), setPointerCapture() {} };
+    let reached = 0;
+    const g = globalThis as Record<string, unknown>;
+    g.window = { innerWidth: 800, innerHeight: 400 };
+    g.document = { createElement: () => root, elementFromPoint: () => ({ dispatchEvent: () => reached++ }) };
+    g.PointerEvent = class { constructor(public type: string) {} };
+    makeStick(el() as unknown as HTMLElement, () => {}, () => {}, () => {});
+    const at = { pointerId: 1, clientX: 60, clientY: 300, preventDefault() {} };
+    handlers.pointerdown!({ ...at, type: 'pointerdown', timeStamp: 1000 });
+    // Handled 700 ms of wall clock later, but touched 60 ms after the press.
+    const t0 = Date.now();
+    while (Date.now() - t0 < 700);
+    handlers.pointerup!({ ...at, type: 'pointerup', timeStamp: 1060 });
+    assert.equal(reached, 2, 'the world gets its pointerdown and pointerup');
+    reached = 0;
+    handlers.pointerdown!({ ...at, type: 'pointerdown', timeStamp: 5000 });
+    handlers.pointerup!({ ...at, type: 'pointerup', timeStamp: 5000 + STICK_TAP_MS });
+    assert.equal(reached, 0, 'a resting thumb is still not a tap');
+  });
+});

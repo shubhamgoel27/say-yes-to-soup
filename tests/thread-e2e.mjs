@@ -107,7 +107,8 @@ async function load(s) {
   // A scene staged on load walks its people to their marks (Concetta from her
   // door to the head of the Sunday table, the dusk ring gathering at the well).
   // A player who asks mid-walk gets a loop on someone still moving; ask once
-  // they stand. Wanderers hold still while we look, then amble on.
+  // they stand. Wanderers hold still while we look (so where they stand when
+  // the thread is read is where they stood when it was laid).
   await page.evaluate(() => (document.body.dataset.wfCmd = `freeze:1:${Date.now()}`));
   for (let i = 0, prev = ''; i < 20; i++) {
     const cur = JSON.stringify((await st()).npcs);
@@ -115,7 +116,6 @@ async function load(s) {
     prev = cur;
     await sleep(400 * SLOW);
   }
-  await page.evaluate(() => (document.body.dataset.wfCmd = `freeze:0:${Date.now()}`));
 }
 
 /** Stand on (x, y), turn toward `dir` with a one-frame tap, press Space; the scene that opens. */
@@ -210,6 +210,10 @@ for (const s of states) {
   const last = now.thread.last;
   if (!check(!!last?.loop, `${label}: one ask lays the thread all the way to its loop`)) continue;
   check(last.tiles[0][0] === now.tile[0] && last.tiles[0][1] === now.tile[1], `${label}: the thread starts at the player's feet`);
+  // Round the people standing in it, never through them: it once ran through
+  // Sun-hee at her stall, and following it bumped into her idle line.
+  const through = last.tiles.slice(1).filter(([x, y]) => Object.values(now.npcs).some((c) => c[0] === x && c[1] === y));
+  check(through.length === 0, `${label}: the thread goes round the people standing in it (through ${through.join(' ') || 'nobody'})`);
   const [ex, ey] = last.end;
   const [lx, ly] = last.loop;
   const d = Math.abs(ex - lx) + Math.abs(ey - ly);
@@ -255,6 +259,7 @@ for (const s of states) {
 }
 
 // Pointer: walkable props are floor to a click; solid ones still answer.
+await page.evaluate(() => (document.body.dataset.wfCmd = `freeze:0:${Date.now()}`));
 await page.goto(`${BASE}/?skiptitle&fresh`);
 await page.waitForFunction(() => !!globalThis.soup, null, { timeout: BOOT_MS });
 await page.evaluate(() => globalThis.soup.go('delhi'));

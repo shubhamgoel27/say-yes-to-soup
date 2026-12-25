@@ -2,7 +2,7 @@ import type { Dir } from '../engine/input';
 import type { AudioBus } from '../engine/audio';
 import { CHAPTERS, NODES } from '../content/world';
 import { ROUTE } from '../content/route';
-import { goSideways, isCoarseTouch, isPhone, keysOrTaps, lastDevice, looksFullscreen } from './responsive';
+import { goSideways, isCoarseTouch, isPhone, keysOrTaps, lastDevice, looksFullscreen, sidewaysRow } from './responsive';
 import { buzz, canBuzz } from './haptic';
 
 /**
@@ -229,8 +229,12 @@ export class PauseMenu {
   // ---------------------------------------------------------------- items
 
   private menuItems() {
+    // The phone's standing offer to lay the journal sideways, once the first
+    // ask has been declined (it was a fifth button stacked on the pad).
+    const sideways = this.fromTitle ? null : sidewaysRow();
     const items: { label: string; act: () => void }[] = [
       { label: this.fromTitle ? 'Back' : 'Keep walking', act: () => this.close() },
+      ...(sideways ? [{ label: sideways.label, act: () => { this.close(); sideways.act(); } }] : []),
       // The journal from the rest: on glass the menu button is easier to
       // find than the pencil, and on a desk J is not on the card at all.
       ...(!this.fromTitle && this.hooks.onJournal

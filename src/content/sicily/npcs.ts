@@ -80,8 +80,12 @@ export const SICILY_NPCS: NpcDef[] = [
       // closed in between lost his whole line, granita to cannolo; he asks
       // what he can make you again.
       { when: { has: ['met.alfio'], not: ['c8.granita'] }, node: 'c8.alfio.first' },
-      { when: { has: ['c8.granita'], not: ['c8.arancino'] }, node: 'c8.alfio.lunch' },
-      { when: { has: ['c8.arancino'], not: ['c8.cannolo'] }, node: 'c8.alfio.cannolo' },
+      // The bar is a place you come back to, not a place you stay: lunch
+      // after the boat, the cannolo (and the pastry bag with it) after the
+      // cards. Granita, arancino, cannolo and the bag were once four visits
+      // in a row.
+      { when: { has: ['c8.granita', 'c8.pisci.won'], not: ['c8.arancino'] }, node: 'c8.alfio.lunch' },
+      { when: { has: ['c8.arancino', 'c8.scopa.won'], not: ['c8.cannolo'] }, node: 'c8.alfio.cannolo' },
       { when: { has: ['page.dishes.cannolo'], not: ['c8.cook.done'] }, node: 'c8.alfio.bag' },
       // Told to whoever has stood on his side of the counter. The pranzo is
       // in the gate too, so the page of hers that stops mid sentence is
@@ -378,7 +382,9 @@ export const SICILY_NODES: NodeMap = {
       { who: 'Nonna Concetta', text: 'Sunday is a roll call, gioia. Everyone answers: the picciriddi, the old men of the circolo, even the dead, even the ones in Torino.' },
       { text: 'Later, Nani’s entry on this page stops mid-sentence. The rest is just paper.' },
     ],
-    effects: ['set:c8.pranzo', 'journal:customs.pranzo', 'journal:words.picciriddu'],
+    // The table and its benches stay for "it widens" and for her unfinished
+    // page; the town clears them once the words close (./staging.ts).
+    effects: ['after:c8.pranzo', 'journal:customs.pranzo', 'journal:words.picciriddu'],
   },
   'c8.concetta.walk': {
     lines: [
@@ -571,6 +577,8 @@ export const SICILY_NODES: NodeMap = {
       { text: 'The shell cracks. The ricotta is cool and barely sweet. So that is what the empty shells were for.' },
     ],
     effects: ['set:c8.cannolo', 'journal:dishes.cannolo'],
+    // The lesson follows the tasting, in the same visit.
+    next: 'c8.alfio.bag',
   },
   'c8.alfio.again': {
     lines: [{ who: 'Alfio', text: 'Fresh shells, blistered and rude, exactly right. No customers waiting. Purely for the hands.' }],
@@ -1014,8 +1022,8 @@ export const SICILY_NODES: NodeMap = {
     ],
     next: 'c8.depart.horn',
   },
-  // The horn closes the chapter; the card follows the best scene, and the
-  // gangway is one more word with Patanè, so the card never races the ship.
+  // The horn completes the chapter; the gangway is one more word with
+  // Patanè, and the card waits for the rail (closeOn, c8.sail).
   'c8.depart.horn': {
     lines: [
       { text: 'The ship’s horn lands on all of them at once, one long note that ends every argument on the coast mid-sentence.' },
@@ -1028,7 +1036,7 @@ export const SICILY_NODES: NodeMap = {
       { text: 'From the rail you see Alfio shout something, both hands cupped. The horn takes every word.' },
       { text: 'The faraglioni slide past. Behind you, very small, the town is arguing again.' },
     ],
-    effects: ['travel:oaxaca'],
+    effects: ['set:c8.seenoff', 'travel:oaxaca'],
   },
 
   // ---------------- post office ----------------
@@ -1056,6 +1064,9 @@ export const SICILY_NODES: NodeMap = {
   },
   'c8.ex.basalto': {
     lines: [{ text: 'Paving cut from old lava, black and faintly glassy. The town walks every evening on the mountain’s cooled temper.' }],
+  },
+  'c8.ex.tavolata': {
+    lines: [{ text: 'Two leaves and a church bench, under one white cloth. Nobody remembers which end was the table to begin with.' }],
   },
   'c8.ex.molo': {
     lines: [{ text: 'The mole: lava blocks laid end to end into the sea, the lips worn pale, iron bollards waiting for ropes. Every boat in town has leaned on it.' }],
@@ -1296,6 +1307,7 @@ export const SICILY_EXAMINES: Record<string, ExamineArm[]> = {
   floorEarth: [{ map: 'circolo', node: 'c8.ex.floorgraniglia' }],
   casedda: [{ node: 'c8.ex.casedda' }],
   basalto: [{ node: 'c8.ex.basalto' }],
+  tavolata: [{ node: 'c8.ex.tavolata' }],
   molo: [{ node: 'c8.ex.molo' }],
   molonord: [{ node: 'c8.ex.molo' }],
   molosud: [{ node: 'c8.ex.molo' }],

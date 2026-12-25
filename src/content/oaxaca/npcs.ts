@@ -1164,9 +1164,9 @@ export const OAXACA_NODES: NodeMap = {
   'c9.depart.go': {
     lines: [
       { text: 'The village lets you go the way it took you in: two women waving, one dog escorting the wheels to the edge of town, and no ceremony at all.' },
-      { text: 'Weeks fold into wake and coastline. Then a grey morning, a familiar fog, a pier on old sugar-trade legs. La Caleta.' },
     ],
-    effects: ['travel:la-caleta,23,28,up'],
+    // The weeks at sea are told on the other side (c10.arrive), after the card.
+    effects: ['set:c9.seenoff', 'travel:la-caleta,23,28,up'],
   },
   'c9.depart.stay': {
     lines: [
@@ -1191,8 +1191,10 @@ export const OAXACA_NODES: NodeMap = {
    * The petal path is walked, not chosen: with Melitón's costal on your
    * shoulder, every step down the lane from the arch lets a handful go (the
    * engine's step hook in main.ts), and the bottom bend finishes it with
-   * c9.path.lay. Space on the bare lane sows one handful by hand and says so,
-   * then a second press lays the rest, for anyone who would rather not walk.
+   * c9.path.lay. Space on the bare lane lets one handful go and says the
+   * rest wants walking; no press lays the lane for you. (Two presses once
+   * did, and a player trained to press Space where the thread ends finished
+   * the ritual one tile below the arch.)
    */
   'c9.path.shoulder': {
     lines: [
@@ -1204,7 +1206,6 @@ export const OAXACA_NODES: NodeMap = {
     lines: [
       { text: 'You let a handful go. It lands in a little orange argument and stays. The rest wants walking: down the lane, thick where it bends.' },
     ],
-    effects: ['set:c9.path.sown'],
   },
   'c9.path.lay': {
     lines: [
@@ -1215,6 +1216,12 @@ export const OAXACA_NODES: NodeMap = {
   },
   'c9.ex.petals1': {
     lines: [{ text: 'A thin line of last year’s petals pressed into the earth. The path remembers being lit.' }],
+  },
+  'c9.ex.velanani': {
+    lines: [
+      { text: 'Two lights facing the road, inside one ring of marigolds.' },
+      { text: 'Against Refugio’s leans the photograph from her altar: a girl about to laugh at something out of frame.' },
+    ],
   },
   'c9.ex.velaspot': {
     lines: [{ text: 'A swept place on the wall’s foot, beside Refugio’s candle, with a ring of petals round it. Kept for a second light.' }],
@@ -1499,8 +1506,7 @@ export const OAXACA_EXAMINES: Record<string, ExamineArm[]> = {
   ],
   cempa: [{ node: 'c9.ex.cempa' }],
   petalpath: [
-    { when: { has: ['c9.path.task'], not: ['c9.path.laid', 'c9.path.sown'] }, node: 'c9.path.sow', cue: true },
-    { when: { has: ['c9.path.task', 'c9.path.sown'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
+    { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.sow', cue: true },
     { when: { has: ['c9.path.laid'] }, node: 'c9.ex.petals2' },
     { node: 'c9.ex.petals1' },
   ],
@@ -1511,20 +1517,15 @@ export const OAXACA_EXAMINES: Record<string, ExamineArm[]> = {
     { when: { has: ['c9.candle'], not: ['c9.candle.set'] }, node: 'c9.vigil.set', cue: true },
     { node: 'c9.ex.velaspot' },
   ],
-  petalheap: [
-    { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
-    { node: 'c9.ex.petals.yours' },
-  ],
-  petalbend: [
-    { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
-    { node: 'c9.ex.petals.bend' },
-  ],
+  petalheap: [{ node: 'c9.ex.petals.yours' }],
+  petalbend: [{ node: 'c9.ex.petals.bend' }],
   comal: [
     { map: 'cocina', node: 'c9.ex.comal.cocina' },
     { node: 'c9.ex.comal' },
   ],
   ristra: [{ node: 'c9.ex.ristra' }],
   veladora: [{ node: 'c9.ex.veladora' }],
+  velanani: [{ node: 'c9.ex.velanani' }],
   panstall: [{ node: 'c9.ex.panstall' }],
   barrostall: [{ node: 'c9.ex.barrostall' }],
   telar: [{ node: 'c9.ex.telar' }],
@@ -1630,4 +1631,6 @@ export const OAXACA_EVENTS: EventNode[] = [
   { node: 'c9.arrive' },
   { when: { has: ['c9.mole.start'] }, node: 'c9.mole.stirred' },
   { when: { has: ['c9.ofrenda.start'] }, node: 'c9.ofrenda.built' },
+  // The lane walked to its last bend with the costal on (main.ts, petalStep).
+  { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay' },
 ];

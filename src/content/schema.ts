@@ -273,6 +273,13 @@ export type GameDef = {
   /** One line for the hard telling's how-to card; its presence declares the
    * game HAS a hard telling. Panels read RUN.hard and tighten accordingly. */
   hardHow?: string;
+  /**
+   * Where a game nobody offers in person waits once it is set aside (or a
+   * reload cut it off): a thing on a map, named for the chip. The thread
+   * leads back there, and an examine arm there raises the start flag again.
+   * A game a villager offers waits with them instead (GAME_HOSTS).
+   */
+  station?: { at: [string, number, number]; name: string };
   /** `flags` is the live journey's flag set, read at the moment of asking,
    * for panels whose contents depend on the road (the ofrenda). */
   make: (root: HTMLElement, audio: unknown, flags: () => ReadonlySet<string>) => GamePanel;
