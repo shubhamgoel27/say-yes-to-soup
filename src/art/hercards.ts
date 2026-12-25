@@ -19,8 +19,10 @@ const cache = new Map<string, HTMLCanvasElement>();
 function age(g: CanvasRenderingContext2D, seed: number) {
   g.save();
   g.globalCompositeOperation = 'color';
-  g.fillStyle = '#8a6440';
+  g.globalAlpha = 0.62;
+  g.fillStyle = '#8a6a4a';
   g.fillRect(0, 0, W, H);
+  g.globalAlpha = 1;
   g.globalCompositeOperation = 'multiply';
   g.fillStyle = 'rgba(240,214,170,0.55)';
   g.fillRect(0, 0, W, H);

@@ -77,7 +77,7 @@ export function bagHtml(flags: ReadonlySet<string>): string {
   });
   const yours = cards.length || prints.length || owed.length
     ? [...cards, ...owed, ...prints].join('')
-    : `<li class="bg-none">None of yours yet. At the close of a chapter, the journal offers you a card; at a finish worth keeping, K keeps a copy.</li>`;
+    : `<li class="bg-none">None of yours yet. At the close of a chapter, the journal offers you a card; at a finish worth keeping, ${prefersShare() ? 'a tap on the painting’s tag' : 'K'} keeps a copy.</li>`;
   const charms = charmsHeld(flags);
   const straps = charms.length
     ? `<div class="jt-k">on the straps</div><ul class="bg-charms">${charms
