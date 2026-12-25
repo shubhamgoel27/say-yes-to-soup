@@ -564,6 +564,15 @@ const POSTCARD_CSS = `
     .pc-pair { flex-direction: column; gap: 12px; }
     .pc-half { width: 92%; }
   }
+  /* A phone on its side: the two sides as large as the height allows, and
+     the chrome tightened so the card never runs off the foot. */
+  @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+    .cx-card.pc.done { width: min(94vw, calc((100vh - 170px) * 3)); padding: 8px 18px 6px; }
+    .cx-card.pc.done .pc-pair { margin: 6px 0 2px; }
+    .cx-card.pc.done .pc-step { margin: 2px 0; }
+    .cx-card.pc.done .pc-go { margin-top: 2px; }
+    .cx-card.pc.done .cx-hint { display: none; }
+  }
   @media (pointer: coarse) {
     .pc-save { min-height: 44px; padding: 8px 18px; font-size: 15px; border-radius: 22px; }
     .cx-post { min-height: 44px; display: flex; align-items: center; justify-content: center; margin-top: 8px; }
