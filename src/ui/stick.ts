@@ -192,7 +192,9 @@ export function makeStick(
     pointer = e.pointerId;
     downX = e.clientX;
     downY = e.clientY;
-    downAt = performance.now();
+    // When the touch happened, not when this handler ran: a busy phone ran
+    // the handlers 0.7 to 10 s late, and every tap in the corner died.
+    downAt = e.timeStamp;
     travel = 0;
     steered = false;
     try {
@@ -232,7 +234,7 @@ export function makeStick(
   const lift = (e: PointerEvent) => {
     if (e.pointerId !== pointer) return;
     calm();
-    if (e.type === 'pointerup' && stickTapped(steered, travel, performance.now() - downAt)) {
+    if (e.type === 'pointerup' && stickTapped(steered, travel, e.timeStamp - downAt)) {
       passThrough(root, downX, downY);
     }
   };

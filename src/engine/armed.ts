@@ -53,6 +53,11 @@ export class ArmedCards {
     return null;
   }
 
+  /** The offer made again (its start flag raised anew): the card may come back. */
+  forgive(flag: string) {
+    this.declined.delete(flag);
+  }
+
   /** Talking to whoever offered a set-aside card lets it come back after. */
   forgiveBy(npc: string) {
     for (const [flag, d] of this.declined) if (d.npc === npc) this.declined.delete(flag);

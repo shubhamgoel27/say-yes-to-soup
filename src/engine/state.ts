@@ -292,7 +292,7 @@ export type PlayerLook = { skin: string; cloth: string; hair: string; hat?: stri
 
 /** Every effect kind apply() knows; the chapter lint refuses any other. */
 export const EFFECT_KINDS: ReadonlySet<string> = new Set([
-  'set', 'clear', 'journal', 'errand', 'errand.done', 'letter', 'thread', 'letterread', 'travel', 'bowl',
+  'set', 'clear', 'journal', 'errand', 'errand.done', 'letter', 'thread', 'letterread', 'travel', 'bowl', 'after',
 ]);
 
 type Events = {
@@ -408,6 +408,11 @@ export class GameState {
    * The effects pipeline. This one string array in dialogue data is the whole
    * learning system; nothing else in the engine knows what a journal is for.
    *   set:met.rosa            raise a flag
+   *   after:c8.pranzo         raise a flag once the words close (the text
+   *                           box holds it till its last line; anything
+   *                           that applies effects without words sets it
+   *                           at once). For a flag the stage strikes a set
+   *                           on: the pranzo table vanished mid-scene.
    *   journal:words.sulpayki  fill a journal page (also raises page.<id>)
    *   errand:rosa-bundle      start an errand
    *   errand.done             complete the current errand
@@ -421,6 +426,7 @@ export class GameState {
       const arg = sep < 0 ? '' : eff.slice(sep + 1);
       switch (kind) {
         case 'set':
+        case 'after':
           this.flags.add(arg);
           break;
         case 'clear':

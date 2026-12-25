@@ -141,3 +141,34 @@ export function taskPage(tasks: WorldTask[], openNow: WorldTask[], s: TaskPageSt
 export function chipHolds(at: { activityOnScreen: boolean; showing: boolean }): boolean {
   return at.activityOnScreen && at.showing;
 }
+
+/** Verbs an errand's ask starts with ("Follow the descent to its end."). */
+const ASK_VERB =
+  /^(Follow|Find|Go|Take|Carry|Ask|Bring|Walk|Eat|Sit|Read|Look|Meet|Help|Return|Visit|Start|Head|Climb|Board|Say|Tell|Give|Wait|Listen|Learn|Taste|Write|Lay|Hang|Collect|Deliver|Repay|Talk|Keep|Show|Play|Try|Cross|Watch|Dig|Pick|Stand|Set|Put|Choose|Let|Hand|Fetch|Join|Thank|Pay|Ride|Hold|Lift|Open|Leave|Come|Cook|Offer|Greet|Drink|Search|Check|Report|Answer|Have|Order|Stay|Hear|Practice|Arrive|Attend|Lend)\b/;
+/** About as much as the folded chip's two lines show on the narrowest screen. */
+const FOLD_SHOWS = 80;
+
+/**
+ * The folded chip's words. Folded to two lines, a long errand used to lose
+ * its one instruction off the end: La Bajada's read "...there is a village
+ * at the bottom where the air…" and "Follow the descent to its end" was
+ * never seen. When the ask (a sentence that starts with its verb) would
+ * fall past the fold, the fold leads with it and the rest follows, still
+ * in order; the open chip and the journal keep the words as written. Null
+ * when the ask already shows, or is too short to stand on its own ("Go
+ * back." needs the sentence before it).
+ */
+export function foldedAsk(text: string): string | null {
+  const sentences = text.match(/[^.!?]+[.!?]+["”’)]*\s*/g) ?? [text];
+  let at = 0;
+  for (let i = 0; i < sentences.length; i++) {
+    const s = sentences[i]!.trim();
+    if (ASK_VERB.test(s)) {
+      if (at <= FOLD_SHOWS || s.split(/\s+/).length < 4) return null;
+      const rest = sentences.filter((_, j) => j !== i).map((x) => x.trim());
+      return [s, ...rest].join(' ');
+    }
+    at += sentences[i]!.length;
+  }
+  return null;
+}

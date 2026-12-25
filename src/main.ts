@@ -37,7 +37,7 @@ import { homeBarLift, safeBottom } from './ui/insets';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closeSeenMark, closingChapter, owedClose } from './ui/chapterclose';
 import { keepNow, loadPrints, setKeepDesk } from './ui/keepcopy';
-import { chipHolds } from './ui/taskpage';
+import { chipHolds, foldedAsk } from './ui/taskpage';
 import { ChipFold, initRotateNudge, isCoarseTouch, keysOrTaps, lastDevice, noteDevice, padWords, trackUiScale, watchScrollCue } from './ui/responsive';
 import { onTouchTap, touchActive } from './ui/pointer';
 import { PixiStage, type LightSpec } from './render/stage';
@@ -67,7 +67,7 @@ import { pickLetter } from './content/letters';
 import { WHISPERS } from './content/threadwhispers';
 import { atFor, doorsFrom, nextMapToward, npcMap, threadWho } from './content/guide';
 import { asideFlag } from './content/guide';
-import { cheapestPath } from './engine/path';
+import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath, straighten } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
 import { aimedAt } from './engine/aim';
 import { PETAL_LANE } from './content/oaxaca/map';
@@ -1076,7 +1076,20 @@ function refreshTaskChip() {
   // (the traveler's mail): post-end the chip stays as long as any task does,
   // and only an empty task list retires it.
   if (top) {
-    errandEl.textContent = top;
+    // Folded, it leads with the ask when the ask would fall past the fold.
+    errandEl.textContent = '';
+    const whole = document.createElement('span');
+    whole.className = 'errand-whole';
+    whole.textContent = top;
+    errandEl.appendChild(whole);
+    const ask = foldedAsk(top);
+    if (ask) {
+      const fold = document.createElement('span');
+      fold.className = 'errand-fold';
+      fold.textContent = ask;
+      errandEl.appendChild(fold);
+    }
+    errandEl.classList.toggle('asks', !!ask);
     chipFold.note(top);
     // Until the first time the player ever asks the band themselves, the
     // chip carries one quiet reminder that Carmen's lesson is a key. The
@@ -2541,6 +2554,7 @@ let talkSeat: TalkSeat | null = null;
 let talkSeatTried: TalkSeat | null = null;
 function updateTalkSeats() {
   const s = textbox.isOpen ? SEATS.find((x) => x.map === map.id && x.nodes.includes(textbox.currentNode)) : undefined;
+  textboxEl.classList.toggle('up', !!s?.wordsUp);
   if (s) {
     if (talkSeat === s || player.isMoving || settleSteps.has(player)) return;
     const [px, py] = player.occupies();
@@ -2996,7 +3010,6 @@ function petalStep(x: number, y: number) {
     const cell = PETAL_LANE.find((c) => c.at[0] === x && c.at[1] === y);
     if (cell && !map.object(x, y) && !map.triggerAt(x, y)) map.setObject(x, y, { t: cell.bend ? 'petalbend' : 'petalheap' });
     audio.rustle(PETAL_SOWN.size / PETAL_ENOUGH);
-    if (!state.has('c9.path.sown')) state.set('c9.path.sown');
   }
   const done = PETAL_SOWN.size >= PETAL_ENOUGH || (PETAL_SOWN.size >= PETAL_ENOUGH / 2 && y >= PETAL_BEND_Y);
   if (done && !textbox.isOpen) startNarration('c9.path.lay');
@@ -4472,6 +4485,9 @@ function openPendingLetter(): boolean {
 let openingKind: TalkKind = 'narration';
 textbox.onEnter = (id) => {
   state.talk = { node: id, who: talkingTo?.def.id ?? null, kind: openingKind };
+  // A line that raises a game's start flag again is the offer made again
+  // (the karaoke machine after a reload): the card set aside may come back.
+  for (const e of NODES[id]?.effects ?? []) if (e.startsWith('set:') && gameByFlag(e.slice(4))) armed.forgive(e.slice(4));
   // A talk the player opened themselves while a resume waited supersedes it:
   // resuming afterwards showed it twice and re-applied what it had set
   // (a finished loom's start flag, and the whole loom again).
@@ -4560,7 +4576,14 @@ function resumeInterrupted() {
       state.markQuietly(['end.book', 'album.open']);
       if (openRaisedAlbum()) return;
     }
-    playArrival();
+    if (playArrival()) return;
+    // A goodbye cut off before its journey was taken (Shionoura's pier, put
+    // down while the chapter card was up): the boat is still owed, so the
+    // goodbye plays again, and this time it leaves.
+    const leaving = CUES.find(
+      (c) => c.map === map.id && state.check(c.when) && (NODES[c.node]?.effects ?? []).some((e) => e.startsWith('travel:')),
+    );
+    if (leaving) startNarration(leaving.node);
   };
   resumeTimer = window.setTimeout(tryResume, 700);
 }
@@ -4749,6 +4772,7 @@ const sitThoughts = new SitThoughts($('hud'), () => calmFlash());
  * sat down on the floor where you stand, and nothing rises for a long while. */
 function startSitting(kind = '', breath = false, at?: [number, number]) {
   sitting = true;
+  sitBreath = breath;
   if (CREAKY_SEATS.has(kind)) audio.creak();
   sitT = breath ? -24 : 0;
   sitTotal = 0;
@@ -4763,15 +4787,21 @@ function startSitting(kind = '', breath = false, at?: [number, number]) {
     player.face(seat.face);
   }
   audio.setSitting(true);
-  toasts.show(
-    breath
-      ? keysOrTaps('you sit down where you are. (any key to rise)', 'you sit down where you are. (tap to rise)')
-      : keysOrTaps('you sit. (any key to rise)', 'you sit. (tap anywhere to rise)'),
-  );
+  // The breath hushes the HUD (see the quiet below), so its one line comes through the hush.
+  if (breath) toasts.showNow(keysOrTaps('you sit down where you are. (any key to rise)', 'you sit down where you are. (tap to rise)'));
+  else toasts.show(keysOrTaps('you sit. (any key to rise)', 'you sit. (tap anywhere to rise)'));
 }
+
+/**
+ * Sat down after the telegram: the quietest moment in the game. The HUD
+ * stays hushed until you rise, so the errand's quill and the ledger's page
+ * toast wait for you instead of writing themselves over it.
+ */
+let sitBreath = false;
 
 function standUp() {
   sitting = false;
+  sitBreath = false;
   sitThoughts.clear();
   player.frozen = false;
   player.pose = 'none';
@@ -5096,11 +5126,15 @@ const GLINT = {
  * The walk from `from` to a floor tile beside `cell`, the tile Space faces it
  * from. Never a tile somebody else is standing on (the thread once ended under
  * Chasca, beside Mr. Bak, and read as pointing at her); only when every side
- * is taken does it settle for any floor beside. Bodies never block the yarn
- * on the way, only the place it ends.
+ * is taken does it settle for any floor beside. `solid` is what the walk
+ * may not cross (the thread passes the people standing about; see
+ * threadPathFrom).
  */
-function pathBeside(from: [number, number], cell: [number, number]): [number, number][] | null {
-  const solid = (x: number, y: number) => map.solid(x, y);
+function pathBeside(
+  from: [number, number],
+  cell: [number, number],
+  solid = (x: number, y: number) => map.solid(x, y),
+): [number, number][] | null {
   const bodies = new Set(villagersHere().map((v) => v.actor.occupies().join(',')));
   let best: [number, number][] | null = null;
   let bestCost = Infinity;
@@ -5162,59 +5196,25 @@ function yarnPath(
   );
 }
 
-/**
- * Open ground with a drawn road somewhere near it. The yarn walked east
- * across bare sand on arrival in La Caleta while the painted road ran down
- * beside it; a person shown the way follows the road when the road is not
- * much longer. A third of a step per bare cell buys that: a road detour of
- * up to a third longer wins, and a map with no road at all is unchanged.
- */
-const YARN_OFFROAD = new Set(['sand', 'sandWet', 'grass', 'dirt', 'puna', 'ladera', 'lavashore']);
-const YARN_OFFROAD_COST = 0.34;
-
 /** A walkable cell with something on it (a tuft, a hose, pigeons): not bare floor. */
 function dressedCell(x: number, y: number): boolean {
   const o = map.object(x, y);
   return !!o && o.t !== 'blocked' && !map.triggerAt(x, y);
 }
 
-/**
- * The same walk with its turns taken as early as they can be: of all the
- * equally short ways there, the one that gets onto the target's line first
- * and arrives along it. A thread to the east road's exit used to run beside
- * the road and dive onto it at the map's very edge; now it steps onto the
- * road and follows it out, and a thread to a thing arrives facing it.
- */
-function straightenThread(from: [number, number], path: [number, number][]): [number, number][] {
-  if (path.length < 2) return path;
-  const pts: [number, number][] = [from, ...path.map((c) => [c[0], c[1]] as [number, number])];
-  const last = pts[pts.length - 1]!;
-  const prev = pts[pts.length - 2]!;
-  const finalX = last[0] !== prev[0]; // the axis the walk arrives along
-  const solid = (x: number, y: number) => map.solid(x, y);
+/** The thread's walk with its turns taken early (engine/path.ts, straighten). */
+function straightenThread(
+  from: [number, number],
+  path: [number, number][],
+  solid = (x: number, y: number) => map.solid(x, y),
+): [number, number][] {
   const over = renderer.overhung(map);
-  const under = (c: [number, number]) => over[c[1] * map.w + c[0]] === 1;
-  for (let pass = 0; pass < pts.length; pass++) {
-    let moved = false;
-    for (let i = 1; i < pts.length - 1; i++) {
-      const a = pts[i - 1]!;
-      const b = pts[i]!;
-      const c = pts[i + 1]!;
-      const abAlong = finalX ? a[1] === b[1] : a[0] === b[0];
-      const bcCross = finalX ? b[0] === c[0] : b[1] === c[1];
-      if (!abAlong || !bcCross) continue;
-      // a -> b runs along the final line, b -> c crosses onto it: cross first.
-      const swap: [number, number] = [a[0] + (c[0] - b[0]), a[1] + (c[1] - b[1])];
-      // Never through a doorway the shortest walk did not already take.
-      if (solid(swap[0], swap[1]) || map.triggerAt(swap[0], swap[1])) continue;
-      // Nor in under a lamp's head the routed walk had stepped around.
-      if (under(swap) && !under(b)) continue;
-      pts[i] = swap;
-      moved = true;
-    }
-    if (!moved) break;
-  }
-  return pts.slice(1);
+  return straighten(from, path, {
+    // Never through a doorway the shortest walk did not already take.
+    blocked: (x, y) => solid(x, y) || !!map.triggerAt(x, y),
+    under: (x, y) => over[y * map.w + x] === 1,
+    offroad: (x, y) => YARN_OFFROAD.has(map.ground(x, y).t),
+  });
 }
 
 /**
@@ -5282,24 +5282,37 @@ function threadTargetFor(
 
 /**
  * The walk path the thread would lie along, from `from` to the first open
- * task that resolves, the whole way. Walkable ground only,
- * bodies ignored: the thread is yarn on the floor, not a route around
- * whoever is passing. A task with nowhere to point hands the thread to the
- * next one down; only when none resolves does the thread rest.
+ * task that resolves, the whole way, over walkable ground. It goes round
+ * the people standing about (and the dog), the way the player following it
+ * will have to: laid through the villager you had just spoken to, it walked
+ * you into her and opened her idle line instead of the errand. Only where
+ * they close the way does it run under them. A task with nowhere to point
+ * hands the thread to the next one down; only when none resolves does the
+ * thread rest.
  */
 function threadPathFrom(
   from: [number, number],
 ): { tiles: [number, number][]; loop: [number, number] | null; task: WorldTask; person: [number, number] | null } | null {
-  const solid = (x: number, y: number) => map.solid(x, y);
+  const floor = (x: number, y: number) => map.solid(x, y);
+  // Asked from a villager's feet, their own cell is where it starts.
+  const bodies = new Set(villagersHere().map((v) => v.actor.occupies().join(',')));
+  bodies.delete(from.join(','));
   for (const task of journalUI.activeTaskDefs()) {
     if (task.who === undefined && !task.at) continue;
     const aim = threadTargetFor(task, from);
     if (!aim) continue;
-    let path = aim.adjacent ? pathBeside(from, aim.cell) : yarnPath(from, aim.cell[0], aim.cell[1], solid);
-    // A fixed spot can be a prop with no floor of its own; point beside it.
-    if (!path && !aim.adjacent) path = pathBeside(from, aim.cell);
+    let path = aroundBodies(
+      (solid) =>
+        aim.adjacent
+          ? pathBeside(from, aim.cell, solid)
+          : // A fixed spot can be a prop with no floor of its own; point beside it.
+            (yarnPath(from, aim.cell[0], aim.cell[1], solid) ?? pathBeside(from, aim.cell, solid)),
+      floor,
+      bodies,
+    );
     if (!path) continue;
-    path = straightenThread(from, path);
+    // Nor does straightening a corner step it onto someone's feet.
+    path = straightenThread(from, path, (x, y) => floor(x, y) || bodies.has(`${x},${y}`));
     // The whole way, always: it arrives at the person, the thing, or the door.
     return {
       tiles: [from, ...path],
@@ -5990,7 +6003,7 @@ function update(dt: number) {
   // Story surfaces quiet the ambient HUD (toasts, chip, plate) around them.
   {
     const quiet =
-      mode !== 'play' || textbox.isOpen || title.letterOpen || chapterClose.isOpen || journalUI.isOpen || anyGameOpen() || pauseMenu.isOpen || albumUI.isOpen;
+      mode !== 'play' || textbox.isOpen || title.letterOpen || chapterClose.isOpen || journalUI.isOpen || anyGameOpen() || pauseMenu.isOpen || albumUI.isOpen || sitBreath;
     if (quiet !== quietHud) {
       quietHud = quiet;
       document.body.classList.toggle('quiet-hud', quiet);
@@ -6641,6 +6654,8 @@ function viewScale(): number {
  */
 let wordsLift = 0;
 let wordsTop = -1;
+/** The box's bottom edge when it sits at the top of the frame (TalkSeat wordsUp), else -1. */
+let wordsUnder = -1;
 let wordsTopAt = -Infinity;
 const WORDS_MARGIN = 6; // logical px of air between feet and the box
 const WORDS_HEADROOM = 6; // and between the hats and the frame's top
@@ -6678,6 +6693,7 @@ function liftForWords(dt: number) {
       wordsTopAt = now;
       const r = document.getElementById('textbox')?.getBoundingClientRect();
       wordsTop = r && r.height > 0 ? r.top : -1;
+      wordsUnder = r && r.height > 0 && textboxEl.classList.contains('up') ? r.bottom : -1;
     }
     if (wordsTop > 0) {
       let feet = -Infinity;
@@ -6687,8 +6703,10 @@ function liftForWords(dt: number) {
         feet = Math.max(feet, ry + TILE);
         head = Math.min(head, ry - FIGURE_HAT);
       }
-      const boxWorld = screenToWorld(0, wordsTop)[1];
-      const topWorld = screenToWorld(0, 0)[1];
+      // Words at the top: clear of the box above and the frame's foot below.
+      const up = wordsUnder > 0;
+      const boxWorld = screenToWorld(0, up ? window.innerHeight : wordsTop)[1];
+      const topWorld = screenToWorld(0, up ? wordsUnder : 0)[1];
       // Clear of the box below and of the frame's top above, at either edge of the map.
       target = wordsLiftTarget(head, feet, topWorld, boxWorld, WORDS_MARGIN, WORDS_HEADROOM);
     }
@@ -6936,7 +6954,7 @@ function fitCameraToCrop(tx: number, ty: number) {
     /* A minigame owns the middle: the journal and the thread wait for the
      * world (they sat on the panel's legend), and the stick keeps to the
      * margin the panel leaves it, so a finger on the art reaches the art. */
-    #vpad.vp-game [data-act="journal"], #vpad.vp-game [data-act="thread"] { display: none; }
+    #vpad.vp-game [data-act="journal"], #vpad.vp-game [data-act="thread"], #vpad.vp-game #sidewaystab { display: none; }
     @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
       #vpad.vp-game .vp-stick { width: calc(env(safe-area-inset-left, 0px) + 92px); height: 100%; }
     }
@@ -6982,7 +7000,29 @@ function cancelAuto() {
  */
 function findPath(tx: number, ty: number, adjacentTo: boolean): [number, number][] | null {
   // Plan from the cell the player is committed to, not the one being left.
-  return pathBetween(player.occupies(), tx, ty, blockedFor(player), adjacentTo);
+  const from = player.occupies();
+  return alongThread(from, tx, ty, adjacentTo) ?? pathBetween(from, tx, ty, blockedFor(player), adjacentTo);
+}
+
+/**
+ * A tap on the yarn ahead (or on the person it loops), from a cell the yarn
+ * runs through: the walk keeps to the yarn, the way it was shown. The
+ * shortest walk cut the corners off the marigold lane, and a lane is sown by
+ * walking it. Null when the player is off the thread, the tap is elsewhere,
+ * or someone now stands on the way.
+ */
+function alongThread(from: [number, number], tx: number, ty: number, adjacentTo: boolean): [number, number][] | null {
+  if (!renderer.threadOut || !threadLast || threadAimMap !== map.id) return null;
+  const tiles = threadLast.tiles;
+  const loop = threadLast.loop;
+  const i = tiles.findIndex(([x, y]) => x === from[0] && y === from[1]);
+  const j = adjacentTo
+    ? loop && loop[0] === tx && loop[1] === ty ? tiles.length - 1 : -1
+    : tiles.findIndex(([x, y]) => x === tx && y === ty);
+  if (i < 0 || j <= i) return null;
+  const rest = tiles.slice(i + 1, j + 1);
+  const blocked = blockedFor(player);
+  return rest.some(([x, y]) => blocked(x, y)) ? null : rest;
 }
 
 /** The BFS itself, over the current map, from any walker's committed cell.

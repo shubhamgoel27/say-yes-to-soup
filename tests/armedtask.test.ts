@@ -22,23 +22,26 @@ describe('an armed game is the first thread', () => {
 
   for (const t of ARMED_TASKS) {
     const flag = t.when.has![0]!;
-    it(`${flag}: armed, the chip and the thread lead to ${t.who}`, () => {
+    // Hosted games lead to their host; the two with no host, to their station.
+    it(`${flag}: armed, the chip and the thread lead to ${t.who ?? t.at!.join(',')}`, () => {
       const s = new GameState();
-      const host = NPCS.find((n) => n.id === t.who)!;
-      for (const f of host.when?.has ?? []) s.set(f);
+      const host = NPCS.find((n) => n.id === t.who);
+      const where = host?.map ?? t.at![0];
+      for (const f of host?.when?.has ?? []) s.set(f);
       s.set(flag);
       // Armed but not yet set aside: the scene is opening, nothing waits.
-      assert.ok(!openTasks(TASKS, s, host.map).some((x) => x.armed), 'a first meeting says nothing is waiting');
+      assert.ok(!openTasks(TASKS, s, where).some((x) => x.armed), 'a first meeting says nothing is waiting');
       s.set(asideFlag(flag));
-      const open = openTasks(TASKS, s, host.map);
+      const open = openTasks(TASKS, s, where);
       assert.equal(open[0]?.text, t.text);
-      assert.deepEqual(threadWho(open[0]!, s), [t.who]);
+      if (host) assert.deepEqual(threadWho(open[0]!, s), [t.who]);
+      else assert.deepEqual(open[0]!.at, t.at);
       // A replay's arm is not a task, and a played game is no longer one.
       s.set('replay.mode');
-      assert.notEqual(openTasks(TASKS, s, host.map)[0]?.text, t.text);
+      assert.notEqual(openTasks(TASKS, s, where)[0]?.text, t.text);
       s.clearFlag('replay.mode');
       s.clearFlag(flag);
-      assert.ok(!openTasks(TASKS, s, host.map).some((x) => x.armed));
+      assert.ok(!openTasks(TASKS, s, where).some((x) => x.armed));
     });
   }
 

@@ -117,8 +117,11 @@ export type Vessel = {
  * on screen on `map`, the player walks the few steps to `at` and sits there
  * facing `dir`, and gets up when the words close. If the place cannot be
  * reached, the talk is had standing, as before.
+ * `wordsUp`: the words are set at the top of the frame while these nodes
+ * are read, because what they are about sits low in it (the two lights on
+ * the wall's foot at the vigil were under the box for every story).
  */
-export type TalkSeat = { nodes: string[]; map: string; at: [number, number]; dir: Dir };
+export type TalkSeat = { nodes: string[]; map: string; at: [number, number]; dir: Dir; wordsUp?: boolean };
 
 /** One chapter's stage directions. */
 export type Staging = {

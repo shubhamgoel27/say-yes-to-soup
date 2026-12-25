@@ -180,5 +180,8 @@ export const CHAPTER: ChapterDef = {
   completion: {
     flag: 'c8.complete',
     toasts: ['✦ the town signs you out, with regret', 'a ship for Veracruz exists, in principle'],
+    // The horn completes the chapter, but Patanè's gangway and Alfio at the
+    // rail are still to come: the card waits for the ship.
+    closeOn: 'c8.seenoff',
   },
 };

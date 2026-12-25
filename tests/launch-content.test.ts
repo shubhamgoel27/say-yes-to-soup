@@ -146,6 +146,7 @@ const raises = (start: string, flags: Iterable<string>): Set<string> => {
   for (const id of reach(start)) {
     for (const eff of NODES[id]!.effects ?? []) {
       if (eff.startsWith('set:')) out.add(eff.slice(4));
+      if (eff.startsWith('after:')) out.add(eff.slice(6));
       if (eff.startsWith('journal:')) out.add(`page.${eff.slice(8)}`);
     }
   }
@@ -161,7 +162,7 @@ describe('a journal closed mid-conversation does not strand the story', () => {
   const afterNode = (...nodes: string[]) =>
     nodes.flatMap((id) =>
       (NODES[id]!.effects ?? []).flatMap((e) =>
-        e.startsWith('set:') ? [e.slice(4)] : e.startsWith('journal:') ? [`page.${e.slice(8)}`] : [],
+        /^(set|after):/.test(e) ? [e.slice(e.indexOf(':') + 1)] : e.startsWith('journal:') ? [`page.${e.slice(8)}`] : [],
       ),
     );
 
@@ -237,7 +238,7 @@ function applySim(s: Sim, effects?: string[]) {
     const sep = eff.indexOf(':');
     const kind = sep < 0 ? eff : eff.slice(0, sep);
     const arg = sep < 0 ? '' : eff.slice(sep + 1);
-    if (kind === 'set') s.flags.add(arg);
+    if (kind === 'set' || kind === 'after') s.flags.add(arg);
     else if (kind === 'clear') s.flags.delete(arg);
     else if (kind === 'journal') s.flags.add(`page.${arg}`);
     else if (kind === 'errand') s.errand = arg;

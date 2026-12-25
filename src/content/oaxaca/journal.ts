@@ -268,10 +268,12 @@ export const OAXACA_TASKS: TaskDef[] = [
   {
     when: { has: ['c9.path.task'], not: ['c9.path.laid'] },
     text: 'Melitón’s costal of petals is over your shoulder. Walk the lane down from the camposanto arch to the street and let them go, thick where it bends.',
-    // The bare lane itself, near its top: walking down it from the arch is
-    // what sows it (main.ts, the petal step hook), and the bottom bend
-    // finishes the job. Space on the lane sows by hand, for anyone who asks.
-    at: ['oaxaca', 40, 4],
+    // The lane's street end. Walking down to it from the arch is what sows
+    // it (main.ts, the petal step hook), and the bottom bend finishes the
+    // job, so the thread runs the whole lane downhill. Looped on the top
+    // cell, it ended one step below the arch, and pointed back uphill to
+    // anyone who asked again halfway down.
+    at: ['oaxaca', 39, 12],
   },
   {
     when: { has: ['c9.ledger.out'], not: ['c9.ledger'] },

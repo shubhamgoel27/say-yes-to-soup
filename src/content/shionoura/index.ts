@@ -70,6 +70,8 @@ export const CHAPTER: ChapterDef = {
       flag: 'c4.kingyo.start',
       doneNode: 'c4.kingyo.won',
       title: 'The paper scoop',
+      // A stall, not a person: set aside, the poi waits at the tub.
+      station: { at: ['shionoura', 24, 20], name: 'the goldfish stall on the quay' },
       howTo: [
         handWords('Arrows drift the poi; Space dips it under a shallow goldfish. The deep ones have done this before.'),
         'Dip into empty water and the uncle steadies your wrist a moment. Paper always loses to water in the end; when it tears, he hands you another.',

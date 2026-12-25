@@ -92,17 +92,14 @@ describe('a gift set on the ofrenda is not given again', () => {
 
 describe('the marigold path can be found', () => {
   // The path is walked now (main.ts sows a handful per lane cell): the
-  // costal only sends you to the lane, and Space on the lane is the slow
-  // by-hand fallback, one handful, then the rest.
+  // costal only sends you to the lane, and Space on the lane lets one
+  // handful go and says the rest wants walking.
   it('the petal ground cues while the errand is live, and the costal sends you to it', () => {
     const live = ['c9.path.task'];
-    for (const node of ['c9.path.sow', 'c9.path.lay']) {
-      const petal = (EXAMINES.petalpath ?? []).find((a) => a.node === node);
-      assert.ok(petal?.cue, `the live petal arm ${node} must carry the curiosity cue`);
-    }
+    const petal = (EXAMINES.petalpath ?? []).find((a) => a.node === 'c9.path.sow');
+    assert.ok(petal?.cue, 'the live petal arm must carry the curiosity cue');
     assert.equal(examine('costal', 'camposanto', live), 'c9.path.shoulder');
     assert.equal(examine('petalpath', 'oaxaca', live), 'c9.path.sow');
-    assert.equal(examine('petalpath', 'oaxaca', [...live, 'c9.path.sown']), 'c9.path.lay');
     assert.notEqual(examine('costal', 'camposanto', [...live, 'c9.path.laid']), 'c9.path.shoulder');
   });
 });
