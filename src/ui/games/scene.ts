@@ -451,6 +451,7 @@ export function mountScene(
   const hintEl = root.querySelector('.w-hint') as HTMLElement | null;
   const legendEl = root.querySelector('.w-legend') as HTMLElement | null;
   const sayEl = root.querySelector('.w-say') as HTMLElement | null;
+  const panelEl = root.querySelector('.w-panel') as HTMLElement | null;
   let last = '';
   let lastLegend = legend;
   return {
@@ -477,6 +478,9 @@ export function mountScene(
       // Every panel speaks through here, so this is where a thumb's words
       // replace a keyboard's: no panel can forget to.
       hintEl.innerHTML = handWords(h);
+      // A long caption takes its room from the painting, not from below the
+      // screen: a phone lying down sizes the art to what is left (index.html).
+      panelEl?.style.setProperty('--hint-h', `${hintEl.offsetHeight}px`);
     },
     /** A panel whose verbs change mid-run (stack, then feed) swaps its keys. */
     setLegend(l: readonly LegendItem[]) {

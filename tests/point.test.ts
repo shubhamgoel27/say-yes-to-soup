@@ -300,3 +300,11 @@ describe('one-button games take a tap anywhere on glass', () => {
     });
   }
 });
+
+describe('a phone lying down fits the whole panel, caption included', () => {
+  it('the caption reports its height, and the landscape art is capped by it', () => {
+    const html = readFileSync('index.html', 'utf8');
+    assert.match(html, /max-height: calc\(100dvh - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\) - 40px - var\(--hint-h, 2\.6em\)\)/);
+    assert.match(readFileSync('src/ui/games/scene.ts', 'utf8'), /setProperty\('--hint-h', `\$\{hintEl\.offsetHeight\}px`\)/);
+  });
+});

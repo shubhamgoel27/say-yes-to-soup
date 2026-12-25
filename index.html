@@ -3676,10 +3676,14 @@
           line-height: 1.3;
         }
         .mg-overlay .g-stage { margin: 4px 0 2px; }
+        /* The frame around the art (padding, borders, margins) is 36px plus
+         * a little air; the caption's own height arrives as --hint-h from
+         * setHint, so a five-line kite cut shrinks the painting instead of
+         * pushing "take it up again" off the bottom of the screen. */
         .mg-overlay .g-stage canvas {
           max-width: 100%;
-          max-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 70px);
-          max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 70px);
+          max-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 40px - var(--hint-h, 2.6em));
+          max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 40px - var(--hint-h, 2.6em));
         }
         .mg-overlay .w-hint {
           min-height: 2.6em;
