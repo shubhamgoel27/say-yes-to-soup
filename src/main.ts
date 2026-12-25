@@ -8011,6 +8011,12 @@ function installCheats() {
     thread() {
       return summonThread() ? 'the thread unspools' : 'the thread rests';
     },
+    /** One region's served cadence, for the pitch check in the polish rig. */
+    served(region: string) {
+      audio.setRegion(region);
+      audio.served();
+      return region;
+    },
     /** Hurry the band's glint so automation does not wait out real minutes. */
     glintTune(taskIdleS = 2, cooldownS = 5, sessionGraceS = 0) {
       GLINT.taskIdleS = taskIdleS;
