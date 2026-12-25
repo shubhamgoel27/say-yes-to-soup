@@ -37,7 +37,7 @@ const wait = (ms) => sleep(ms * SLOW);
 const peek = (flag, keys) =>
   page.evaluate(([f, ks]) => {
     const p = window.soup.panel(f);
-    const o = { open: p.isOpen, hint: p.hint, clock: p.scene?.time };
+    const o = { open: p.isOpen, hint: p.hint, clock: p.scene?.time, ready: window.soup.ready?.() ?? 0 };
     for (const k of ks) o[k] = p[k];
     return o;
   }, [flag, keys]);
@@ -71,6 +71,14 @@ async function drive(flag, keys, step, limitMs = 90000) {
     const s = await peek(flag, keys);
     if (!s.open) return { last, ms };
     last = s.hint;
+    // The ready beat is not play: a first press ends it early, a patient hand
+    // waits it out, so the clock starts when the panel's own clock does.
+    if (s.ready > 0) {
+      await step(s);
+      await sleep(30);
+      await settle(page);
+      continue;
+    }
     g0 ??= s.clock;
     ms = Number.isFinite(s.clock) && Number.isFinite(g0) ? (s.clock - g0) * 1000 : (Date.now() - t0) / SLOW;
     if (ms > limitMs || Date.now() - t0 > limitMs * SLOW * 3) return { last, ms: Infinity };

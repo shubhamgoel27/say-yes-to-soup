@@ -8116,6 +8116,8 @@ function installCheats() {
       for (const p of PHOTOS) state.set(p.flag);
       return `${PHOTOS.length} photographs granted`;
     },
+    /** Seconds left of the open panel's ready beat (0 once its clock runs). */
+    ready: () => RUN.ready,
     tod(t: number) {
       dayT = Math.max(0, Math.min(0.999, t));
       return `time of day = ${dayT.toFixed(2)}`;
