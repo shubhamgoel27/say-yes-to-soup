@@ -35,7 +35,7 @@ import { type Pointable, routePoint } from './ui/games/point';
 import { attachHaptics } from './ui/haptic';
 import { homeBarLift, safeBottom } from './ui/insets';
 import { makeStick } from './ui/stick';
-import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
+import { ChapterCloseUI, closeSeenMark, closingChapter, owedClose } from './ui/chapterclose';
 import { chipHolds } from './ui/taskpage';
 import { ChipFold, initRotateNudge, isCoarseTouch, keysOrTaps, lastDevice, noteDevice, padWords, trackUiScale, watchScrollCue } from './ui/responsive';
 import { onTouchTap, touchActive } from './ui/pointer';
@@ -4025,7 +4025,7 @@ function resyncCelebrations(trustFlags = false) {
   window.clearTimeout(ceremonyTimer);
   // Zero too: whisperMustWait() reads a live timer as a ceremony on its way.
   ceremonyTimer = 0;
-  chapterClose.close();
+  chapterClose.close(true);
   seedCelebrations(trustFlags);
 }
 
@@ -4465,6 +4465,14 @@ function resumeInterrupted() {
       resumeTimer = window.setTimeout(tryResume, 400);
       return;
     }
+    // A chapter's spread that was open when the tab closed unfolds again,
+    // after whatever is resumed below has had its say.
+    const owed = owedClose((f) => state.has(f), map.id);
+    if (owed) {
+      if (owed === 'story.complete') storyClosed = true;
+      else closedChapters.add(owed);
+      scheduleCeremony(owed);
+    }
     // Read now, not when Continue was pressed: whatever happened while this
     // waited (a talk, a letter read) is what the journal says now.
     const talk = state.talk;
@@ -4663,11 +4671,13 @@ function openCeremony(flag: string, then?: () => void) {
   const hues = PETALS[regionFor(map.id)] ?? PETALS['andes'] ?? ['#f2e6d0'];
   player.frozen = true;
   audio.pageFlip();
-  // Seen once it is actually on screen; until then a reload owes it again.
-  state.markQuietly([`seen.close.${flag}`]);
-  state.save();
-  chapterClose.open(chapter, hues, () => {
+  chapterClose.open(chapter, hues, (forgotten) => {
     player.frozen = false;
+    // Another journal was put on the table under it: nothing to note here.
+    if (forgotten) return;
+    // Seen once it is put down; a reload while it is open owes it again.
+    state.markQuietly([closeSeenMark(flag)]);
+    state.save();
     // Where this browser may forget an embedded game's storage, the close of
     // a chapter is the moment to suggest keeping a copy.
     if (savesAreFragile()) toasts.show('a good moment to pack this journal on the shelf: this browser may not keep it');

@@ -56,6 +56,26 @@ export function closingChapter(flag: string, mapId: string): ChapterDef | null {
   return chapter;
 }
 
+/** The journal's own note that a chapter's spread was put down. */
+export const closeSeenMark = (flag: string) => `seen.close.${flag}`;
+
+/**
+ * The spread a journal is still owed, on this ground: a chapter whose closing
+ * moment has come (its goodbye, else its completion) and whose spread was
+ * never put down. The mark is written when the player puts the card down,
+ * not when it unfolds, so a tab closed while it was open brings it back on
+ * Continue instead of losing the postcard offer for good.
+ */
+export function owedClose(has: (flag: string) => boolean, mapId: string): string | null {
+  const due = [
+    FIRST_CHAPTER_FLAG,
+    ...CHAPTERS.flatMap((c) => (c.completion ? [c.completion] : []))
+      .filter((c) => has(c.closeOn ?? c.flag))
+      .map((c) => c.flag),
+  ];
+  return due.find((f) => has(f) && !has(closeSeenMark(f)) && closingChapter(f, mapId)) ?? null;
+}
+
 const POCKETS: { tab: JournalTab; one: string; many: string }[] = [
   { tab: 'words', one: 'word', many: 'words' },
   { tab: 'dishes', one: 'dish', many: 'dishes' },
@@ -78,7 +98,7 @@ type Mode = 'close' | 'front' | 'back' | 'done';
 const STAMP_MS = 340;
 
 export class ChapterCloseUI {
-  private onClose: (() => void) | null = null;
+  private onClose: ((forgotten: boolean) => void) | null = null;
   private chapter: ChapterDef | null = null;
   private hues: string[] = [];
   private mode: Mode = 'close';
@@ -111,8 +131,10 @@ export class ChapterCloseUI {
     return !this.root.hidden;
   }
 
-  /** Unfold the spread for a chapter; hues are the chapter's petal colors. */
-  open(chapter: ChapterDef, hues: string[], onClose: () => void) {
+  /** Unfold the spread for a chapter; hues are the chapter's petal colors.
+   * `onClose` hears whether the spread was put down by the player (false)
+   * or swept away because the journal under it changed (true). */
+  open(chapter: ChapterDef, hues: string[], onClose: (forgotten: boolean) => void) {
     const at = ROUTE.findIndex((s) => s.id === chapter.id);
     if (!ROUTE[at] || !ROUTE[at + 1]) return; // closingChapter vouched; belt and braces
     this.onClose = onClose;
@@ -461,8 +483,10 @@ export class ChapterCloseUI {
     return true;
   }
 
-  /** Put the spread down; the engine's callback lets the world move again. */
-  close() {
+  /** Put the spread down; the engine's callback lets the world move again.
+   * `forgotten`: the journal it belonged to is no longer on the table, so
+   * nothing about it should be written into the one that is. */
+  close(forgotten = false) {
     if (this.root.hidden) return;
     this.root.hidden = true;
     this.root.innerHTML = '';
@@ -470,7 +494,7 @@ export class ChapterCloseUI {
     this.stampK = null;
     const done = this.onClose;
     this.onClose = null;
-    done?.();
+    done?.(forgotten);
   }
 }
 
