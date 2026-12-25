@@ -8,6 +8,7 @@ const MOLE_FLAG = 'c9.mole.start';
 import { Scene, mountScene, wobble, easeOutCubic, keyCap, calm } from './scene';
 import { CircleStir, type PointPhase, Touch } from './point';
 import { platePop } from './scene';
+import { offerKeep } from '../keepcopy';
 import { PETALS, paintMole } from './plates';
 import { type Surface, Rng, surface, rect, rr, oval, dot, vgrad, shade, glowSpot } from '../../art/pix';
 
@@ -1372,6 +1373,7 @@ export class OfrendaPanel {
       this.done = true;
       this.audio.served('bell');
       this.straightT = 0;
+      if (this.scene) offerKeep(this.scene, 'ofrenda');
       this.hint = this.hurried >= OFRENDA_HURRIED
         ? 'Refugio lights the last candle: so nobody trips on the dark, she says. Then, gently: "Next year, slower. The dead are in no hurry, and neither is the altar." Press Space.'
         : 'Refugio lights the last candle: so nobody trips on the dark, she says. Press Space.';
