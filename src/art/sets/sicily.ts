@@ -71,6 +71,8 @@ export const ART: ChapterArt = {
       { kind: 'scogliera', at: [39, 17], v: 5 },
       { kind: 'scogliera', at: [43, 17], v: 6 },
       { kind: 'scogliera', at: [43, 22], v: 7 },
+      // Sunday's table: Concetta's end, three leaves, and the far end.
+      ...[18, 19, 20, 21, 22].map((x, v) => ({ kind: 'tavolata', at: [x, 12] as [number, number], v })),
     ],
   },
 
@@ -594,6 +596,84 @@ export const ART: ChapterArt = {
       rr(g, 29, 76, 6, 10, 2, 'rgba(60,45,30,0.5)');
       rr(g, 36, 66, 4, 6, 1.5, 'rgba(214,232,240,0.8)');
     }, 64, 96);
+
+    /**
+     * The Sunday table, one table five cells long: "two leaves and a church
+     * bench". Variant 0 is Concetta's end, 1 to 3 the leaves, 4 the far end. A white
+     * cloth runs the whole length, so five cells read as one long table and
+     * not as the bar's five little ones. It stands tall into the row behind
+     * it, so the cousins on the far bench sit behind it, not above it.
+     */
+    make('tavolata', 5, (g, r, i) => {
+      g.translate(0, -8);
+      const west = i === 0;
+      const east = i === 4;
+      // Square where it meets the next cell, rounded only at the two ends,
+      // so the joints between leaves do not show.
+      const slab = (y: number, h: number, rad: number, c: string, out = 0) => {
+        if (west) {
+          rr(g, 6 - out, y, 30 + out, h, rad, c);
+          rect(g, 24, y, 40, h, c);
+        } else if (east) {
+          rr(g, 28, y, 30 + out, h, rad, c);
+          rect(g, 0, y, 40, h, c);
+        } else rect(g, 0, y, S, h, c);
+      };
+      const x0 = west ? 6 : 0;
+      const x1 = east ? 58 : S;
+      softShadow(g, 32, 54, 34, 5, 0.16);
+      // Turned legs at the two ends only; the leaves rest on the frame.
+      if (west) rr(g, 9, 40, 5, 16, 2, '#5c4630');
+      if (east) rr(g, 50, 40, 5, 16, 2, '#5c4630');
+      slab(18, 24, 4, '#7a5534');
+      // The cloth, white, ironed into squares, hanging a hand over the edge.
+      slab(14, 30, 5, '#f2ede2', 2);
+      rect(g, x0, 38, x1 - x0, 6, 'rgba(120,100,80,0.14)'); // the drop, in shade
+      g.strokeStyle = 'rgba(150,140,120,0.22)';
+      g.lineWidth = 1;
+      for (const fx of [16, 32, 48]) {
+        if (fx < x0 + 2 || fx > x1 - 2) continue;
+        g.beginPath(); g.moveTo(fx, 15); g.lineTo(fx, 43); g.stroke();
+      }
+      // A thin red stitch along the hem, the cloth's one vanity.
+      rect(g, x0 + (west ? 2 : 0), 41, x1 - x0 - (west ? 2 : 0) - (east ? 2 : 0), 1.2, 'rgba(193,81,47,0.45)');
+      const plate = (px: number, py: number, food: string) => {
+        oval(g, px, py, 6, 3.6, '#fbf8f0');
+        oval(g, px, py - 0.4, 3.6, 2, food);
+      };
+      if (west) {
+        // Her end: the Norma in its bowl, eggplant under snow.
+        oval(g, 30, 27, 12, 7, '#d9cdb5');
+        oval(g, 30, 26, 10, 5.4, '#c4522e');
+        for (let k = 0; k < 5; k++) dot(g, 24 + k * 3, 25 + (k % 2), 1.6, '#5a3a5c');
+        oval(g, 31, 24.5, 5, 2, 'rgba(248,244,236,0.85)'); // ricotta salata
+        plate(48, 34, '#c4522e');
+      } else if (east) {
+        // Fruit, coffee, a sweet: the end that never ends.
+        oval(g, 26, 26, 9, 5, '#c9a46a');
+        for (const [fx, fy, c] of [[22, 24, '#e8b23a'], [27, 23, '#d9772a'], [31, 25, '#e8b23a'], [25, 27, '#7a9a3a']] as const) dot(g, fx, fy, 2.6, c);
+        dot(g, 44, 32, 3, '#fbf8f0');
+        dot(g, 44, 32, 1.8, '#4a2e1c');
+      } else {
+        // A leaf: plates down both sides, and whatever is passing.
+        plate(16, 22, r.chance(0.5) ? '#8a5a3a' : '#c4522e');
+        plate(46, 35, r.chance(0.5) ? '#c4522e' : '#a8803a');
+        if (i === 1) {
+          // Caponata, in the dish that has always held caponata.
+          oval(g, 34, 26, 8, 4.4, '#e6dcc8');
+          oval(g, 34, 25.5, 6, 3, '#7a3a2a');
+        } else if (i === 2) {
+          // The bread, torn already.
+          oval(g, 34, 27, 9, 4, '#c8924a');
+          oval(g, 32, 26, 5, 2, 'rgba(255,240,210,0.5)');
+        } else {
+          // A carafe of the neighbour's red.
+          rr(g, 32, 20, 6, 12, 3, 'rgba(120,30,40,0.78)');
+          rect(g, 33.5, 17, 3, 4, 'rgba(220,230,236,0.7)');
+        }
+        if (r.chance(0.6)) dot(g, 22 + r.int(20), 37, 2, 'rgba(214,232,240,0.85)'); // a glass
+      }
+    }, 64, 80);
 
     make('barlamp', 1, (g) => {
       softShadow(g, 32, 90, 13, 4, 0.18);

@@ -46,7 +46,8 @@ export const PRANZO_DRESSINGS = [
   {
     map: 'sicily',
     when: SUNDAY,
-    cells: TABLE_CELLS.map(([x, y]): [number, number, { t: string; solid: boolean }] => [x, y, { t: 'table', solid: true }]),
+    // One table, five cells long (the tavolata art, pinned end, leaves, end).
+    cells: TABLE_CELLS.map(([x, y]): [number, number, { t: string; solid: boolean; tall: boolean }] => [x, y, { t: 'tavolata', solid: true, tall: true }]),
   },
   // Cleared again once Sunday is eaten (a dressing never undoes itself).
   { map: 'sicily', when: { has: ['c8.pranzo'] } as Cond, cells: TABLE_CELLS.map(([x, y]): [number, number, null] => [x, y, null]) },

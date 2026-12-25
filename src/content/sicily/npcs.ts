@@ -1059,6 +1059,9 @@ export const SICILY_NODES: NodeMap = {
   'c8.ex.basalto': {
     lines: [{ text: 'Paving cut from old lava, black and faintly glassy. The town walks every evening on the mountain’s cooled temper.' }],
   },
+  'c8.ex.tavolata': {
+    lines: [{ text: 'Two leaves and a church bench, under one white cloth. Nobody remembers which end was the table to begin with.' }],
+  },
   'c8.ex.molo': {
     lines: [{ text: 'The mole: lava blocks laid end to end into the sea, the lips worn pale, iron bollards waiting for ropes. Every boat in town has leaned on it.' }],
   },
@@ -1298,6 +1301,7 @@ export const SICILY_EXAMINES: Record<string, ExamineArm[]> = {
   floorEarth: [{ map: 'circolo', node: 'c8.ex.floorgraniglia' }],
   casedda: [{ node: 'c8.ex.casedda' }],
   basalto: [{ node: 'c8.ex.basalto' }],
+  tavolata: [{ node: 'c8.ex.tavolata' }],
   molo: [{ node: 'c8.ex.molo' }],
   molonord: [{ node: 'c8.ex.molo' }],
   molosud: [{ node: 'c8.ex.molo' }],
