@@ -841,8 +841,10 @@ function openPanel(g: GameEntry) {
   if (state.has(asideFlag(g.def.flag))) state.clearFlag(asideFlag(g.def.flag));
   readyBeat();
   finishedChrome = null;
+  holdGameMoment(g);
   g.panel.open(() => {
     player.frozen = false;
+    dropGameMoment();
     const wasHard = RUN.hard;
     RUN.hard = false;
     const verdict = verdictFor(g.def.flag, state.has('replay.mode'), wasHard);
@@ -961,6 +963,27 @@ function showHowto(g: GameEntry, ref = false) {
   howtoEl.innerHTML = ''; // a new card starts at its top
   renderHowto();
   audio.pageFlip();
+  if (!ref) holdGameMoment(g);
+}
+
+/**
+ * A story game's card or panel is the moment on the table, written into the
+ * journal the way a talk is (state.talk), so a journal put down mid-adobo
+ * opens on Continue with its card offered again, where the hands left it,
+ * instead of the chip and a walk back to ask (r3 fresh: the loom, the adobo
+ * and the tawa). A replay is only ever for the joy of it: none is kept.
+ */
+function holdGameMoment(g: GameEntry) {
+  if (state.has('replay.mode')) return;
+  state.talk = { node: g.def.flag, who: howtoOfferedBy, kind: 'game' };
+  state.save();
+}
+
+/** The game moment is over: played, stepped away from, or put off. */
+function dropGameMoment() {
+  if (state.talk?.kind !== 'game') return;
+  state.talk = null;
+  state.save();
 }
 
 /** A story game offered for the first time, with no advice waiting for it. */
@@ -994,6 +1017,7 @@ function closeHowto(pick: string | null) {
     player.frozen = false; // the story's start flag stays; the offer keeps
     // ...but it waits where it was made, instead of following the player.
     armed.setAside(g.def.flag, hereSpot(howtoOfferedBy));
+    dropGameMoment();
     state.set(asideFlag(g.def.flag));
   }
 }
@@ -1032,6 +1056,7 @@ function stripActivate() {
   } else if (pick === 'Step away') {
     g.root.hidden = true;
     player.frozen = false;
+    dropGameMoment();
     // A walked-away hard run must not haunt the next open. ("Start over"
     // keeps it: the panel's open() reads RUN.hard again, same telling.)
     RUN.hard = false;
@@ -1070,7 +1095,7 @@ function refreshTaskChip() {
   // player had stepped away from (or one left behind in an earlier village)
   // froze the chip for chapters: Kerala's errand in Delhi, the red awning at
   // Busan's goodbye, the chicheria while Carmen's loom waited after Continue.
-  if (chipHolds({ activityOnScreen: uiCardOpen() || anyGameOpen(), showing: !!errandEl.textContent && !errandEl.hidden })) {
+  if (chipHolds({ talk: textbox.isOpen, card: uiCardOpen(), panel: anyGameOpen(), showing: !!errandEl.textContent && !errandEl.hidden })) {
     chipStale = true;
     return;
   }
@@ -3968,6 +3993,14 @@ function arriveAt(trig: TriggerDef & { type: 'door' }) {
   const [px, py] = player.renderPos();
   camera.follow(px, py, map.w, map.h);
   state.place = { map: map.id, x: player.x, y: player.y, dir: player.dir };
+  // The scene this dark was let fall for (endWarp plays it as the light comes
+  // up) is already the moment on the table, as far as a journal put down in
+  // the dark knows. It wrote down nothing at all, and Continue stood the
+  // traveler at Neptune's court with the court never sat (r3 fresh).
+  if (!textbox.isOpen) {
+    const due = timePassed ? CUES.find((c) => c.map === map.id && state.check(c.when)) : undefined;
+    state.talk = due ? { node: due.node, who: null, kind: 'narration' } : null;
+  }
   state.save();
   // New ground can retire a whole chapter's threads (openTasks scopes by
   // map), and nothing else would tell the chip until the next flag.
@@ -4533,7 +4566,12 @@ textbox.onEnter = (id) => {
   }
 };
 textbox.onLeave = () => {
-  state.talk = null;
+  // A talk that ends in a journey is still the moment on the table until
+  // the journey lands (arriveAt writes down what comes next). Put down in
+  // the dark between, Continue tells it again and takes the journey; it
+  // used to forget it, and left the traveler where they stood with the
+  // journey's flags already raised.
+  if (!pendingTravel) state.talk = null;
   state.save();
 };
 
@@ -4568,6 +4606,18 @@ function resumeInterrupted() {
       .filter((f) => f.startsWith('letter.due.'))
       .map((f) => f.slice('letter.due.'.length))
       .filter((id) => !state.has(`letter.read.${id}`));
+    // A game's card or panel was on the table: the card comes back, ready
+    // to begin again (dropOrphanedReplays has already set it aside, so a
+    // "Not yet" here leaves it waiting with its host as ever).
+    if (talk?.kind === 'game') {
+      state.talk = null;
+      const g = gameByFlag(talk.node);
+      if (g && state.has(g.def.flag) && (GAME_MAPS[g.def.flag]?.has(map.id) ?? true)) {
+        howtoOfferedBy = talk.who;
+        offerGame(g);
+        return;
+      }
+    }
     const node = talk ? NODES[talk.node] : undefined;
     // Only a talk that carries the story: examines and pets are not worth
     // standing the player back in front of, and a villager not here, or not
@@ -4575,17 +4625,21 @@ function resumeInterrupted() {
     // catch a reload up).
     const v = talk?.who ? villagers.find((x) => x.def.id === talk.who && x.def.map === map.id) : undefined;
     const near = !!v && Math.abs(v.actor.x - player.x) + Math.abs(v.actor.y - player.y) <= 4;
+    // A talk that ends in a journey is told again wherever its speaker now
+    // stands: the flags it raised may already have walked them to the far
+    // end of it (the bosun, to Neptune's hatch), and the journey is owed.
+    const journey = !!node?.effects?.some((e) => e.startsWith('travel:'));
     const resumable =
       !!talk &&
       !!node &&
       talk.kind !== 'examine' &&
       talk.kind !== 'pet' &&
-      (talk.who === null || near) &&
+      (talk.who === null || near || journey) &&
       !!(node.effects?.length || node.choices?.length || node.next);
     if (talk && node && resumable) {
       // A letter owed from before unfolds when this talk closes.
       if (due[0]) pendingLetter = due[0];
-      if (v) {
+      if (v && near) {
         v.actor.face(OPPOSITE[player.dir]);
         v.actor.frozen = true;
         player.frozen = true;
@@ -6049,8 +6103,8 @@ function update(dt: number) {
       toasts.setHeld(quiet);
       holdPlate(quiet);
     }
-    // A refresh held back behind a card runs the moment the card is gone.
-    if (chipStale && !uiCardOpen() && !anyGameOpen()) refreshTaskChip();
+    // A refresh held back behind a scene runs the moment the scene is gone.
+    if (chipStale && !textbox.isOpen && !uiCardOpen() && !anyGameOpen()) refreshTaskChip();
     chipFold.tick(quiet);
     faceClearHud(quiet);
   }

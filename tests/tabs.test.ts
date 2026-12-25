@@ -18,6 +18,8 @@ const store = new Map<string, string>();
 (globalThis as { location?: unknown }).location = { search: '' };
 
 import { GameState, peekSlot, setActiveSlot, writeSlotRaw } from '../src/engine/state';
+import { CUES } from '../src/content/staging';
+import { NODES } from '../src/content/world';
 import { shelfLines } from '../src/ui/shelfline';
 
 const rawSave = (extra: Record<string, unknown>) =>
@@ -125,6 +127,30 @@ describe('a journal put down mid-moment', () => {
     b.apply(['letterread:oax.telegram']);
     assert.ok(!b.has('letter.due.oax.telegram'));
     assert.ok(b.has('letter.read.oax.telegram'));
+  });
+
+  it('remembers a game left on the table, with whoever offered it (r3 fresh)', () => {
+    const a = new GameState();
+    a.load();
+    a.talk = { node: 'c3.cook.start', who: 'mangben', kind: 'game' };
+    a.apply(['set:c3.cook.start']);
+    const b = new GameState();
+    b.load();
+    assert.deepEqual(b.talk, { node: 'c3.cook.start', who: 'mangben', kind: 'game' });
+    // A kind this build does not know means only that it was opened some other way.
+    assert.ok(writeSlotRaw(1, rawSave({ talk: { node: 'rosa.coins', who: 'rosa', kind: 'dance' } })));
+    assert.deepEqual(peekSlot(1)?.talk, { node: 'rosa.coins', who: 'rosa' });
+  });
+
+  it('every scene a dark is let fall for can be reopened on Continue', () => {
+    // Put down in the dark before Neptune's court, the journal now keeps the
+    // court as the moment on the table; Continue reopens a kept talk only
+    // when its node carries something (effects, choices or a next).
+    for (const c of CUES) {
+      const n = NODES[c.node];
+      assert.ok(n, `cue ${c.node} has no node`);
+      assert.ok(n.effects?.length || n.choices?.length || n.next, `cue ${c.node} would not be reopened`);
+    }
   });
 
   it('a malformed open conversation is no reason to refuse the journal', () => {
