@@ -441,6 +441,10 @@
       /* Two lines and an ellipsis; a new errand reads whole for a while
        * (fresh), and a hover or a tap (open) unfolds it again. */
       #errand.fresh, #errand.open, #errand:hover { -webkit-line-clamp: unset; }
+      /* Folded, a long errand leads with its ask (foldedAsk, taskpage.ts). */
+      #errand .errand-fold { display: none; }
+      #errand.asks:not(.fresh):not(.open):not(:hover) .errand-whole { display: none; }
+      #errand.asks:not(.fresh):not(.open):not(:hover) .errand-fold { display: inline; }
       /* Over a body, or over the landmark its own errand names, the chip
        * holds its place and goes faint; a hover or a tap brings it back. */
       #errand.aside:not(:hover):not(.open) { opacity: 0.3; }

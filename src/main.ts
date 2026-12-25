@@ -36,7 +36,7 @@ import { attachHaptics } from './ui/haptic';
 import { homeBarLift, safeBottom } from './ui/insets';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
-import { chipHolds } from './ui/taskpage';
+import { chipHolds, foldedAsk } from './ui/taskpage';
 import { ChipFold, initRotateNudge, isCoarseTouch, keysOrTaps, lastDevice, noteDevice, padWords, trackUiScale, watchScrollCue } from './ui/responsive';
 import { onTouchTap, touchActive } from './ui/pointer';
 import { PixiStage, type LightSpec } from './render/stage';
@@ -1043,7 +1043,20 @@ function refreshTaskChip() {
   // (the traveler's mail): post-end the chip stays as long as any task does,
   // and only an empty task list retires it.
   if (top) {
-    errandEl.textContent = top;
+    // Folded, it leads with the ask when the ask would fall past the fold.
+    errandEl.textContent = '';
+    const whole = document.createElement('span');
+    whole.className = 'errand-whole';
+    whole.textContent = top;
+    errandEl.appendChild(whole);
+    const ask = foldedAsk(top);
+    if (ask) {
+      const fold = document.createElement('span');
+      fold.className = 'errand-fold';
+      fold.textContent = ask;
+      errandEl.appendChild(fold);
+    }
+    errandEl.classList.toggle('asks', !!ask);
     chipFold.note(top);
     // Until the first time the player ever asks the band themselves, the
     // chip carries one quiet reminder that Carmen's lesson is a key. The

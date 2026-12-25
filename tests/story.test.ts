@@ -5,6 +5,7 @@ import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from '../
 import { GameState } from '../src/engine/state';
 import { Textbox } from '../src/ui/textbox';
 import { ArmedCards } from '../src/engine/armed';
+import { foldedAsk } from '../src/ui/taskpage';
 import { COMPLETIONS, DRESSINGS, EXAMINES, GAMES, NODES, NPCS, REGION_MAPS, TASKS } from '../src/content/world';
 import { ARMED_TASKS, asideFlag } from '../src/content/guide';
 import { BLOCKING, SEATS } from '../src/content/staging';
@@ -229,5 +230,19 @@ describe('the vigil is framed on her two lights', () => {
     assert.ok(d, 'her two lights are dressed as hers');
     const stories = SEATS.find((s) => s.nodes.includes('c9.vigil.stories'))!;
     assert.ok(stories.wordsUp, 'the stories are read with the words at the top');
+  });
+});
+
+describe('the folded chip keeps the ask', () => {
+  it("La Bajada's fold leads with the descent, and the open chip keeps the words as written", () => {
+    const t = TASKS.find((x) => x.text.includes('Follow the descent to its end'))!;
+    const fold = foldedAsk(t.text)!;
+    assert.ok(fold.startsWith('Follow the descent to its end.'), fold);
+    assert.equal(fold.length, t.text.length, 'nothing is lost, only led with');
+  });
+
+  it('a short ask that leans on the sentence before it, or one already showing, is left alone', () => {
+    assert.equal(foldedAsk('Follow the frying-sugar smell to the hotteok cart. The couple behind the griddle are half the neighborhood.'), null);
+    assert.equal(foldedAsk('Mang Ben is loose in the pescheria while the Yacana provisions, adopting fish vendors, one per stall. Go back.'), null);
   });
 });
