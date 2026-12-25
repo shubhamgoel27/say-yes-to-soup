@@ -504,6 +504,8 @@ export class ScopaPanel {
   /** Story matches lost this sitting. Each one, he watches the cards a
    * little less and the espresso a little more: a story table always ends. */
   private losses = 0;
+  /** Story deals played tonight: a rout earns one more short deal, never a third. */
+  private deals = 1;
   private hint = '';
   private flourish = '';
   private onDone: (() => void) | null = null;
@@ -542,6 +544,7 @@ export class ScopaPanel {
     this.oppPts = 0;
     this.target = this.hard ? 8 : 6;
     this.losses = 0;
+    this.deals = 1;
     this.coachI = 0;
     this.lesson = '';
     this.missedSette = 0;
@@ -1109,18 +1112,30 @@ export class ScopaPanel {
       // A sweep holds the table still a beat longer, so SCOPA! can land.
       this.waitT = this.flourish ? 1.6 : 0.8;
     } else if (this.phase === 'between' && !this.hard) {
-      // The story's one deal is counted, and the evening closes on it either
-      // way: a match you were losing never deals again until you are bored.
+      // The story's deal is counted honestly. A rout is not a result yet:
+      // Peppino pushes the deck back for one more short deal, points kept.
+      const mine = this.myPts;
+      const theirs = this.oppPts;
+      if (theirs - mine >= 2 && this.deals < 2) {
+        this.deals++;
+        this.startRound();
+        this.hint = `${theirs} to ${mine}, his. Peppino pushes the deck back across the table: "Again. Nobody learns anything from a rout." One more short deal, the points kept.`;
+        return;
+      }
       this.phase = 'done';
       this.flourish = '';
       if (this.missedSette + this.missedCap + this.gifts > 0) this.coachRun(false);
-      const mine = this.myPts;
-      const theirs = this.oppPts;
-      if (mine <= theirs) this.myPts = theirs + 1; // the chair's point: house rule
+      // The chair's point breaks a tie or forgives a single point, nothing
+      // more: it used to turn any score into a win, and a careful player
+      // could feel the evening being handed to them.
+      const close = theirs - mine === 1 || mine === theirs;
+      if (close) this.myPts = theirs + 1;
       const count = mine === theirs ? `Level at ${mine}` : `${theirs} to ${mine}, his,`;
       this.hint = mine > theirs
         ? `${mine} to ${theirs}. The table thumps; the chair is yours now, officially. Press Space.`
-        : `${count} until Peppino slaps the table: "The chair's point! House rule since 1962." Nobody has ever seen the house rule written down. Press Space.`;
+        : close
+          ? `${count} until Peppino slaps the table: "The chair's point! House rule since 1962." Nobody has ever seen the house rule written down. Press Space.`
+          : `${theirs} to ${mine}, his, fair and square. He pushes the chair back toward you anyway: "Sit. You lost like someone who is coming back." The table thumps for you regardless. Press Space.`;
       this.audio.served('crowd');
       const sc = this.scene;
       if (sc) {
