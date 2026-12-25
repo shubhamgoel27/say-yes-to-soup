@@ -246,3 +246,14 @@ describe('the folded chip keeps the ask', () => {
     assert.equal(foldedAsk('Mang Ben is loose in the pescheria while the Yacana provisions, adopting fish vendors, one per stall. Go back.'), null);
   });
 });
+
+describe("Alfio's bar is come back to, not stayed at", () => {
+  // Granita, arancino, cannolo and the pastry bag were four visits in a row.
+  it('lunch waits for the boat, the cannolo for the cards, and the bag comes with the cannolo', () => {
+    const alfio = NPCS.find((n) => n.id === 'alfio')!;
+    const arm = (node: string) => alfio.entry.find((e) => e.node === node)!.when!.has!;
+    assert.ok(arm('c8.alfio.lunch').includes('c8.pisci.won'));
+    assert.ok(arm('c8.alfio.cannolo').includes('c8.scopa.won'));
+    assert.equal(NODES['c8.alfio.fills']!.next, 'c8.alfio.bag');
+  });
+});

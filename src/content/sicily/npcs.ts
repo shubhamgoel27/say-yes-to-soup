@@ -80,8 +80,12 @@ export const SICILY_NPCS: NpcDef[] = [
       // closed in between lost his whole line, granita to cannolo; he asks
       // what he can make you again.
       { when: { has: ['met.alfio'], not: ['c8.granita'] }, node: 'c8.alfio.first' },
-      { when: { has: ['c8.granita'], not: ['c8.arancino'] }, node: 'c8.alfio.lunch' },
-      { when: { has: ['c8.arancino'], not: ['c8.cannolo'] }, node: 'c8.alfio.cannolo' },
+      // The bar is a place you come back to, not a place you stay: lunch
+      // after the boat, the cannolo (and the pastry bag with it) after the
+      // cards. Granita, arancino, cannolo and the bag were once four visits
+      // in a row.
+      { when: { has: ['c8.granita', 'c8.pisci.won'], not: ['c8.arancino'] }, node: 'c8.alfio.lunch' },
+      { when: { has: ['c8.arancino', 'c8.scopa.won'], not: ['c8.cannolo'] }, node: 'c8.alfio.cannolo' },
       { when: { has: ['page.dishes.cannolo'], not: ['c8.cook.done'] }, node: 'c8.alfio.bag' },
       // Told to whoever has stood on his side of the counter. The pranzo is
       // in the gate too, so the page of hers that stops mid sentence is
@@ -573,6 +577,8 @@ export const SICILY_NODES: NodeMap = {
       { text: 'The shell cracks. The ricotta is cool and barely sweet. So that is what the empty shells were for.' },
     ],
     effects: ['set:c8.cannolo', 'journal:dishes.cannolo'],
+    // The lesson follows the tasting, in the same visit.
+    next: 'c8.alfio.bag',
   },
   'c8.alfio.again': {
     lines: [{ who: 'Alfio', text: 'Fresh shells, blistered and rude, exactly right. No customers waiting. Purely for the hands.' }],
