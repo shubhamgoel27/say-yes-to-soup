@@ -157,9 +157,12 @@ export const CROSSING_NPCS: NpcDef[] = [
       hatStyle: 'montera',
     },
     entry: [
-      // The mail comes first once the chip has promised it, met or not.
+      // The mail comes first once the chip has promised it; never met, she
+      // looks up from her clipboard first, and then hands it over.
       // Pilar writes only to people who owe her a sea thing; everyone else
       // gets Petro's letter alone.
+      { when: { has: ['c3.shellback', 'pilar.sea'], not: ['c3.met.rios', 'letter.read.c3.pilar'] }, node: 'c3.rios.first.mail' },
+      { when: { has: ['c3.shellback'], not: ['c3.met.rios', 'letter.read.c3.petro'] }, node: 'c3.rios.first.mail.one' },
       { when: { has: ['c3.shellback', 'pilar.sea'], not: ['letter.read.c3.pilar'] }, node: 'c3.rios.mail' },
       { when: { has: ['letter.read.c3.pilar'], not: ['letter.read.c3.petro'] }, node: 'c3.rios.mail2' },
       { when: { has: ['c3.shellback'], not: ['letter.read.c3.petro'] }, node: 'c3.rios.mail.one' },
@@ -204,6 +207,12 @@ export const CROSSING_NPCS: NpcDef[] = [
       { node: 'c3.chasca.album' },
     ],
   },
+];
+
+/** Met only once the mail is waiting: she looks up first, then hands it over. */
+const RIOS_MEETS_A_SHELLBACK = [
+  { text: 'The captain looks up from a clipboard, and then at the galley grease on your sleeve.' },
+  { who: 'Capitana Ríos', text: 'So you are the hands Ben keeps bragging about, and a shellback since noon. Good. I have been carrying something of yours.' },
 ];
 
 export const CROSSING_NODES: NodeMap = {
@@ -300,6 +309,16 @@ export const CROSSING_NODES: NodeMap = {
     lines: [
       { who: 'Capitana Ríos', text: 'Through the house door; follow the garlic. And bus your own tray.' },
     ],
+  },
+  'c3.rios.first.mail': {
+    lines: RIOS_MEETS_A_SHELLBACK,
+    effects: ['set:c3.met.rios'],
+    next: 'c3.rios.mail',
+  },
+  'c3.rios.first.mail.one': {
+    lines: RIOS_MEETS_A_SHELLBACK,
+    effects: ['set:c3.met.rios'],
+    next: 'c3.rios.mail.one',
   },
   'c3.rios.mail': {
     lines: [

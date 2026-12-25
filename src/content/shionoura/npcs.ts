@@ -1587,7 +1587,8 @@ export const SHIONOURA_EXAMINES: Record<string, ExamineArm[]> = {
   ],
   nekonap: [
     // Marisol's letter came to the house, not the window: under the cat.
-    { map: 'minshuku', when: { has: ['c4.arrived'], not: ['letter.read.c4.marisol'] }, node: 'c4.mail.neko', cue: true },
+    // Once Fumi has said her shoes! and her welcome, never before them.
+    { map: 'minshuku', when: { has: ['met.fumi'], not: ['letter.read.c4.marisol'] }, node: 'c4.mail.neko', cue: true },
     { when: { not: ['c4.seen.neko3'] }, node: 'c4.ex.neko3' },
     { node: 'c4.ex.neko3b' },
   ],

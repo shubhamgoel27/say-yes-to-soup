@@ -225,6 +225,13 @@ export const SHIONOURA_TASKS: TaskDef[] = [
     who: 'fumi',
   },
   {
+    // After her welcome and the meal: the house says hello before it hands
+    // over the mail (the cat once had the first word, ahead of "Shoes!").
+    when: { has: ['c4.meal'], not: ['letter.read.c4.marisol'] },
+    text: 'Mail found its way to Fumi’s house before you did. Someone small and furry is sitting on it, by the window.',
+    at: ['minshuku', 9, 4],
+  },
+  {
     when: { has: ['errand.fumi-tai'], not: ['c4.tai.got'] },
     text: 'Fumi\'s tai waits at Daisuke\'s stall on the quay, the best one, held back. Her knees and the hill disagree, so your legs are the favor.',
     who: 'daisuke',
@@ -293,11 +300,6 @@ export const SHIONOURA_TASKS: TaskDef[] = [
     when: { has: ['met.hana'], not: ['c4.kingyo.done'] },
     text: 'A red and white stall on the quay holds a tub of goldfish and an uncle with paper scoops. Taro insists he has never let a kid leave empty. Test it.',
     at: ['shionoura', 24, 20],
-  },
-  {
-    when: { has: ['c4.arrived'], not: ['letter.read.c4.marisol'] },
-    text: 'Mail found its way to Fumi’s house before you did. Someone small and furry is sitting on it, by the window.',
-    at: ['minshuku', 9, 4],
   },
   {
     when: { has: ['c4.omiyage', 'c4.wish.hung', 'c4.kingyo.done'], not: ['c4.complete'] },

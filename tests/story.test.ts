@@ -5,7 +5,7 @@ import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from '../
 import { GameState } from '../src/engine/state';
 import { Textbox } from '../src/ui/textbox';
 import { ArmedCards } from '../src/engine/armed';
-import { COMPLETIONS, EXAMINES, GAMES, NODES, REGION_MAPS, TASKS } from '../src/content/world';
+import { COMPLETIONS, EXAMINES, GAMES, NODES, NPCS, REGION_MAPS, TASKS } from '../src/content/world';
 import { ARMED_TASKS, asideFlag } from '../src/content/guide';
 import { BLOCKING, SEATS } from '../src/content/staging';
 import { PRANZO_DRESSINGS } from '../src/content/sicily/staging';
@@ -164,4 +164,48 @@ describe('the chapter card waits for the last goodbye', () => {
       assert.ok(at.every((id) => (NODES[id]!.effects ?? []).some((e) => e.startsWith('travel:'))), 'and it is the journey itself');
     });
   }
+});
+
+describe('hello before mail, and the deom kept a surprise', () => {
+  const live = (kind: string, map: string, flags: string[]) => {
+    const f = new Set(flags);
+    return (EXAMINES[kind] ?? []).find(
+      (a) => (!a.map || a.map === map) && (a.when?.has ?? []).every((x) => f.has(x)) && !(a.when?.not ?? []).some((x) => f.has(x)),
+    )?.node;
+  };
+  const tasksFor = (flags: string[]) => {
+    const f = new Set(flags);
+    return TASKS.filter((t) => (t.when?.has ?? []).every((x) => f.has(x)) && !(t.when?.not ?? []).some((x) => f.has(x)));
+  };
+
+  it('Shionoura: the cat keeps the letter until Fumi has said "Shoes!"', () => {
+    assert.notEqual(live('nekonap', 'minshuku', ['c4.arrived']), 'c4.mail.neko');
+    assert.ok(!tasksFor(['c4.arrived']).some((t) => t.at?.[0] === 'minshuku' && /Mail/.test(t.text)), 'no thread to the cat on arrival');
+    assert.equal(live('nekonap', 'minshuku', ['c4.arrived', 'met.fumi', 'c4.meal']), 'c4.mail.neko');
+  });
+
+  it('the ship: an unmet captain looks up from her clipboard before she hands over the sack', () => {
+    const rios = NPCS.find((n) => n.id === 'riosC3')!;
+    for (const extra of [['pilar.sea'], []]) {
+      const f = new Set(['c3.cook.done', 'c3.shellback', ...extra]);
+      const e = rios.entry.find((x) => (x.when?.has ?? []).every((y) => f.has(y)) && !(x.when?.not ?? []).some((y) => f.has(y)))!;
+      assert.ok(NODES[e.node]!.effects!.includes('set:c3.met.rios'), `${e.node} meets her first`);
+      assert.ok(/^c3\.rios\.mail/.test(NODES[e.node]!.next ?? ''), `${e.node} then hands over the mail`);
+    }
+  });
+
+  it('Busan: the letter waits for the second visit, and does not name the extra fish', () => {
+    assert.notEqual(live('basin', 'busan', ['c5.arrived', 'c5.met.sunhee']), 'c5.mail.fish');
+    assert.equal(live('basin', 'busan', ['c5.arrived', 'c5.met.sunhee', 'c5.sunhee2']), 'c5.mail.fish');
+    const words = [...NODES['c5.mail.fish']!.lines, ...NODES['c5.sunhee.second']!.lines].map((l) => l.text).join(' ');
+    assert.ok(!/extra fish/.test(words), 'the deom is still to come');
+  });
+
+  it("Busan: Sun-hee's third visit comes after the hotteok, not straight after the second", () => {
+    const sunhee = NPCS.find((n) => n.id === 'sunhee')!;
+    const deom = sunhee.entry.find((e) => e.node === 'c5.sunhee.deom')!;
+    assert.ok(deom.when?.has?.includes('c5.hotteok.done'));
+    const between = tasksFor(['c5.arrived', 'c5.met.sunhee', 'c5.met.cook', 'c5.sunhee2', 'c5.met.mija', 'letter.read.c5.marisol']);
+    assert.ok(!between.some((t) => t.who === 'sunhee' && /One more visit/.test(t.text)));
+  });
 });

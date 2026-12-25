@@ -25,7 +25,8 @@ export const BUSAN_NPCS: NpcDef[] = [
     entry: [
       { when: { not: ['c5.met.sunhee'] }, node: 'c5.sunhee.first' },
       { when: { has: ['c5.met.sunhee', 'c5.met.cook'], not: ['c5.sunhee2'] }, node: 'c5.sunhee.second' },
-      { when: { has: ['c5.sunhee2', 'c5.met.mija'], not: ['c5.deom'] }, node: 'c5.sunhee.deom' },
+      // The third visit comes after the hotteok, not straight after the second.
+      { when: { has: ['c5.sunhee2', 'c5.hotteok.done'], not: ['c5.deom'] }, node: 'c5.sunhee.deom' },
       // Once the extra fish has made you a regular, the stall talks about the
       // lane's own business, which once included a foreigner in a queue.
       // The berth is stamped: the next visit is the goodbye, at first light.
@@ -255,6 +256,7 @@ export const BUSAN_NODES: NodeMap = {
     lines: [
       { who: 'Sun-hee', text: 'You came back. A face turns into a person on the second visit.' },
       { who: 'Sun-hee', text: 'My mother sold fish from this corner through the hard years. That is the whole story, and it fed three children.' },
+      { who: 'Sun-hee', text: 'And the post came for you. It is in the basin, keeping company with the mackerel.' },
     ],
     effects: ['set:c5.sunhee2'],
   },
@@ -759,7 +761,7 @@ export const BUSAN_NODES: NodeMap = {
   },
   'c5.mail.fish': {
     lines: [
-      { text: 'In the basin by Sun-hee’s elbow, the extra fish is wrapped twice: newspaper, then an envelope with your name on it.' },
+      { text: 'In the basin by Sun-hee’s elbow, one mackerel is wrapped twice: newspaper, then an envelope with your name on it.' },
       { who: 'Sun-hee', text: 'The post auntie gave it to me, I gave it to the fish. Fish keeps letters better than pockets.' },
     ],
     effects: ['letter:c5.marisol'],
@@ -1088,7 +1090,8 @@ export const BUSAN_EXAMINES: Record<string, ExamineArm[]> = {
   fishrack: [{ node: 'c5.ex.rack' }],
   basin: [
     // Marisol's letter came to the fish, not the window: Sun-hee kept it dry.
-    { map: 'busan', when: { has: ['c5.arrived'], not: ['letter.read.c5.marisol'] }, node: 'c5.mail.fish', cue: true },
+    // Handed over on the second visit (she says where it is), not the first.
+    { map: 'busan', when: { has: ['c5.sunhee2'], not: ['letter.read.c5.marisol'] }, node: 'c5.mail.fish', cue: true },
     // Once the market cat has processed you, a basin offers the customary
     // tribute; the cat issues its receipt on the next visit.
     { when: { has: ['c5.cat.seen'], not: ['egg.c5.scale'] }, node: 'c5.egg.scale' },

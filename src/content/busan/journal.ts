@@ -179,12 +179,19 @@ export const BUSAN_TASKS: TaskDef[] = [
     who: 'sunhee',
   },
   {
+    // Her second visit says where it is: the mail comes after the hello.
+    when: { has: ['c5.sunhee2'], not: ['letter.read.c5.marisol'] },
+    text: 'Mail crosses oceans faster than you do. Sun-hee has been keeping something of yours in the basin by her elbow, with the fish.',
+    at: ['busan', 16, 10],
+  },
+  {
     when: { has: ['c5.sunhee2'], not: ['c5.met.mija'] },
     text: 'Follow the frying-sugar smell to the hotteok cart on the lane’s south side. The couple behind the griddle are half the neighborhood.',
     who: 'mija',
   },
   {
-    when: { has: ['c5.sunhee2', 'c5.met.mija'], not: ['c5.deom'] },
+    // After the hotteok: the second and third visits once came back to back.
+    when: { has: ['c5.sunhee2', 'c5.hotteok.done'], not: ['c5.deom'] },
     text: 'One more visit to Sun-hee should make it a habit. Habits have privileges at a Korean market too.',
     who: 'sunhee',
   },
@@ -225,11 +232,6 @@ export const BUSAN_TASKS: TaskDef[] = [
     when: { has: ['c5.complete'] },
     text: 'The Malabar Star is loading for Kochi. Mr. Gong under the ferry board will see you aboard, quickly.',
     who: 'gong',
-  },
-  {
-    when: { has: ['c5.arrived'], not: ['letter.read.c5.marisol'] },
-    text: 'Mail crosses oceans faster than you do. Sun-hee has been keeping something of yours in the basin by her elbow, with the fish.',
-    at: ['busan', 16, 10],
   },
   {
     when: { has: ['c5.arrived'], not: ['c5.berth', 'c5.complete'] },
