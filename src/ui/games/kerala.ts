@@ -184,7 +184,7 @@ const SURGES = [
 /** Auntie Leela's nod to a course well seated, in turns. */
 const JUST_SO: ((next: string) => string)[] = [
   (n) => `Just so. Now the ${n}, with the right hand, like you have done this all your life.`,
-  (n) => `Seated. The aunties say nothing, which is praise. Now the ${n}.`,
+  (n) => `Seated. Not one auntie looks up from her leaf. Now the ${n}.`,
   (n) => `Right where it lives. Now the ${n}, and mind the leaf's tip.`,
   (n) => `Auntie Leela allows it with one eyebrow. The ${n} next.`,
 ];

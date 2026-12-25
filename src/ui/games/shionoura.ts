@@ -1216,7 +1216,7 @@ export class DashiPanel {
           this.heat > this.pullHi
             ? 'The kombu comes out with the first big bubbles already rolling up it. "Just," Fumi says. "Next time, while they are still small, inside the pale band." The iriko simmer on.'
             : this.clouds === 0
-              ? 'The kombu comes out glossy, one breath before the boil. Fumi taps the ladle twice on the rim, which in this kitchen is applause. The iriko simmer on.'
+              ? 'The kombu comes out glossy, one breath before the boil. Fumi taps the ladle twice on the rim and says nothing about the clock. The iriko simmer on.'
               : this.clouds < 3
                 ? 'The kombu comes out glossy, one breath before the boil. "There. You found it," Fumi says. "Next time, find it once." The iriko simmer on.'
                 : 'The kombu comes out at last, tired from all the lifting, and the broth has gone cloudy. Fumi sighs through her nose. "It will still feed us. The iriko simmer on."';

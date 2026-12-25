@@ -924,7 +924,7 @@ export class ParanthaPanel {
         ? 'Silence, four plates deep, in the middle of a dinner rush. Kamla will be telling this one for a week. Press Space.'
         : this.handsHeld
           ? 'Silence, two plates deep, and half of it was Kamla\'s hands. "Tomorrow you listen alone, beta." Press Space.'
-          : 'Silence, the good kind, two plates deep. In this gali that is a standing ovation. Press Space.';
+          : 'Silence, the good kind, two plates deep. Somebody at the back forgets to chew. Press Space.';
       this.scene?.flash('#fff3d8', 0.35);
       this.render();
       return;
@@ -1527,7 +1527,7 @@ const SKY_WORDS = {
     birds: 'PIGEONS. A flock crosses your line, wings everywhere. Dheel, Down, give the sky back. Yusuf is watching.',
     gust: 'A gust leans hard on the line. Dheel, Down; let her drink some slack.',
     steady: 'The line comes taut and steady. Kheench, Up: saw, saw, the cotton knows its work.',
-    honored: 'You give ground; the flock pours past your slack line, close enough to hear. Yusuf clicks his tongue once, which on this roof is applause.',
+    honored: 'You give ground; the flock pours past your slack line, close enough to hear. Yusuf clicks his tongue once and turns back to his own flock.',
     pulls: [
       'The dor bites. You feel the other line through your fingers like a pulse.',
       'Another stroke; the cotton hums against his.',

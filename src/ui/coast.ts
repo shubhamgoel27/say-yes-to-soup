@@ -2044,7 +2044,7 @@ export class CevichePanel {
           !this.hard && this.plate === 1
             ? 'The tiger gets its glass. Then a shout from the front table: two fishermen, salt to the elbows, want exactly that. Petro slides the board back to you. "Alone this time. I am watching the rice." Space.'
             : !this.hard && this.spoiled + this.earlies === 0
-              ? 'The second glass goes out. Petro tastes from the bowl, closes her eyes, and writes nothing down, which in this kitchen is a diploma. Noon, near enough, and exactly on time. Press Space.'
+              ? 'The second glass goes out. Petro tastes from the bowl, closes her eyes, and taps the board twice with her knife. Noon, near enough, and exactly on time. Press Space.'
               : !this.hard && this.trust
                 ? 'The second glass goes out. Petro tastes it: "Edible. Next time, let the lime do the talking." The fishermen do not complain; they are busy. Press Space.'
                 : !this.hard

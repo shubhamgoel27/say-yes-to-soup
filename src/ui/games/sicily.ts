@@ -2036,7 +2036,7 @@ type CannoloCustomer = { call: string; served: string };
 const CUSTOMERS: CannoloCustomer[] = [
   {
     call: 'First customer: the signora in black from the fish stall. "One cannolo. I will know if the shell sat," she says, entirely correctly.',
-    served: 'The signora bites, listens to the crack like a jeweler, and nods once. From her, that is a standing ovation.',
+    served: 'The signora bites, listens to the crack like a jeweler, nods once, and buys a second for the walk home.',
   },
   {
     call: 'Next: a rower from the pageant, still damp, sash and all. "Two ends, full honors. I have earned the loud kind."',

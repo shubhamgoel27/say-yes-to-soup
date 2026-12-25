@@ -801,7 +801,7 @@ export class WatiaPanel {
           this.best > 1.2
             ? 'Justina whistles, long and low. The clods are practically stars. Space: bring it all down on the papas.'
             : !this.hard && this.chokes === 0
-              ? 'The clods glow like a small sunset, fed on a true heartbeat. Justina taps the dome twice with her stick, which is a lot from her. Space: bring it down.'
+              ? 'The clods glow like a small sunset, fed on a true heartbeat. Justina lays her stick across her knees and watches it glow with you. Space: bring it down.'
               : 'The clods glow like a small sunset. Space: bring the dome down on the papas.';
       } else if (this.glow > 0.75) {
         this.hint = 'Almost. The clods are blushing. Keep the rhythm.';
