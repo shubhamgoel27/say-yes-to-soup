@@ -129,7 +129,7 @@ if (want('r1', 'ceviche')) {
     }
   });
   check(!!held, 'ceviche: an early pull and Petro takes the bowl back');
-  check(/diploma/.test(careful.last) && /Edible/.test(mashed.last), 'ceviche: care earns the diploma, mashing earns "Edible"');
+  check(/taps the board twice/.test(careful.last) && /Edible/.test(mashed.last), 'ceviche: care earns Petro\'s two taps of the knife, mashing earns "Edible"');
   await page.screenshot({ path: `${SHOTS}ceviche-done.png` });
 }
 
