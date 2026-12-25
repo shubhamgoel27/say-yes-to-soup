@@ -66,7 +66,7 @@ import { pickLetter } from './content/letters';
 import { WHISPERS } from './content/threadwhispers';
 import { atFor, doorsFrom, nextMapToward, npcMap, threadWho } from './content/guide';
 import { asideFlag } from './content/guide';
-import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from './engine/path';
+import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath, straighten } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
 import { aimedAt } from './engine/aim';
 import { PETAL_LANE } from './content/oaxaca/map';
@@ -5143,46 +5143,19 @@ function dressedCell(x: number, y: number): boolean {
   return !!o && o.t !== 'blocked' && !map.triggerAt(x, y);
 }
 
-/**
- * The same walk with its turns taken as early as they can be: of all the
- * equally short ways there, the one that gets onto the target's line first
- * and arrives along it. A thread to the east road's exit used to run beside
- * the road and dive onto it at the map's very edge; now it steps onto the
- * road and follows it out, and a thread to a thing arrives facing it.
- */
+/** The thread's walk with its turns taken early (engine/path.ts, straighten). */
 function straightenThread(
   from: [number, number],
   path: [number, number][],
   solid = (x: number, y: number) => map.solid(x, y),
 ): [number, number][] {
-  if (path.length < 2) return path;
-  const pts: [number, number][] = [from, ...path.map((c) => [c[0], c[1]] as [number, number])];
-  const last = pts[pts.length - 1]!;
-  const prev = pts[pts.length - 2]!;
-  const finalX = last[0] !== prev[0]; // the axis the walk arrives along
   const over = renderer.overhung(map);
-  const under = (c: [number, number]) => over[c[1] * map.w + c[0]] === 1;
-  for (let pass = 0; pass < pts.length; pass++) {
-    let moved = false;
-    for (let i = 1; i < pts.length - 1; i++) {
-      const a = pts[i - 1]!;
-      const b = pts[i]!;
-      const c = pts[i + 1]!;
-      const abAlong = finalX ? a[1] === b[1] : a[0] === b[0];
-      const bcCross = finalX ? b[0] === c[0] : b[1] === c[1];
-      if (!abAlong || !bcCross) continue;
-      // a -> b runs along the final line, b -> c crosses onto it: cross first.
-      const swap: [number, number] = [a[0] + (c[0] - b[0]), a[1] + (c[1] - b[1])];
-      // Never through a doorway the shortest walk did not already take.
-      if (solid(swap[0], swap[1]) || map.triggerAt(swap[0], swap[1])) continue;
-      // Nor in under a lamp's head the routed walk had stepped around.
-      if (under(swap) && !under(b)) continue;
-      pts[i] = swap;
-      moved = true;
-    }
-    if (!moved) break;
-  }
-  return pts.slice(1);
+  return straighten(from, path, {
+    // Never through a doorway the shortest walk did not already take.
+    blocked: (x, y) => solid(x, y) || !!map.triggerAt(x, y),
+    under: (x, y) => over[y * map.w + x] === 1,
+    offroad: (x, y) => YARN_OFFROAD.has(map.ground(x, y).t),
+  });
 }
 
 /**
@@ -6964,7 +6937,29 @@ function cancelAuto() {
  */
 function findPath(tx: number, ty: number, adjacentTo: boolean): [number, number][] | null {
   // Plan from the cell the player is committed to, not the one being left.
-  return pathBetween(player.occupies(), tx, ty, blockedFor(player), adjacentTo);
+  const from = player.occupies();
+  return alongThread(from, tx, ty, adjacentTo) ?? pathBetween(from, tx, ty, blockedFor(player), adjacentTo);
+}
+
+/**
+ * A tap on the yarn ahead (or on the person it loops), from a cell the yarn
+ * runs through: the walk keeps to the yarn, the way it was shown. The
+ * shortest walk cut the corners off the marigold lane, and a lane is sown by
+ * walking it. Null when the player is off the thread, the tap is elsewhere,
+ * or someone now stands on the way.
+ */
+function alongThread(from: [number, number], tx: number, ty: number, adjacentTo: boolean): [number, number][] | null {
+  if (!renderer.threadOut || !threadLast || threadAimMap !== map.id) return null;
+  const tiles = threadLast.tiles;
+  const loop = threadLast.loop;
+  const i = tiles.findIndex(([x, y]) => x === from[0] && y === from[1]);
+  const j = adjacentTo
+    ? loop && loop[0] === tx && loop[1] === ty ? tiles.length - 1 : -1
+    : tiles.findIndex(([x, y]) => x === tx && y === ty);
+  if (i < 0 || j <= i) return null;
+  const rest = tiles.slice(i + 1, j + 1);
+  const blocked = blockedFor(player);
+  return rest.some(([x, y]) => blocked(x, y)) ? null : rest;
 }
 
 /** The BFS itself, over the current map, from any walker's committed cell.

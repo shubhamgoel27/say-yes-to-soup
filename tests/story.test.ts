@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { TileMap } from '../src/engine/grid';
-import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from '../src/engine/path';
+import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath, straighten } from '../src/engine/path';
 import { GameState } from '../src/engine/state';
 import { Textbox } from '../src/ui/textbox';
 import { ArmedCards } from '../src/engine/armed';
@@ -66,7 +66,14 @@ describe('the marigold path is laid by walking it', () => {
     );
     // The yarn's own costs: it keeps to a drawn way (the lane) over bare ground.
     const offroad = (x: number, y: number) => (YARN_OFFROAD.has(tm.ground(x, y).t) ? YARN_OFFROAD_COST : 0);
-    const walk = cheapestPath(tm.w, tm.h, arch, goals, (x, y) => tm.solid(x, y), offroad)!;
+    const routed = cheapestPath(tm.w, tm.h, arch, goals, (x, y) => tm.solid(x, y), offroad)!;
+    // And laid as the engine lays it, its corners squared off early, which
+    // once ran it down the dirt beside the lane from the arch on.
+    const walk = straighten(arch, routed, {
+      blocked: (x, y) => tm.solid(x, y) || !!tm.triggerAt(x, y),
+      under: () => false,
+      offroad: (x, y) => YARN_OFFROAD.has(tm.ground(x, y).t),
+    });
     const lane = new Set(PETAL_LANE.map((c) => c.at.join()));
     const sown = walk.filter((c) => lane.has(c.join()));
     // petalStep: half the lane (six cells) sown and a step on row 11 or below.
