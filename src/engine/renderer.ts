@@ -122,7 +122,7 @@ const HEAD_SAMPLES = 6;
 
 /** Walls drawn as their top where they run north-south, not as a stack of faces. */
 const RUN_WALLS = new Set(['wallInt', 'wallStone', 'wallShoji', 'wallSteel']);
-const WALL_KIND = /wall|mural|fence|pirca|gate|portales|parapet|hedge/i;
+export const WALL_KIND = /wall|mural|fence|pirca|gate|portales|parapet|hedge/i;
 
 /** The seam wobble repeats every this many tiles; masks are cached per phase. */
 const SEAM_PERIOD = 4;

@@ -104,6 +104,70 @@ describe('held keys slip round single small things', () => {
   });
 });
 
+/**
+ * A small map with loose things: `o` a rock or tree, `b` a standing body,
+ * `s` a seat, `#` a wall, `.` floor. Rocks, trees and bodies are loose;
+ * a seat is solid and meant; a wall is neither.
+ */
+function clumps(rows: string[]): SlideGround {
+  const at = (x: number, y: number) => rows[y]?.[x] ?? '#';
+  return {
+    solid: (x, y) => at(x, y) !== '.',
+    free: (x, y) => at(x, y) === '.',
+    loose: (x, y) => at(x, y) === 'o' || at(x, y) === 'b',
+    meant: (x, y) => at(x, y) === 's',
+  };
+}
+
+describe('held keys go round a small clump of loose things (r3 fresh)', () => {
+  it('a tree with a stack at its foot: round the end that is nearer', () => {
+    // East of Rosa's house: the queñua, and bricks below it.
+    const g = clumps([
+      '.....',
+      '..o..',
+      '..o..',
+      '.....',
+    ]);
+    assert.equal(slideAround(g, [1, 1], 'right'), 'up');
+    assert.equal(slideAround(g, [1, 2], 'right'), 'down');
+    // Halfway round, the next knock carries on the same way.
+    assert.equal(slideAround(g, [1, 2], 'right', 'up'), 'down');
+  });
+
+  it('two sidesteps when the near end is the far one, never through a corner', () => {
+    const g = clumps([
+      '.#...',
+      '..o..',
+      '..o..',
+      '.....',
+    ]);
+    // Up is a wall beside the walker: down and round, two cells.
+    assert.equal(slideAround(g, [1, 1], 'right'), 'down');
+    // Boxed in on both sides: the knock stands.
+    const boxed = clumps(['.#...', '..o..', '..o..', '.#...']);
+    assert.equal(slideAround(boxed, [1, 1], 'right'), null);
+  });
+
+  it('a standing body is stepped round like a tree', () => {
+    const g = clumps(['.....', '..b..', '..o..', '.....']);
+    assert.equal(slideAround(g, [1, 1], 'right'), 'up');
+  });
+
+  it('walls, fences and long rows stay solid', () => {
+    // A tree against a wall is part of the wall.
+    assert.equal(slideAround(clumps(['.....', '..o#.', '..o..', '.....']), [1, 1], 'right'), null);
+    assert.equal(slideAround(clumps(['..o..', '..o..', '..o..', '..o..', '..o..']), [1, 2], 'right'), null);
+    // Three across, met in the middle: two sidesteps, the leaned-to side.
+    assert.equal(slideAround(clumps(['.....', '..o..', '..o..', '..o..', '.....']), [1, 2], 'right', 'down'), 'down');
+  });
+
+  it('a seat is never slid past: the knock is how you come to face it', () => {
+    assert.equal(slideAround(clumps(['.....', '..s..', '.....']), [2, 2], 'up'), null);
+    // Not even a lone one with open ground all round.
+    assert.equal(slideAround(clumps(['.....', '.....', '..s..', '.....', '.....']), [1, 2], 'right'), null);
+  });
+});
+
 describe('the words never sit on the faces', () => {
   // A 200px-tall frame whose textbox starts 140px down: the band people may
   // stand in is the top 140px, less a margin at each end.

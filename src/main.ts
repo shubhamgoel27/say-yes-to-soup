@@ -9,7 +9,7 @@ import { DevBridge } from './engine/devbridge';
 import { TileMap, stepFrom, type TileDef, type TriggerDef } from './engine/grid';
 import { DIR_VEC, Input, type Dir } from './engine/input';
 import { startLoop } from './engine/loop';
-import { Renderer, threadRunTime, type Sprite } from './engine/renderer';
+import { Renderer, WALL_KIND, threadRunTime, type Sprite } from './engine/renderer';
 import { GameState, activeSlot, firstBlankSlot, peekSlot, setActiveSlot, type TalkKind } from './engine/state';
 import { PLAYER_LOOK, makeYesSheet, makeSheet, type Look } from './art/character';
 import { lookFor } from './art/looks';
@@ -3379,7 +3379,15 @@ let walkHeading: Dir | null = null;
 /** The cell the player has been pushing into, and how many knocks running. */
 let pushCell: [number, number] | null = null;
 let pushKnocks = 0;
+/** When the last knock landed, on feetClock. */
 let pushAt = 0;
+/**
+ * Game seconds, for timings that must keep pace with the feet. Knocks come
+ * every BUMP_DUR of game time, so a wall-clock window between them never
+ * held on a device drawing six frames a second: the knocks never added up,
+ * and a villager parked on the plaza road never made way (r3 fresh).
+ */
+let feetClock = 0;
 /** Bodies mid-way through a step out of the player's way. */
 const yielding = new Set<Actor>();
 
@@ -3399,7 +3407,7 @@ function inPlayersWay(v: Villager, x: number, y: number): boolean {
       if (tiles[i]![0] === x && tiles[i]![1] === y) return true;
     }
   }
-  return !!pushCell && pushCell[0] === x && pushCell[1] === y && pushKnocks >= 3 && performance.now() - pushAt < 500;
+  return !!pushCell && pushCell[0] === x && pushCell[1] === y && pushKnocks >= 3 && feetClock - pushAt < 0.5;
 }
 
 /** Seconds the player stands still in someone's column before they make room. */
@@ -3468,8 +3476,8 @@ function steppedAsideFrom(fx: number, fy: number): Villager | null {
   return null;
 }
 
-/** How long the knock lasts before held feet step round a lone thing, in ms. */
-const SLIDE_AFTER_MS = 150;
+/** How long the knock lasts before held feet step round a lone thing, in game seconds. */
+const SLIDE_AFTER = 0.15;
 /** The way the player's last step went, for the slide's choice of side. */
 let lastStepDir: Dir | null = null;
 function stepDirBetween(a: [number, number], b: [number, number]): Dir | null {
@@ -3480,23 +3488,42 @@ function stepDirBetween(a: [number, number], b: [number, number]): Dir | null {
 }
 
 /**
- * A held key into a lone rock, cactus or tree: one knock (the lean says
- * "something is here", and Space still reads it), then, still held, the
- * feet step round it and carry on (engine/slide.ts). Walls and anything
- * wider than one cell stay solid. True when it stepped.
+ * A held key into a lone rock, cactus or tree, or a small clump of loose
+ * things (a tree and its brick stack, a villager by a pot): one knock (the
+ * lean says "something is here", and Space still reads it), then, still
+ * held, the feet step round it and carry on (engine/slide.ts). Walls and
+ * anything wider stay solid, and a seat is never slid past. A person gets
+ * a second knock first, since the first is usually the hello, and the one
+ * the chip or the thread is about is never walked round at all. True when
+ * it stepped.
  */
 function slideIfSnagged(held: Dir): boolean {
   if (player.isMoving || player.frozen) return false;
   const [px, py] = player.occupies();
   const [ox, oy] = stepFrom(px, py, held);
   // Only once a knock against this very thing has landed, still pushing.
-  const since = performance.now() - pushAt;
-  if (!pushCell || pushCell[0] !== ox || pushCell[1] !== oy || since < SLIDE_AFTER_MS || since > 450) return false;
+  const since = feetClock - pushAt;
+  if (!pushCell || pushCell[0] !== ox || pushCell[1] !== oy || since < SLIDE_AFTER || since > 0.45) return false;
+  const body = (x: number, y: number) => heldByOther(x, y, player);
+  if (body(ox, oy) && pushKnocks < 2) return false;
+  const lead = taskLead();
+  const meantPerson = (x: number, y: number) =>
+    villagersHere().some((v) => {
+      if (v !== threadAim && v.def.id !== lead) return false;
+      return bodyCells(v.actor).some(([cx, cy]) => cx === x && cy === y);
+    });
   const side = slideAround(
     {
-      solid: (x, y) => !map.inBounds(x, y) || map.solid(x, y),
+      solid: (x, y) => !map.inBounds(x, y) || map.solid(x, y) || body(x, y),
       free: (x, y) =>
         map.inBounds(x, y) && !map.solid(x, y) && !map.triggerAt(x, y) && !heldByOther(x, y, player),
+      loose: (x, y) => {
+        if (body(x, y)) return true;
+        if (!map.inBounds(x, y) || map.ground(x, y).solid) return false;
+        const o = map.object(x, y);
+        return !!o?.solid && o.t !== 'blocked' && !renderer.isBuildingKind(o.t) && !WALL_KIND.test(o.t);
+      },
+      meant: (x, y) => sitKindsOn(map.id).has(map.object(x, y)?.t ?? '') || meantPerson(x, y),
     },
     [px, py],
     held,
@@ -5966,6 +5993,7 @@ function motionWitness() {
 /** Reused every frame; see renderer.setKept. */
 const keptBodies: Actor[] = [];
 function update(dt: number) {
+  feetClock += dt;
   renderer.tick(dt);
   textbox.tick(dt);
   yes.ceremonies.tick(dt);
@@ -6387,10 +6415,10 @@ function update(dt: number) {
         // A villager stepped into the planned path; route around them.
         // Leaning on someone with the keys: after a few knocks, they make way.
         const into = stepFrom(...player.occupies(), player.dir);
-        if (pushCell && pushCell[0] === into[0] && pushCell[1] === into[1] && performance.now() - pushAt < 500) pushKnocks++;
+        if (pushCell && pushCell[0] === into[0] && pushCell[1] === into[1] && feetClock - pushAt < 0.5) pushKnocks++;
         else pushKnocks = 1;
         pushCell = into;
-        pushAt = performance.now();
+        pushAt = feetClock;
         if (autoGoal) replanAuto();
         // The full caporal does not appreciate walls.
         if (state.has('carry.chicha')) {
