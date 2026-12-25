@@ -506,7 +506,10 @@ export class JournalUI {
     cover.className = 'j-cover';
     cover.setAttribute('aria-hidden', 'true');
     cover.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
-    cover.innerHTML = `<div class="j-cover-name">Nani&rsquo;s Journal</div><div class="j-cover-count">${found} of ${this.entries.length} pages</div>`;
+    // A fresh journal is not "0 of 254", a chore before a word is read: it
+    // is her book with room in it.
+    const count = found > 0 ? `${found} of ${this.entries.length} pages` : 'her pages, and room for yours';
+    cover.innerHTML = `<div class="j-cover-name">Nani&rsquo;s Journal</div><div class="j-cover-count">${count}</div>`;
     document.body.appendChild(cover);
     window.setTimeout(() => cover.remove(), 700);
   }
