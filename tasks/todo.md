@@ -766,10 +766,10 @@ Round 1: six critics (first hour, middle, back half, feel, catchy, phone), repor
 Scores across critics: hook 6-8, pace 5.5-7, feel 5-7, delight 8-9, clarity 6-7.5, memorability 6-8.5, would-finish 5-8.
 Diagnosis: the big moments are narrated instead of done, finishes don't celebrate, nothing collected is visible,
 and the thread, errand box and phone input wear the player down.
-- [ ] sayyes: the bowl lands (say-yes gesture, first bowl per chapter), Rosa seated, word ceremony, sitting, Zoila seed
-- [ ] served: regional served sounds + foley, plate hero shot, crowds drawn, hint split, how-to cards out of the way
-- [ ] games: thicken thin games, watia choice + fire song, star deck, repeats pruned, fifth kite, karaoke
-- [ ] keepsakes: potato row, stamp passport, the little more page, postcards home, q'epi charms, journal feel
-- [ ] flow: Delhi/Zanzibar/shutter bugs, one-press thread, errand box, dog priority, vigil candle, marigold path, telegram, La Bajada, mail
-- [ ] phone: stick, onPoint minigames, landscape panels, rotate card, legends, haptics, flyleaf, cold load, notch
-- [ ] merge into fun-pass, gate (check, npm test, e2e), critic round 2, compare scores
+- [x] sayyes: the bowl lands (say-yes gesture, first bowl per chapter), Rosa seated, word ceremony, sitting, Zoila seed
+- [x] served: regional served sounds + foley, plate hero shot, crowds drawn, hint split, how-to cards out of the way
+- [x] games: thicken thin games, watia choice + fire song, star deck, repeats pruned, fifth kite, karaoke
+- [x] keepsakes: potato row, stamp passport, the little more page, postcards home, q'epi charms, journal feel
+- [x] flow: Delhi/Zanzibar/shutter bugs, one-press thread, errand box, dog priority, vigil candle, marigold path, telegram, La Bajada, mail
+- [x] phone: stick, onPoint minigames, landscape panels, rotate card, legends, haptics, flyleaf, cold load, notch
+- [x] merge into fun-pass, gate (check, npm test, e2e), critic round 2, compare scores
