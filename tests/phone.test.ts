@@ -164,3 +164,36 @@ describe('the flyleaf ignores the echo of the tap that opened it', () => {
     assert.equal(g.allows, false, 'a fresh card starts unpressed');
   });
 });
+
+/**
+ * Upright, the camera parked Rosa inside the thumb's strip at the map's
+ * south edge (r3). The pad strip lift reuses the words' lift: the smallest
+ * move that puts the lowest feet above the strip, never pushing the
+ * traveler's hat off the top.
+ */
+describe('upright, people stand above the pad strip', () => {
+  const main = readFileSync('src/main.ts', 'utf8');
+  it('the lift runs after the follow and the home bar, before the words and the seat', () => {
+    const order = ['clearHomeBar(ppy);', 'clearPadStrip(dt);', 'liftForWords(dt);', 'frameSitting(dt);'].map((s) => main.indexOf(s));
+    assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1]!)), String(order));
+  });
+
+  it('only upright, with the pad out', () => {
+    const at = main.indexOf('function padStripTop(');
+    const fn = main.slice(at, main.indexOf('\n}\n', at));
+    assert.match(fn, /vpad\.hidden/);
+    assert.match(fn, /vp-quiet/);
+    assert.match(fn, /innerHeight <= window\.innerWidth\) return -1/);
+  });
+
+  it('lifts Rosa above the strip, and no further than the traveler\'s hat allows', async () => {
+    const { wordsLiftTarget } = await import('../src/engine/camera');
+    // World px: traveler head 380 feet 400, Rosa's feet 440, strip at 424, top at 250.
+    assert.equal(Math.max(0, wordsLiftTarget(380 - 13, 440, 250, 424, 0, 0)), 16);
+    // Rosa ten rows below a traveler near the top: only as far as the hat allows.
+    assert.equal(Math.max(0, wordsLiftTarget(260, 440, 250, 424, 0, 0)), 10);
+    // Everyone already clear: nothing moves.
+    assert.equal(Math.max(0, wordsLiftTarget(300, 400, 250, 424, 0, 0)), 0);
+  });
+});
+

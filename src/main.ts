@@ -33,7 +33,7 @@ import { RUN, everyStar, freshRun, owed, readyBeat, takeCoach, tickPanels, verdi
 import { type KeyGlyph, capUnder, finishChrome } from './ui/games/scene';
 import { type Pointable, routePoint } from './ui/games/point';
 import { attachHaptics } from './ui/haptic';
-import { homeBarLift, safeBottom } from './ui/insets';
+import { homeBarLift, safeBottom, safeInsets } from './ui/insets';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closeSeenMark, closingChapter, owedClose } from './ui/chapterclose';
 import { keepNow, loadPrints, setKeepDesk } from './ui/keepcopy';
@@ -1195,6 +1195,9 @@ function faceClearHud(quiet: boolean) {
   for (const el of [plateEl, toastsEl]) el.classList.toggle('over-face', over(heads, el.getBoundingClientRect()));
   const chip = errandEl.getBoundingClientRect();
   errandEl.classList.toggle('aside', hits(chip) || over(marks, chip));
+  // The stick's first lesson is ink on the ground: it fades off anyone under it.
+  const hint = vpad.querySelector('.vp-hint');
+  if (hint) hint.classList.toggle('over-face', hits(hint.getBoundingClientRect()));
 }
 
 /** Journal announcements: the pen and the margin-note spark. */
@@ -6461,6 +6464,7 @@ function update(dt: number) {
     camera.follow(ppx, ppy, map.w, map.h, 1 - endFrameK());
     fitCameraToCrop(ppx, ppy);
     clearHomeBar(ppy);
+    clearPadStrip(dt);
     liftForWords(dt);
     frameSitting(dt);
     updateRosaCall(dt);
@@ -6767,6 +6771,55 @@ function clearHomeBar(py: number) {
   if (lift > 0) camera.y += lift / viewScale();
 }
 
+/**
+ * Upright, the thumb's strip (the stick's corner, the ✦ and its column)
+ * spans the bottom of a phone, and at a map's south edge the camera parked
+ * the traveler and Rosa inside it: her call cut off at the edge, taps on her
+ * caught by the pad (r3). The view rises past the edge, as it does for the
+ * home bar, until the traveler and whoever they are heading to (the one
+ * they tapped, else the one the chip is about, once near the frame) stand
+ * above the strip: the bottom inset plus the pad's height, plus a little
+ * air. Never so far that the traveler's hat leaves the top (the chip steps
+ * aside for a body under it). Zero on a desk, lying down, and under words
+ * or a game, which frame themselves.
+ */
+const PAD_AIR = 10; // CSS px between feet and the strip
+let padLift = 0;
+let padStrip = -1;
+let padStripAt = -Infinity;
+function clearPadStrip(dt: number) {
+  const now = performance.now();
+  if (now - padStripAt > 250) {
+    padStripAt = now;
+    padStrip = padStripTop();
+  }
+  let target = 0;
+  if (padStrip > 0 && mode === 'play' && !textbox.isOpen && !sitting && !warp && !anyGameOpen()) {
+    const roof = safeInsets().top + PAD_AIR;
+    const [, py] = player.renderPos();
+    let feet = py + TILE;
+    const lead = autoGoal?.npc ?? villagersHere().find((v) => v.def.id === taskLead());
+    if (lead && lead.fade > 0.02) {
+      const [lx, ly] = lead.actor.renderPos();
+      const [sx, sy] = worldToScreen(lx + TILE / 2, ly + TILE);
+      const W = window.innerWidth;
+      if (sx > -W / 2 && sx < W * 1.5 && sy > roof && sy < window.innerHeight + TILE * viewScale()) feet = Math.max(feet, ly + TILE);
+    }
+    const lift = wordsLiftTarget(py - FIGURE_HAT, feet, screenToWorld(0, roof)[1], screenToWorld(0, padStrip)[1], 0, 0);
+    target = Math.max(0, lift);
+  }
+  padLift += (target - padLift) * (1 - Math.exp(-dt * 5));
+  if (padLift < 0.05) padLift = 0;
+  camera.y += padLift;
+}
+
+/** Upright with the pad out, the strip's top in CSS px (the ✦'s top, less air); -1 otherwise. */
+function padStripTop(): number {
+  if (vpad.hidden || vpad.classList.contains('vp-quiet') || window.innerHeight <= window.innerWidth) return -1;
+  const act = vpad.querySelector('[data-act="action"]')?.getBoundingClientRect();
+  return act && act.height > 0 ? act.top - PAD_AIR : -1;
+}
+
 function fitCameraToCrop(tx: number, ty: number) {
   const s = viewScale();
   const cropX = (VIEW_W - window.innerWidth / s) / 2;
@@ -6904,6 +6957,7 @@ function fitCameraToCrop(tx: number, ty: number) {
       transition: opacity 0.8s ease;
     }
     .vp-hint.gone { opacity: 0; }
+    .vp-hint.over-face:not(.gone) { opacity: 0.22; }
     /* A minigame panel owns the middle and its left rule runs through this
      * corner; the lesson is about walking and waits for the world. */
     #vpad.vp-game .vp-hint { opacity: 0; }
