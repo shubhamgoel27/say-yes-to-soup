@@ -240,5 +240,8 @@ export const CHAPTER: ChapterDef = {
   completion: {
     flag: 'c9.complete',
     toasts: ['✦ the ledger closes, both directions', 'the long way home is open'],
+    // The goodbye at the corner completes it; the card waits until you
+    // have boarded the colectivo.
+    closeOn: 'c9.seenoff',
   },
 };

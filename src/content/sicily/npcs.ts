@@ -1016,8 +1016,8 @@ export const SICILY_NODES: NodeMap = {
     ],
     next: 'c8.depart.horn',
   },
-  // The horn closes the chapter; the card follows the best scene, and the
-  // gangway is one more word with Patanè, so the card never races the ship.
+  // The horn completes the chapter; the gangway is one more word with
+  // Patanè, and the card waits for the rail (closeOn, c8.sail).
   'c8.depart.horn': {
     lines: [
       { text: 'The ship’s horn lands on all of them at once, one long note that ends every argument on the coast mid-sentence.' },
@@ -1030,7 +1030,7 @@ export const SICILY_NODES: NodeMap = {
       { text: 'From the rail you see Alfio shout something, both hands cupped. The horn takes every word.' },
       { text: 'The faraglioni slide past. Behind you, very small, the town is arguing again.' },
     ],
-    effects: ['travel:oaxaca'],
+    effects: ['set:c8.seenoff', 'travel:oaxaca'],
   },
 
   // ---------------- post office ----------------

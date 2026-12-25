@@ -5,7 +5,7 @@ import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from '../
 import { GameState } from '../src/engine/state';
 import { Textbox } from '../src/ui/textbox';
 import { ArmedCards } from '../src/engine/armed';
-import { EXAMINES, GAMES, NODES, REGION_MAPS, TASKS } from '../src/content/world';
+import { COMPLETIONS, EXAMINES, GAMES, NODES, REGION_MAPS, TASKS } from '../src/content/world';
 import { ARMED_TASKS, asideFlag } from '../src/content/guide';
 import { BLOCKING, SEATS } from '../src/content/staging';
 import { PRANZO_DRESSINGS } from '../src/content/sicily/staging';
@@ -145,3 +145,23 @@ describe('a game set aside always has somewhere to come back to', () => {
   });
 });
 
+describe('the chapter card waits for the last goodbye', () => {
+  const setters = (flag: string) => Object.entries(NODES).filter(([, n]) => (n.effects ?? []).includes(`set:${flag}`)).map(([id]) => id);
+  const onward = (id: string) => [NODES[id]?.next, ...(NODES[id]?.choices ?? []).map((c) => c.goto)].filter((x): x is string => !!x);
+
+  // Sicily's card unfolded at the horn, before "Up the gangway" and Alfio at
+  // the rail; Oaxaca's at the corner, before "Board. The long way home."
+  for (const [flag, before, from] of [
+    ['c8.complete', 'c8.depart.horn', 'c8.patane.gangway'],
+    ['c9.complete', 'c9.bye', 'c9.depart'],
+  ] as const) {
+    it(`${flag} closes on boarding, after ${before}`, () => {
+      const c = COMPLETIONS.find((x) => x.flag === flag)!;
+      assert.ok(c.closeOn, 'the close waits on its own flag');
+      const at = setters(c.closeOn);
+      assert.ok(at.length > 0 && !at.includes(before), `${c.closeOn} set by ${at}`);
+      assert.ok(at.every((id) => onward(from).includes(id)), `${at} is the boarding reached from ${from}`);
+      assert.ok(at.every((id) => (NODES[id]!.effects ?? []).some((e) => e.startsWith('travel:'))), 'and it is the journey itself');
+    });
+  }
+});

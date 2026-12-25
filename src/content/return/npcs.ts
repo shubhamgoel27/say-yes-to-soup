@@ -198,6 +198,7 @@ export const RETURN_NODES: NodeMap = {
   // ---------------- arrival: the ship docks ----------------
   'c10.arrive': {
     lines: [
+      { text: 'Weeks fold into wake and coastline. Then a grey morning, a familiar fog, a pier on old sugar-trade legs.' },
       { text: 'The ship noses in past the pier and La Caleta assembles itself out of the garúa: salt, fish scale, something frying.' },
       { text: 'The road up is the same road down, older now. So are you. Everything between here and home wants to say hello first.' },
     ],
