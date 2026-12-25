@@ -407,9 +407,11 @@ export const STORY_BOTS: Record<string, () => Bot> = {
   'c3.sing.start': () => (p) => {
     if (p.phase === 'done' || p.onWord) p.onAction();
   },
-  // The fifth kite asks only to be watched: Space once it has gone west.
+  // The fifth kite: let up once (the Space that opened it), keep the dor in
+  // hand until she is as high as it goes, then open the fingers.
   'c11.letgo.start': () => (p) => {
     if (p.phase === 'done') p.onAction();
+    else if (p.phase === 'hold') p.hold(p.ready && !p.atTop);
   },
   'c9.ofrenda.start': () => {
     // A patient hand watches each thing land (and its line be said) before

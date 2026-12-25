@@ -30,8 +30,21 @@
  * RUN.who: the name on the journal's flyleaf, or null when it was left
  * blank, set before a panel opens. A finish that writes the player's name
  * (Zuberi's slate) reads it here.
+ *
+ * RUN.ready: seconds left of the ready beat, set by readyBeat() as a panel
+ * opens. The page arrives and holds still before the game's clock starts,
+ * so a first call or a first swell never plays on the press that closed the
+ * conversation. A fresh press or touch inside it ends it and plays on.
  */
-export const RUN = { hard: false, held: false, who: null as string | null };
+export const RUN = { hard: false, held: false, who: null as string | null, ready: 0 };
+
+/** Seconds a panel holds still as it opens: about one breath. */
+export const READY_BEAT = 0.9;
+
+/** A panel just opened: hold its clock for the ready beat. */
+export function readyBeat(): void {
+  RUN.ready = READY_BEAT;
+}
 
 const faults = new Map<string, string>();
 const tips = new Map<string, string>();
@@ -108,5 +121,10 @@ export function everyStar(games: readonly { flag: string; hardHow?: string }[], 
 export function tickPanels(panels: readonly { tick?(dt: number): void }[], dt: number, paused: boolean): void {
   RUN.held = paused;
   if (paused) return;
+  if (RUN.ready > 0) {
+    // The ready beat: painted, but no clock runs yet.
+    RUN.ready = Math.max(0, RUN.ready - dt);
+    dt = 0;
+  }
   for (const p of panels) p.tick?.(dt);
 }

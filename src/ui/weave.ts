@@ -332,8 +332,8 @@ function diamond(g: CanvasRenderingContext2D, x: number, y: number, r: number, c
 }
 
 const LOOM_LEGEND = [
-  { keys: ['left', 'up', 'right', 'down'], does: 'call the sequence back, as the basket shows' },
-  { keys: ['space'], does: 'the next row' },
+  { keys: ['left', 'up', 'right', 'down'], does: 'call the sequence back, as the basket shows', touch: 'tap the balls in the order the basket showed' },
+  { keys: ['space'], does: 'the next row', touch: null },
 ] as const;
 
 export class WeavePanel {
@@ -458,7 +458,9 @@ export class WeavePanel {
     if (this.phase === 'show') {
       this.t += dt;
       const step = Math.floor(this.t / (this.hard ? HARD_SHOW_STEP : SHOW_STEP));
-      if (step < this.seq.length) {
+      if (this.t <= 0) {
+        // The ready beat holds the clock at zero: Carmen has not called yet.
+      } else if (step < this.seq.length) {
         const idx = this.seq[step] ?? 0;
         if (this.lit !== step) {
           this.lit = step;

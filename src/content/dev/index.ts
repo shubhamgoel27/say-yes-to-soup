@@ -11,6 +11,7 @@ import { LA_BAJADA_MAP } from './labajada';
 import { WatiaPanel } from '../../ui/games/andes';
 import { WeavePanel } from '../../ui/weave';
 import { handWords } from '../../ui/games/scene';
+import { keysOrTaps } from '../../ui/responsive';
 
 /** Chapter One: Ch'aska Pampa, the star plain. */
 export const CHAPTER: ChapterDef = {
@@ -45,7 +46,10 @@ export const CHAPTER: ChapterDef = {
       title: 'The watia',
       howTo: [
         'Big clods sit well at the base and smaller ones near the top, though the dome forgives any order.',
-        handWords('Arrows pick a spot; Space sets the clod where a gap waits.'),
+        keysOrTaps(
+          'Arrows pick a spot; Space sets the clod where a gap waits.',
+          'Drag a clod from the pile onto a gap in the dome; it sets where you let go.',
+        ),
         'Then feed the fire on a steady heartbeat; a flurry only smothers it.',
         'Bring the dome down on the papas, then dig them out where the steam leaks through the earth.',
       ],

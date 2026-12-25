@@ -6,7 +6,7 @@ import { BUSAN_MAP, TEAHOUSE_MAP } from './map';
 import { RECALL } from './recall';
 import { AUCTION_DRESSING, AUCTION_NODES, AUCTION_NPCS, QUAY_NPCS } from './staging';
 import { HotteokPanel } from '../../ui/games/busan';
-import { handWords } from '../../ui/games/scene';
+import { keysOrTaps } from '../../ui/responsive';
 
 /** Chapter Five: Busan, one warm lane between the hillside and the harbor. */
 export const CHAPTER: ChapterDef = {
@@ -25,7 +25,10 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'c5.hotteok.flipped',
       title: 'The hotteok griddle',
       howTo: [
-        handWords('Hold Space to lean on the press, and let go when the dough fills the chalk ring. Then Space flips it on the golden middle of the heat gauge. Three for the stall.'),
+        keysOrTaps(
+          'Hold Space to lean on the press, and let go when the dough fills the chalk ring. Then Space flips it on the golden middle of the heat gauge. Three for the stall.',
+          'Hold a finger on the dough to lean on the press, and lift it when the dough fills the chalk ring. Then tap to flip it on the golden middle of the heat gauge. Three for the stall.',
+        ),
         'Burn one and nothing is lost: Mi-ja eats the dark one herself, and the next dough drops onto the iron on its own.',
         'Press while the dough is still pale and Mi-ja holds your wrist; that disc keeps your thumbprint and never turns gold.',
       ],

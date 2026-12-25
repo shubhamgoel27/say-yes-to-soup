@@ -10,6 +10,7 @@ import { PETALS, paintOnigiri } from './plates';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold } from './attend';
 import { type PointPhase } from './point';
+import { keysOrTaps } from '../responsive';
 
 
 /** The panel chrome inherits line-height 0; give the hint real lines so long copy wraps. */
@@ -134,7 +135,7 @@ export class KingyoPanel {
     this.stock();
     this.hint = this.hard
       ? 'The uncle brings out the festival paper, thin as a rumor. The fish have heard about you. Arrows and Space, and no wasted dips.'
-      : 'The poi is paper. Arrows to drift it, Space to scoop. Gently.';
+      : keysOrTaps('The poi is paper. Arrows to drift it, Space to scoop. Gently.', 'The poi is paper. Drag it along the tub, lift your finger to scoop. Gently.');
     this.poiX = 0.5;
     this.dipT = 0;
     this.ripples = [];
@@ -1217,7 +1218,7 @@ export class DashiPanel {
           this.heat > this.pullHi
             ? 'The kombu comes out with the first big bubbles already rolling up it. "Just," Fumi says. "Next time, while they are still small, inside the pale band." The iriko simmer on.'
             : this.clouds === 0
-              ? 'The kombu comes out glossy, one breath before the boil. Fumi taps the ladle twice on the rim, which in this kitchen is applause. The iriko simmer on.'
+              ? 'The kombu comes out glossy, one breath before the boil. Fumi taps the ladle twice on the rim and says nothing about the clock. The iriko simmer on.'
               : this.clouds < 3
                 ? 'The kombu comes out glossy, one breath before the boil. "There. You found it," Fumi says. "Next time, find it once." The iriko simmer on.'
                 : 'The kombu comes out at last, tired from all the lifting, and the broth has gone cloudy. Fumi sighs through her nose. "It will still feed us. The iriko simmer on."';
@@ -1291,7 +1292,7 @@ export class DashiPanel {
             this.phase = 'done';
             this.audio.served();
             this.scene.flash('#ffd9a0', 0.35);
-            platePop(this.scene, { name: 'onigiri', dish: paintOnigiri, petals: PETALS.shionoura, onWrite: () => this.audio.pen() });
+            platePop(this.scene, { name: 'onigiri', dish: paintOnigiri, plate: false, petals: PETALS.shionoura, onWrite: () => this.audio.pen() });
             this.hint =
               'Two onigiri, pressed firm and kind, a tuck of umeboshi in each heart. Fumi wraps them while the miso blooms in the dashi. Space.';
           } else {

@@ -43,11 +43,11 @@ describe('the gesture kit', () => {
     assert.equal(quadrant(-10, 0), 'left');
   });
 
-  it('a clockwise finger speaks up, right, down, left; the other way round, the reverse', () => {
+  it('a clockwise finger turns four quarters forward; the other way round, four back', () => {
     const say = (sense: 1 | -1) => {
       const c = new CircleStir(0, 0, 10);
       c.begin(0, -40);
-      const out: string[] = [];
+      const out: number[] = [];
       for (let k = 1; k <= 32; k++) {
         const a = -Math.PI / 2 + sense * (k / 32) * Math.PI * 2;
         const d = c.move(Math.cos(a) * 40, Math.sin(a) * 40);
@@ -55,15 +55,36 @@ describe('the gesture kit', () => {
       }
       return out;
     };
-    assert.deepEqual(say(1), ['right', 'down', 'left', 'up']);
-    assert.deepEqual(say(-1), ['left', 'down', 'right', 'up']);
+    assert.deepEqual(say(1), [1, 1, 1, 1]);
+    assert.deepEqual(say(-1), [-1, -1, -1, -1]);
   });
 
   it('ignores a finger near the centre, where the angle is noise', () => {
     const c = new CircleStir(0, 0, 18);
     c.begin(0, -40);
-    assert.equal(c.move(5, 5), null);
+    assert.equal(c.move(5, 5), 0);
   });
+
+  for (const [name, start] of [['twelve', -Math.PI / 2], ['three', 0], ['six', Math.PI / 2], ['nine', Math.PI]] as const) {
+    it(`the mole takes a slow clockwise circle begun at ${name} o'clock as four good strokes`, () => {
+      const p = open('c9.mole.start');
+      wait(p, 1);
+      const R = 70;
+      const cx = 300; // the pot, as oaxaca.ts paints it
+      const cy = 184;
+      const hurt = p.sloshes + p.hurries;
+      const steps0 = p.rounds * 4 + p.step;
+      at(p, cx + Math.cos(start) * R, cy + Math.sin(start) * R, 'down');
+      for (let k = 1; k <= 64; k++) {
+        const a = start + (k / 64) * Math.PI * 2;
+        at(p, cx + Math.cos(a) * R, cy + Math.sin(a) * R, 'move');
+        wait(p, 0.06);
+      }
+      at(p, cx + Math.cos(start) * R, cy + Math.sin(start) * R, 'up');
+      assert.equal(p.sloshes + p.hurries, hurt, 'no wrong-way strokes and no sloshes');
+      assert.equal(p.rounds * 4 + p.step - steps0, 4, 'one whole circle is four strokes');
+    });
+  }
 
   it('counts strokes along an axis, and a reversal starts afresh', () => {
     const s = new AxisStrokes(20);
@@ -272,8 +293,20 @@ describe('a drag on the art is the game\'s, not the page\'s', () => {
   });
 });
 
+describe('the fifth kite is held by a finger on the sky', () => {
+  it('a finger down anywhere grips the dor and she climbs; lifted at the top, she is let go', () => {
+    const p = open('c11.letgo.start');
+    assert.equal(at(p, 20, 20, 'down'), true);
+    for (let i = 0; i < 60 * 3.2; i++) p.tick(1 / 60);
+    assert.equal(p.atTop, true, 'held for the climb, she is as high as the dor goes');
+    at(p, 20, 20, 'up');
+    p.tick(1 / 60);
+    assert.equal(p.phase, 'release');
+  });
+});
+
 describe('one-button games take a tap anywhere on glass', () => {
-  for (const flag of ['c3.sing.start', 'c11.letgo.start']) {
+  for (const flag of ['c3.sing.start']) {
     it(`${flag}: a touch on the far corner of the scene is Space`, () => {
       const p = open(flag);
       let pressed = 0;
@@ -287,4 +320,12 @@ describe('one-button games take a tap anywhere on glass', () => {
       assert.equal(pressed, 1, 'once, on the touch');
     });
   }
+});
+
+describe('a phone lying down fits the whole panel, caption included', () => {
+  it('the caption reports its height, and the landscape art is capped by it', () => {
+    const html = readFileSync('index.html', 'utf8');
+    assert.match(html, /max-height: calc\(100dvh - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\) - 40px - var\(--hint-h, 2\.6em\)\)/);
+    assert.match(readFileSync('src/ui/games/scene.ts', 'utf8'), /setProperty\('--hint-h', `\$\{hintEl\.offsetHeight\}px`\)/);
+  });
 });

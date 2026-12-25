@@ -690,7 +690,7 @@ export const SICILY_NODES: NodeMap = {
   'c8.scopa.done': {
     lines: [
       { text: 'The last card goes down, and SCOPA comes out of you anyway, at the correct volume, which is too loud.' },
-      { who: 'The Elders', text: 'Ha! The chair chose well. You lose the next hundred games, of course, but this one is yours forever.' },
+      { who: 'The Elders', text: 'Ha! The chair chose well. You will lose the next hundred games, of course. Tonight you shouted like you belong here.' },
     ],
     effects: ['clear:c8.scopa.start', 'set:c8.scopa.won', 'journal:people.elders'],
   },

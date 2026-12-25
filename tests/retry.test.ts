@@ -109,7 +109,7 @@ describe('the dawn kitchen prices an early pull', () => {
     run(careful, (q) => q.heat >= q.pullLo + 1, 20);
     careful.onAction();
     assert.equal(careful.phase, 'skim');
-    assert.match(careful.hint, /applause/);
+    assert.match(careful.hint, /taps the ladle twice/);
 
     const eager = panel('c4.cook.start');
     toPull(eager);
@@ -124,7 +124,7 @@ describe('the dawn kitchen prices an early pull', () => {
       if (f++ % 6 === 0) q.onAction();
     });
     assert.equal(eager.phase, 'skim', `a mashing hand never got the kombu out (${t.toFixed(1)}s)`);
-    assert.doesNotMatch(eager.hint, /applause/, 'mashing earns the careful applause');
+    assert.doesNotMatch(eager.hint, /taps the ladle twice/, 'mashing earns the careful applause');
     assert.match(eager.hint, /cloudy/);
   });
 

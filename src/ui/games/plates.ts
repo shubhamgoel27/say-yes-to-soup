@@ -111,52 +111,131 @@ export function paintAdobo(g: G) {
   }
 }
 
-/** Mi-ja's ssiat hotteok: a stack of five, seeds peeking from the folds. */
-export function paintHotteok(g: G) {
-  for (let i = 0; i < 5; i++) {
-    const y = 6 - i * 7;
-    const x = (i % 2 ? 3 : -2) + i * 0.5;
-    oval(g, x, y + 2, 46, 13, '#9a5a22');
-    oval(g, x, y, 46, 13, '#c98234');
-    oval(g, x - 2, y - 2, 36, 9, '#dea04a');
-    oval(g, x - 6, y - 3, 14, 4, 'rgba(255,236,190,0.5)');
-  }
-  // The top one, split a little, the syrup and seeds showing.
-  oval(g, 6, -26, 16, 4, '#7a3f14');
-  oval(g, 6, -27, 12, 2.6, '#a8571c');
-  const r = new Rng(3);
-  for (let i = 0; i < 7; i++) oval(g, -4 + r.next() * 20, -28 + r.next() * 4, 1.8, 1.1, i % 2 ? '#f0e0b0' : '#5b4a2a', r.next() * 3);
-  // A paper cup's worth of syrup glistening down the side.
-  g.strokeStyle = 'rgba(150,70,20,0.8)';
-  g.lineWidth = 2.4;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(40, -20);
-  g.quadraticCurveTo(44, -10, 41, 0);
-  g.stroke();
+/**
+ * Mi-ja's ssiat hotteok as the stall sells them: folded in half in a paper
+ * cup, as many as came off the iron golden enough to go out, and the top
+ * one bitten where she tasted it, the syrup and seeds showing.
+ */
+export function paintHotteok(n: number): (g: G) => void {
+  return (g) => {
+    const k = Math.max(1, Math.min(5, n));
+    // The folded halves stand up out of the cup, fanned, back ones first.
+    for (let i = 0; i < k; i++) {
+      const a = (i - (k - 1) / 2) * 0.24;
+      g.save();
+      g.translate((i - (k - 1) / 2) * 13, -6);
+      g.rotate(a);
+      g.fillStyle = '#9a5a22';
+      g.beginPath();
+      g.ellipse(0, 0, 25, 32, 0, Math.PI, 0);
+      g.fill();
+      g.fillStyle = '#c98234';
+      g.beginPath();
+      g.ellipse(0, 1, 22, 29, 0, Math.PI, 0);
+      g.fill();
+      oval(g, -7, -16, 7, 3.5, 'rgba(255,236,190,0.45)', -0.5);
+      if (i === k - 1) {
+        // Mi-ja's bite out of the top edge, and what it let out.
+        for (const [bx, by] of [[6, -27], [13, -24], [18, -19]] as const) dot(g, bx, by, 5.2, '#f3ead6');
+        oval(g, 11, -20, 7, 3, '#7a3f14', 0.5);
+        const r = new Rng(3);
+        for (let j = 0; j < 5; j++) oval(g, 6 + r.next() * 10, -23 + r.next() * 5, 1.6, 1, j % 2 ? '#f0e0b0' : '#5b4a2a', r.next() * 3);
+      }
+      g.restore();
+    }
+    // The paper cup, a street stall's red band round it.
+    softShadow(g, 0, 40, 40, 8, 0.4);
+    g.fillStyle = '#f6f0e2';
+    g.beginPath();
+    g.moveTo(-38, -10);
+    g.lineTo(38, -10);
+    g.lineTo(29, 40);
+    g.lineTo(-29, 40);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#d9cfba';
+    g.beginPath();
+    g.moveTo(14, -10);
+    g.lineTo(38, -10);
+    g.lineTo(29, 40);
+    g.lineTo(10, 40);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#c0392b';
+    g.beginPath();
+    g.moveTo(-36, 2);
+    g.lineTo(36, 2);
+    g.lineTo(34.4, 11);
+    g.lineTo(-34.4, 11);
+    g.closePath();
+    g.fill();
+    oval(g, 0, -10, 38, 5, '#fbf8ef');
+    // A paper cup's worth of syrup down the side.
+    g.strokeStyle = 'rgba(150,70,20,0.8)';
+    g.lineWidth = 2.4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-30, -8);
+    g.quadraticCurveTo(-33, 2, -31, 12);
+    g.stroke();
+  };
 }
 
-/** Fumi's breakfast: two onigiri in their nori, and the miso in the dashi. */
+/**
+ * Fumi's breakfast, made to travel: the miso in the dashi behind, two
+ * onigiri on a bamboo leaf in front, one already wrapped in her cloth for
+ * the road, as she wraps them while the miso blooms.
+ */
 export function paintOnigiri(g: G) {
   // The miso bowl behind.
   const surf = bowl(g, 58, '#5a2c22', '#6e362a', '#c68c4c');
   oval(g, 0, surf, 20, 4, '#b67a3e');
   dot(g, -6, surf - 1, 2, '#6b8e4e');
   dot(g, 5, surf, 1.8, '#6b8e4e');
-  // ...then the two onigiri in front, a tuck of umeboshi in each heart.
-  for (const [x, y] of [[-34, 16], [30, 18]] as const) {
-    g.fillStyle = '#fbf8ef';
+  // The leaf, its midrib catching the light.
+  softShadow(g, 0, 34, 74, 9, 0.35);
+  oval(g, 0, 28, 76, 13, '#4f7a3a', -0.04);
+  oval(g, 0, 26, 70, 10, '#6a9a4a', -0.04);
+  g.strokeStyle = 'rgba(220,240,190,0.6)';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(-70, 29);
+  g.lineTo(70, 23);
+  g.stroke();
+  // The open one, a tuck of umeboshi in its heart.
+  const x = -30;
+  const y = 16;
+  g.fillStyle = '#fbf8ef';
+  g.beginPath();
+  g.moveTo(x, y - 26);
+  g.quadraticCurveTo(x + 24, y + 6, x + 18, y + 12);
+  g.lineTo(x - 18, y + 12);
+  g.quadraticCurveTo(x - 24, y + 6, x, y - 26);
+  g.fill();
+  rr(g, x - 13, y - 2, 26, 15, 2, '#1f2a22');
+  rr(g, x - 13, y - 2, 26, 3, 1, '#34443a');
+  dot(g, x, y - 10, 3.4, '#c0344a');
+  gloss(g, x - 4, y - 10, 10, 10, 0.6);
+  // The wrapped one: indigo cloth, its two corners tied on top.
+  const wx = 32;
+  const wy = 14;
+  g.fillStyle = '#2f4a72';
+  g.beginPath();
+  g.moveTo(wx - 22, wy + 12);
+  g.quadraticCurveTo(wx - 26, wy - 12, wx, wy - 18);
+  g.quadraticCurveTo(wx + 26, wy - 12, wx + 22, wy + 12);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(236,230,214,0.55)';
+  g.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
     g.beginPath();
-    g.moveTo(x, y - 26);
-    g.quadraticCurveTo(x + 24, y + 6, x + 18, y + 12);
-    g.lineTo(x - 18, y + 12);
-    g.quadraticCurveTo(x - 24, y + 6, x, y - 26);
-    g.fill();
-    rr(g, x - 13, y - 2, 26, 15, 2, '#1f2a22');
-    rr(g, x - 13, y - 2, 26, 3, 1, '#34443a');
-    dot(g, x, y - 10, 3.4, '#c0344a');
-    gloss(g, x - 4, y - 10, 10, 10, 0.6);
+    g.arc(wx - 10 + i * 7, wy + 2, 2.4, 0, Math.PI * 2);
+    g.stroke();
   }
+  oval(g, wx - 6, wy - 22, 7, 4, '#3b5a86', -0.6);
+  oval(g, wx + 6, wy - 22, 7, 4, '#3b5a86', 0.6);
+  dot(g, wx, wy - 18, 3.4, '#26405f');
 }
 
 /** The urojo: yellow and sour, bhajia, potato, a mishkaki skewer, a chili's opinion. */

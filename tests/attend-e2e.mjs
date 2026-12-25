@@ -129,7 +129,7 @@ if (want('r1', 'ceviche')) {
     }
   });
   check(!!held, 'ceviche: an early pull and Petro takes the bowl back');
-  check(/diploma/.test(careful.last) && /Edible/.test(mashed.last), 'ceviche: care earns the diploma, mashing earns "Edible"');
+  check(/taps the board twice/.test(careful.last) && /Edible/.test(mashed.last), 'ceviche: care earns Petro\'s two taps of the knife, mashing earns "Edible"');
   await page.screenshot({ path: `${SHOTS}ceviche-done.png` });
 }
 
@@ -345,8 +345,8 @@ if (want('r2', 'dashi')) {
   const careful = await dashi(false);
   const mashed = await dashi(true);
   check(Number.isFinite(careful.ms) && Number.isFinite(mashed.ms), `dashi: both mornings finish (careful ${(careful.ms / 1000).toFixed(1)}s, mashed ${(mashed.ms / 1000).toFixed(1)}s)`);
-  check(/applause/.test(careful.pulled?.hint ?? ''), 'dashi: the careful pull is applauded');
-  check(!/applause/.test(mashed.pulled?.hint ?? '') && (mashed.pulled?.clouds ?? 0) >= 3, `dashi: a mashed pull clouds the broth (${mashed.pulled?.clouds} clouds)`);
+  check(/taps the ladle twice/.test(careful.pulled?.hint ?? ''), 'dashi: the careful pull is applauded');
+  check(!/taps the ladle twice/.test(mashed.pulled?.hint ?? '') && (mashed.pulled?.clouds ?? 0) >= 3, `dashi: a mashed pull clouds the broth (${mashed.pulled?.clouds} clouds)`);
   const xs = (careful.pulled?.foam ?? []).map((f) => f.x).sort((a, b) => a - b);
   check(xs.length === 3 && xs[1] - xs[0] >= 0.15 && xs[2] - xs[1] >= 0.15, `dashi: the three foams spread across the pot (${xs.map((x) => x.toFixed(2))})`);
 }

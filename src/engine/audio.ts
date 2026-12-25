@@ -51,13 +51,35 @@ export type MusicStyle = {
   bellEvery?: number;
   /** Shimmer rendered as a plucked string; detune in cents doubles a course. */
   pluckShim?: { bright: number; decay: number; detune?: number };
+  /** How this coast says "served"; see Cadence. The hush styles borrow the andes'. */
+  cadence?: Cadence;
 };
+
+/**
+ * A minigame's finish in a region's own phrasing: a short figure, then the
+ * landing note (the home note or its fifth, never the fourth) sung by the
+ * region's instrument, with two plucked notes of the home chord under it.
+ * Absolute pitches, so no two coasts can end on the same notes by accident;
+ * tests/cadence.test.ts holds them apart.
+ */
+export type Cadence = {
+  /** The figure, as [Hz, sixteenths]; one sixteenth is CADENCE_STEP seconds. */
+  fig: [f: number, n: number][];
+  /** The note the instrument holds at the end: the home note or its fifth. */
+  land: number;
+  /** Two plucked tones of the home chord, struck with the landing. */
+  under: [number, number];
+};
+
+/** Seconds per sixteenth of a cadence figure: brisk, whatever the band's tempo. */
+export const CADENCE_STEP = 0.1;
 
 const N = {
   A2: 110, B2: 123.47, C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61,
   Fs3: 185, G3: 196, A3: 220, Bb3: 233.08, B3: 246.94, C4: 261.63, Cs4: 277.18,
   D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392,
   A4: 440, Bb4: 466.16, B4: 493.88, C5: 523.25, Cs5: 554.37, D5: 587.33, E5: 659.25, G5: 783.99,
+  A5: 880,
 };
 
 /** The band's passport. Keys are regions, assigned per map in main. */
@@ -70,6 +92,8 @@ const MUSIC: Record<string, MusicStyle> = {
     shimmer: 'triangle', drum: 'bombo', swing: 0, density: 1,
     voice: 'quena', phraseGap: [22, 34],
     pluckShim: { bright: 3400, decay: 0.5, detune: 10 },
+    // Served: the huayno's phrase end, short-short-long and down the hill to home.
+    cadence: { fig: [[N.E5, 1], [N.E5, 1], [N.D5, 2], [N.C5, 1], [N.G4, 1]], land: N.A4, under: [N.A3, N.E4] },
     motifs: [
       [[4, 1], [5, 1], [4, 2], [3, 1], [2, 1], [0, 3]],
       [[6, 1], [5, 1], [6, 1], [5, 2], [4, 1], [3, 1], [2, 3]],
@@ -85,6 +109,8 @@ const MUSIC: Record<string, MusicStyle> = {
     shimmer: 'triangle', drum: 'marinera', swing: 0.18, density: 0.9,
     voice: 'guitar', phraseGap: [22, 34],
     pluckShim: { bright: 2600, decay: 0.9 },
+    // Served: the marinera's short-long climb, landing up on the fifth like a raised handkerchief.
+    cadence: { fig: [[N.A3, 1], [N.C4, 2], [N.D4, 1], [N.G4, 2], [N.A4, 1]], land: N.E5, under: [N.A4, N.A5] },
     motifs: [
       [[4, 1], [5, 1], [6, 1], [5, 1], [4, 1], [2, 3]],
       [[2, 1], [3, 1], [4, 1], [3, 1], [1, 1], [0, 3]],
@@ -99,6 +125,8 @@ const MUSIC: Record<string, MusicStyle> = {
     shimmer: 'sine', drum: 'creak', swing: 0, density: 0.4,
     voice: 'breath', phraseGap: [28, 42],
     pad: { vol: 0.028, type: 'triangle', lp: 700 }, bellEvery: 90,
+    // Served: two long breaths and an open fifth that leaves the sea still going.
+    cadence: { fig: [[N.A3, 2], [N.D4, 2], [N.G4, 3]], land: N.E4, under: [N.A3, N.A2] },
     motifs: [
       [[3, 4], [4, 4], [2, 6]],
       [[5, 4], [4, 3], [3, 5]],
@@ -113,6 +141,8 @@ const MUSIC: Record<string, MusicStyle> = {
     shimmer: 'triangle', drum: 'taiko', swing: 0, density: 0.55,
     voice: 'koto', phraseGap: [24, 36],
     pluckShim: { bright: 3000, decay: 0.8 },
+    // Served: the koto falls through the in-between notes and settles low on home.
+    cadence: { fig: [[N.D5, 1], [N.B4, 1], [N.G4, 2], [N.E4, 2]], land: N.D4, under: [N.A4, N.D5] },
     motifs: [
       [[1, 1], [2, 2], [4, 1], [3, 3], [2, 1], [1, 3]],
       [[4, 1], [5, 2], [4, 1], [3, 1], [2, 4]],
@@ -127,6 +157,8 @@ const MUSIC: Record<string, MusicStyle> = {
     shimmer: 'triangle', drum: 'janggu', swing: 0.22, density: 0.8,
     voice: 'gayageum', phraseGap: [24, 36],
     pluckShim: { bright: 2200, decay: 1.2 },
+    // Served: gayageum graces rising into the fifth, the vibrato arriving late.
+    cadence: { fig: [[N.E4, 1], [N.G4, 1], [N.A4, 1], [N.D5, 2]], land: N.B4, under: [N.E4, N.E5] },
     motifs: [
       [[2, 1], [3, 1], [5, 2], [4, 1], [3, 1], [2, 3]],
       [[0, 1], [1, 1], [2, 2], [4, 2], [3, 4]],
@@ -140,6 +172,8 @@ const MUSIC: Record<string, MusicStyle> = {
     chords: [[N.D3 * 2, N.F3 * 2, N.A3], [N.Bb3, N.D4, N.F4], [N.C4, N.F4, N.A4], [N.A3, N.D4, N.F4]],
     shimmer: 'triangle', drum: 'chenda', swing: 0.3, density: 0.75,
     voice: 'venu', phraseGap: [22, 34],
+    // Served: the boat-song call, paired shorts leaning in, the venu up on the fifth.
+    cadence: { fig: [[N.F4, 1], [N.F4, 1], [N.Bb4, 1], [N.C5, 2], [N.Bb4, 1]], land: N.A4, under: [N.D4, N.A3] },
     motifs: [
       [[3, 1], [4, 1], [3, 1], [2, 1], [1, 1], [0, 3]],
       [[0, 1], [1, 1], [2, 1], [3, 2], [2, 1], [0, 3]],
@@ -155,6 +189,8 @@ const MUSIC: Record<string, MusicStyle> = {
     shimmer: 'sawtooth', drum: 'ngoma', swing: 0.12, density: 0.6,
     voice: 'oud', phraseGap: [24, 36],
     pluckShim: { bright: 1500, decay: 1.6 },
+    // Served: a taqsim run down the Hijaz, Eb and F# said out loud, home on the low D.
+    cadence: { fig: [[N.C5, 1], [N.Bb4, 1], [N.A4, 1], [N.Fs4, 2], [N.Eb4, 1]], land: N.D4, under: [N.A3, N.D3] },
     motifs: [
       [[7, 1], [6, 1], [5, 1], [4, 2], [2, 1], [1, 1], [0, 4]],
       [[4, 1], [5, 1], [4, 1], [2, 2], [1, 1], [0, 4]],
@@ -171,6 +207,8 @@ const MUSIC: Record<string, MusicStyle> = {
     voice: 'mandolin', phraseGap: [24, 36],
     pluckShim: { bright: 3200, decay: 0.4 },
     drone: { freqs: [N.C3, N.G3], vol: 0.02, type: 'sawtooth', lp: 850, duskOnly: true },
+    // Served: the tarantella's walk, the mandolin trembling up onto the fifth.
+    cadence: { fig: [[N.C4, 1], [N.E4, 1], [N.F4, 1], [N.A4, 2], [N.F4, 1]], land: N.G4, under: [N.C4, N.C5] },
     motifs: [
       [[4, 3], [5, 1], [4, 1], [3, 1], [2, 2], [1, 1], [0, 3]],
       [[2, 3], [3, 1], [4, 3], [3, 1], [2, 1], [1, 1], [0, 2]],
@@ -184,6 +222,8 @@ const MUSIC: Record<string, MusicStyle> = {
     chords: [[N.G3, N.B3, N.D4], [N.C4, N.E4, N.G4], [N.D4, N.Fs4, N.A4], [N.E3 * 2, N.G4, N.B4]],
     shimmer: 'sine', drum: 'marimba', swing: 0.26, density: 0.85,
     voice: 'marimba', phraseGap: [22, 32],
+    // Served: two mallets in thirds stepping up to home, the son's last bar.
+    cadence: { fig: [[N.B3, 1], [N.C4, 1], [N.D4, 1], [N.E4, 2]], land: N.G4, under: [N.G3, N.D4] },
     motifs: [
       [[4, 1], [5, 1], [6, 2], [5, 1], [4, 1], [3, 2]],
       [[6, 1], [7, 1], [6, 1], [5, 1], [4, 2], [3, 2]],
@@ -200,6 +240,8 @@ const MUSIC: Record<string, MusicStyle> = {
     shimmer: 'sawtooth', drum: 'tabla', swing: 0.14, density: 0.8,
     voice: 'bansuri', phraseGap: [20, 32],
     drone: { freqs: [N.D3, N.A3], vol: 0.026, type: 'sawtooth', lp: 750 },
+    // Served: Pa, Dha, Ni, and the meend home to Sa above the drone.
+    cadence: { fig: [[N.A4, 2], [N.B4, 1], [N.Cs5, 2]], land: N.D5, under: [N.D4, N.A3] },
     motifs: [
       // Aroha: Sa Re ma Pa Ni Sa', the kite climbing while the light lasts.
       [[0, 1], [1, 1], [3, 2], [4, 2], [7, 1], [8, 4]],
@@ -237,6 +279,20 @@ const MUSIC: Record<string, MusicStyle> = {
     ],
   },
 };
+
+/** A style's cadence; the hush styles (hearth, velación) borrow the andes'. */
+function cadenceOf(style: MusicStyle): Cadence {
+  return style.cadence ?? (MUSIC['andes']?.cadence as Cadence);
+}
+
+/** Every region's cadence, for the tests that keep the coasts apart. */
+export function regionCadences(): Record<string, { cadence: Cadence; home: number; voice: MusicStyle['voice'] }> {
+  const out: Record<string, { cadence: Cadence; home: number; voice: MusicStyle['voice'] }> = {};
+  for (const [k, st] of Object.entries(MUSIC)) {
+    if (st.cadence) out[k] = { cadence: st.cadence, home: st.scale[0] ?? 220, voice: st.voice };
+  }
+  return out;
+}
 
 /**
  * How a language sounds before you can read it: the typewriter babble's pitch
@@ -991,17 +1047,52 @@ export class AudioBus {
   }
 
   /**
-   * The stinger, landing: its four rising notes, and on the last one the
-   * home note and its fifth an octave up struck together, so the finish
-   * arrives as a chord rather than one more note than the game played.
+   * The finish in the region's own voice: its cadence figure plucked and
+   * sung at once, then the instrument holds the landing (the home note or
+   * its fifth) over two plucked tones of the home chord. It used to be the
+   * same triangle stinger everywhere, so the Andes and the coast ended
+   * note for note alike, and four coasts landed on a fourth. The voice rides
+   * the sfx bus here, so a ducked band cannot swallow the finish.
    */
   private cadence(when: number) {
-    const sc = this.style.scale;
-    this.stinger(when, 0.15);
-    const land = when + 0.39;
-    this.pluck((sc[0] ?? 220) * 2, land, 0.13, 1.1);
-    this.pluck((sc[Math.min(3, sc.length - 1)] ?? 330) * 2, land + 0.012, 0.11, 1.0);
-    this.pluck(sc[0] ?? 220, land + 0.02, 0.12, 1.2);
+    if (!this.ctx) return;
+    const c = cadenceOf(this.style);
+    let at = when;
+    const sung: { f: number; d: number; deg: number }[] = [];
+    for (const [f, n] of c.fig) {
+      this.pluck(f, at, 0.15, 0.5);
+      sung.push({ f, d: n * CADENCE_STEP, deg: this.degOf(f) });
+      at += n * CADENCE_STEP;
+    }
+    sung.push({ f: c.land, d: 1.1, deg: this.degOf(c.land) });
+    // A flute holds its note and a string lets it fall away, so the strings
+    // sing louder to land as loud: the ten finishes measure within a few dB.
+    const voice = this.style.voice;
+    const held = voice === 'quena' || voice === 'venu' || voice === 'bansuri' || voice === 'breath' || voice === 'hum';
+    this.sungOn = this.sfxGain;
+    try {
+      this.sing(voice, sung, this.ctx.currentTime + when, held ? 0.1 : voice === 'marimba' ? 0.13 : 0.27, c.fig.length);
+    } finally {
+      this.sungOn = null;
+    }
+    this.pluck(c.land, at, 0.16, 1.1);
+    this.pluck(c.under[0], at + 0.012, 0.13, 1.0);
+    this.pluck(c.under[1], at + 0.02, 0.14, 1.2);
+  }
+
+  /** The scale degree nearest a pitch, octaves counted, for voices that harmonize by degree. */
+  private degOf(f: number): number {
+    let best = 0;
+    for (let d = -8; d <= 24; d++) {
+      if (Math.abs(Math.log2(this.degFreq(d) / f)) < Math.abs(Math.log2(this.degFreq(best) / f))) best = d;
+    }
+    return best;
+  }
+
+  /** Where a sung note goes: the band's bus, unless a finish has borrowed the voice. */
+  private sungOn: GainNode | null = null;
+  private voiceOut(): GainNode {
+    return (this.sungOn ?? this.musicGain) as GainNode;
   }
 
   /**
@@ -1408,7 +1499,7 @@ export class AudioBus {
     }
     const g = ctx.createGain();
     g.gain.value = o.vol ?? 0.08;
-    src.connect(g).connect(this.musicGain);
+    src.connect(g).connect(this.voiceOut());
     src.start(when);
     this.stats.plucks++;
   }
@@ -1479,7 +1570,7 @@ export class AudioBus {
     noise.connect(bp);
     bp.connect(ng);
     ng.connect(g);
-    g.connect(this.musicGain);
+    g.connect(this.voiceOut());
     osc.start(when);
     noise.start(when, Math.random() * 2);
     lfo.start(when);
@@ -1664,7 +1755,7 @@ export class AudioBus {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(vol * 0.5, when);
     g.gain.exponentialRampToValueAtTime(0.0001, when + 0.03);
-    src.connect(bp).connect(g).connect(this.musicGain);
+    src.connect(bp).connect(g).connect(this.voiceOut());
     src.start(when, Math.random() * 2.5, 0.05);
   }
 
@@ -1704,7 +1795,7 @@ export class AudioBus {
     lg.gain.linearRampToValueAtTime(first.f * 0.007, when + 1.5);
     lfo.connect(lg);
     lg.connect(osc.frequency);
-    g.connect(this.musicGain);
+    g.connect(this.voiceOut());
     osc.start(when);
     lfo.start(when);
     osc.stop(t + 1);
@@ -1897,7 +1988,7 @@ export class AudioBus {
     g.gain.setValueAtTime(0.0001, when);
     g.gain.exponentialRampToValueAtTime(vol, when + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-    osc.connect(g).connect(this.musicGain);
+    osc.connect(g).connect(this.voiceOut());
     osc.start(when);
     osc.stop(when + dur + 0.05);
   }

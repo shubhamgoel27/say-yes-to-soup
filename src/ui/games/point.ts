@@ -59,14 +59,18 @@ export function quadrant(dx: number, dy: number): Dir {
 }
 
 /**
- * A finger drawing circles around a centre, spoken as the four strokes a
- * stir game reads. Each time the finger crosses into a new quarter of the
- * pot, that quarter's direction is one stroke; a finger going the wrong way
- * round speaks the strokes in the wrong order, and the game says so in its
- * own words. Too close to the centre the angle is noise, so it is ignored.
+ * A finger drawing circles around a centre, counted as turning: every
+ * quarter turn clockwise is one stroke forward (+1), every quarter turn the
+ * other way one stroke back (-1). It used to name the quarter the finger
+ * entered, so a clean clockwise circle that set out from twelve o'clock
+ * opened with "right" while the pot wanted "up", and was told it went the
+ * wrong way round. Only turning counts now, from wherever the finger lands.
+ * Too close to the centre the angle is noise: it is ignored, and the turn
+ * picks up again from where the finger comes back out.
  */
 export class CircleStir {
-  private last: Dir | null = null;
+  private last: number | null = null;
+  private turned = 0;
 
   constructor(
     private cx: number,
@@ -74,18 +78,36 @@ export class CircleStir {
     private minR = 18,
   ) {}
 
-  /** A new touch: the quarter it lands in is where the spoon is, not a stroke. */
+  /** A new touch: where it lands is where the spoon is, not a stroke. */
   begin(x: number, y: number): void {
-    this.last = this.far(x, y) ? quadrant(x - this.cx, y - this.cy) : null;
+    this.last = this.far(x, y) ? Math.atan2(y - this.cy, x - this.cx) : null;
+    this.turned = 0;
   }
 
-  /** The stroke this point makes, if it crossed into a new quarter. */
-  move(x: number, y: number): Dir | null {
-    if (!this.far(x, y)) return null;
-    const q = quadrant(x - this.cx, y - this.cy);
-    if (q === this.last) return null;
-    this.last = q;
-    return q;
+  /** +1 for a quarter turn clockwise (screen axes), -1 for one the other way, else 0. */
+  move(x: number, y: number): number {
+    if (!this.far(x, y)) {
+      this.last = null;
+      return 0;
+    }
+    const a = Math.atan2(y - this.cy, x - this.cx);
+    if (this.last !== null) {
+      let d = a - this.last;
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      this.turned += d;
+    }
+    this.last = a;
+    const q = Math.PI / 2 - 1e-9; // a whole circle is four, rounding and all
+    if (this.turned >= q) {
+      this.turned -= Math.PI / 2;
+      return 1;
+    }
+    if (this.turned <= -q) {
+      this.turned += Math.PI / 2;
+      return -1;
+    }
+    return 0;
   }
 
   private far(x: number, y: number): boolean {

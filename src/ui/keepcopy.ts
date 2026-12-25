@@ -33,6 +33,7 @@ const TITLES: Record<string, string> = {
   kingyo: 'One goldfish, bagged with ceremony',
   patang: 'Our patang, over the domes',
   watia: 'Justina’s watia, opened',
+  'fifth-kite': 'The fifth kite, gone west',
 };
 
 export type Print = { chapter: string; key: string; id: string; flag: string };

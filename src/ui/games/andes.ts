@@ -4,6 +4,7 @@ import { surface, rect, rr, oval, dot, vgrad, shade, glowSpot, softShadow, Rng, 
 import { Scene, mountScene, easeInCubic, easeOutCubic, wobble, calm } from './scene';
 import { RUN, coach, freshRun } from './run';
 import { type PointPhase, nearestWithin } from './point';
+import { keysOrTaps } from '../responsive';
 import { offerKeep } from '../keepcopy';
 
 /**
@@ -554,7 +555,10 @@ export class WatiaPanel {
     this.blindDigs = 0;
     this.hint = this.hard
       ? 'Tonight the dome keeps its order: footings, then shoulders, then the crown.'
-      : 'Five clods on the pile, big to small. Up and down choose one, left and right choose a gap, Space sets it. Big ones at the bottom.';
+      : keysOrTaps(
+          'Five clods on the pile, big to small. Up and down choose one, left and right choose a gap, Space sets it. Big ones at the bottom.',
+          'Five clods on the pile, big to small. Drag one from the pile onto a gap in the dome. Big ones at the bottom.',
+        );
     this.root.hidden = false;
     this.scene.restart();
     const ui = mountScene(this.root, 'The Watia', this.scene, this.hard ? WATIA_LEGEND_HARD : WATIA_LEGEND);
@@ -732,8 +736,14 @@ export class WatiaPanel {
           this.hint = this.hard
             ? 'Feed the fire on a true heartbeat: not a flurry, not a lull, before the fuel spends.'
             : this.trueStack
-              ? 'Big at the bottom, small on top, and the dome sits like it grew there. Now the fire: Space with the flame, steady as a heartbeat.'
-              : 'A dome! Crooked, and standing anyway. Now the fire: Space with the flame, steady as a heartbeat.';
+              ? keysOrTaps(
+                  'Big at the bottom, small on top, and the dome sits like it grew there. Now the fire: Space with the flame, steady as a heartbeat.',
+                  'Big at the bottom, small on top, and the dome sits like it grew there. Now the fire: tap the oven with the flame, steady as a heartbeat.',
+                )
+              : keysOrTaps(
+                  'A dome! Crooked, and standing anyway. Now the fire: Space with the flame, steady as a heartbeat.',
+                  'A dome! Crooked, and standing anyway. Now the fire: tap the oven with the flame, steady as a heartbeat.',
+                );
         }
       }
     } else if (this.stage === 'fire') {
@@ -792,7 +802,7 @@ export class WatiaPanel {
           this.best > 1.2
             ? 'Justina whistles, long and low. The clods are practically stars. Space: bring it all down on the papas.'
             : !this.hard && this.chokes === 0
-              ? 'The clods glow like a small sunset, fed on a true heartbeat. Justina taps the dome twice with her stick, which is a lot from her. Space: bring it down.'
+              ? 'The clods glow like a small sunset, fed on a true heartbeat. Justina lays her stick across her knees and watches it glow with you. Space: bring it down.'
               : 'The clods glow like a small sunset. Space: bring the dome down on the papas.';
       } else if (this.glow > 0.75) {
         this.hint = 'Almost. The clods are blushing. Keep the rhythm.';
@@ -809,7 +819,10 @@ export class WatiaPanel {
       this.animCollapse();
       if (this.hard) offerKeep(this.scene, 'watia');
       if (!this.hard && this.trueStack) this.scene.flash('#ffc46a', 0.45); // the warmer glow, earned
-      const wait = ' Justina makes you wait the length of a long song, then hands you a stick. Space, and dig.';
+      const wait = keysOrTaps(
+        ' Justina makes you wait the length of a long song, then hands you a stick. Space, and dig.',
+        ' Justina makes you wait the length of a long song, then hands you a stick. Touch the earth where it steams, and dig.',
+      );
       this.hint = this.hard
         ? 'WHUMP. Earth over embers over papas. The field is cooking its own. Press Space.'
         : this.chokes >= 6

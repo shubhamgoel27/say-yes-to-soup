@@ -29,8 +29,8 @@ import { NamingCard, TitleScreen } from './ui/title';
 import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
 import { AlbumUI, PHOTOS } from './ui/album';
-import { RUN, everyStar, freshRun, owed, takeCoach, tickPanels, verdictFor } from './ui/games/run';
-import { type KeyGlyph, capUnder } from './ui/games/scene';
+import { RUN, everyStar, freshRun, owed, readyBeat, takeCoach, tickPanels, verdictFor } from './ui/games/run';
+import { type KeyGlyph, capUnder, finishChrome } from './ui/games/scene';
 import { type Pointable, routePoint } from './ui/games/point';
 import { attachHaptics } from './ui/haptic';
 import { homeBarLift, safeBottom } from './ui/insets';
@@ -637,6 +637,9 @@ const pauseMenu = new PauseMenu($('pause'), audio, {
   },
 });
 
+/** The panel whose finish screen has had its chrome settled; see finishChrome(). */
+let finishedChrome: unknown = null;
+
 /** Which panel's phase was last seen, and since when; see panelResting(). */
 let panelSeen: unknown = null;
 let panelPhase: unknown = null;
@@ -836,6 +839,8 @@ function openPanel(g: GameEntry) {
   freshRun(g.def.flag);
   RUN.who = state.playerName;
   if (state.has(asideFlag(g.def.flag))) state.clearFlag(asideFlag(g.def.flag));
+  readyBeat();
+  finishedChrome = null;
   g.panel.open(() => {
     player.frozen = false;
     const wasHard = RUN.hard;
@@ -6237,6 +6242,10 @@ function update(dt: number) {
     const g = games.find((x) => x.panel.isOpen);
     if (g) {
       const resting = panelResting(g.panel);
+      if (panelDone(g.panel) && finishedChrome !== g.panel) {
+        finishedChrome = g.panel;
+        finishChrome(g.root);
+      }
       if ((back || pauseKey) && panelDone(g.panel)) {
         // On the payoff, Esc means 'done here', not 'Start over' or 'Step
         // away': the strip's choices threw the win away, and the card came
@@ -6250,6 +6259,9 @@ function update(dt: number) {
       } else if (threadKey && panelDone(g.panel) && keepNow()) {
         // A pad's X keeps a copy of a finish, as K does on a keyboard.
       } else {
+        // A fresh press inside the ready beat ends it and plays: the beat
+        // only keeps the clock from starting under a hand that is not there yet.
+        if (act) RUN.ready = 0;
         if (menuDir) g.panel.onDir(menuDir);
         if (act && !resting) g.panel.onAction();
         g.panel.hold?.(!resting && input.actionHeld());
@@ -7645,6 +7657,8 @@ function attachPanelPointer(
     // held, and a press that reached it now would land a frozen marker in
     // the gold (or play a card behind "Keep at it"). Only the card answers.
     if (uiCardOpen()) return;
+    // A touch inside the ready beat ends it, as a press does, and plays on.
+    RUN.ready = 0;
     // A painted key cap is a button: it presses its own key, whatever
     // third of the card it sits in. So is a cap in the legend row, under
     // a finger (a desk's mouse keeps the compass there, as it always had).
@@ -8123,6 +8137,12 @@ function installCheats() {
     },
     thread() {
       return summonThread() ? 'the thread unspools' : 'the thread rests';
+    },
+    /** One region's served cadence, for the pitch check in the polish rig. */
+    served(region: string) {
+      audio.setRegion(region);
+      audio.served();
+      return region;
     },
     /** Hurry the band's glint so automation does not wait out real minutes. */
     glintTune(taskIdleS = 2, cooldownS = 5, sessionGraceS = 0) {

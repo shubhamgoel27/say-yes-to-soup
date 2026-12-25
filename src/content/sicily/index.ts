@@ -7,6 +7,7 @@ import { RECALL } from './recall';
 import { PRANZO_DRESSINGS, SHIP_DRESSING } from './staging';
 import { CannoloPanel, PisciPanel, ScopaPanel } from '../../ui/games/sicily';
 import { handWords } from '../../ui/games/scene';
+import { keysOrTaps } from '../../ui/responsive';
 
 /**
  * Mail waiting at the POSTE window. Pilar's bridge empire has reached the
@@ -84,7 +85,10 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'c8.scopa.done',
       title: 'Scopa at the circolo',
       howTo: [
-        handWords('Left and right choose a card, Space plays it. Take a table card of the same number, or several that sum to yours.'),
+        keysOrTaps(
+          'Left and right choose a card, Space plays it. Take a table card of the same number, or several that sum to yours.',
+          'Tap a card in your hand to raise it, tap it again to play. Take a table card of the same number, or several that sum to yours.',
+        ),
         'One short deal. Sweep the table clean and shout scopa. Lose the count and the elders have a house rule for that.',
       ],
       hardHow: 'The hard telling: he plays to eight and plays properly, sevens guarded, nothing light left on the wood. Lose the match and the evening is his.',
