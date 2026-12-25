@@ -129,7 +129,7 @@ function effectsProgress(effects: string[] | undefined, sim: Overlay, npcId: str
     const sep = eff.indexOf(':');
     const kind = sep < 0 ? eff : eff.slice(0, sep);
     const arg = sep < 0 ? '' : eff.slice(sep + 1);
-    if (kind === 'set' && !sim.has(arg)) {
+    if ((kind === 'set' || kind === 'after') && !sim.has(arg)) {
       if (isProgressFlag(arg, npcId)) return true;
       sim.add.add(arg);
       sim.del.delete(arg);

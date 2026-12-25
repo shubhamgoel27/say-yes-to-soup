@@ -619,7 +619,7 @@ describe("following only Nani's thread", () => {
     // guide.ts), or raising them would look like idle chatter.
     const dirs = ['src', 'src/engine', 'src/ui', 'src/ui/games', 'src/render'];
     const raised = new Set(
-      Object.values(NODES).flatMap((n) => (n.effects ?? []).filter((e) => e.startsWith('set:')).map((e) => e.slice(4))),
+      Object.values(NODES).flatMap((n) => (n.effects ?? []).filter((e) => /^(set|after):/.test(e)).map((e) => e.slice(e.indexOf(':') + 1))),
     );
     const missing: string[] = [];
     for (const d of dirs) {
@@ -671,7 +671,7 @@ function raisedBy(npcId: string): Set<string> {
       const sep = eff.indexOf(':');
       const kind = sep < 0 ? eff : eff.slice(0, sep);
       const arg = sep < 0 ? '' : eff.slice(sep + 1);
-      if (kind === 'set') {
+      if (kind === 'set' || kind === 'after') {
         out.add(arg);
         for (const g of GAMES) if (g.flag === arg) visit(g.doneNode);
         // The album closes into its own scene, exactly as settle() runs it.

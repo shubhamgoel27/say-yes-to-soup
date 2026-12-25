@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { TileMap } from '../src/engine/grid';
 import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from '../src/engine/path';
-import { EXAMINES, REGION_MAPS, TASKS } from '../src/content/world';
+import { GameState } from '../src/engine/state';
+import { Textbox } from '../src/ui/textbox';
+import { EXAMINES, NODES, REGION_MAPS, TASKS } from '../src/content/world';
+import { BLOCKING, SEATS } from '../src/content/staging';
+import { PRANZO_DRESSINGS } from '../src/content/sicily/staging';
 import { PETAL_LANE } from '../src/content/oaxaca/map';
 
 /**
@@ -67,3 +71,38 @@ describe('the marigold path is laid by walking it', () => {
   });
 });
 
+describe('the pranzo table stays laid until the words close', () => {
+  const pranzo = SEATS.find((s) => s.nodes.includes('c8.pranzo.end'))!;
+  const raisedNow = new Set(pranzo.nodes.flatMap((id) => (NODES[id]?.effects ?? []).filter((e) => e.startsWith('set:')).map((e) => e.slice(4))));
+
+  it('no line of the pranzo clears the table or sends the cousins home while it is said', () => {
+    const table = PRANZO_DRESSINGS.filter((d) => d.cells.some(([, , def]) => def === null));
+    for (const d of table) for (const f of d.when.has ?? []) assert.ok(!raisedNow.has(f), `the table goes on ${f}, raised mid-pranzo`);
+    const benches = BLOCKING.filter((b) => b.map === 'sicily' && b.sit && b.when.has?.includes('c8.pranzo.table'));
+    assert.ok(benches.length >= 5, 'the cousins are seated');
+    for (const b of benches) for (const f of b.when.not ?? []) assert.ok(!raisedNow.has(f), `${b.id} stands up on ${f}, raised mid-pranzo`);
+  });
+
+  it('an after: flag is raised as the box closes, not as its line opens', () => {
+    const el = () => ({
+      hidden: true, textContent: '', innerHTML: '', offsetWidth: 0, children: [], style: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      appendChild() {},
+    });
+    (globalThis as { document?: unknown }).document = {
+      body: { classList: { toggle() {}, contains: () => false } },
+      documentElement: {},
+    };
+    const state = new GameState();
+    const tb = new Textbox({ root: el(), portrait: el(), name: el(), text: el(), arrow: el(), choices: el() } as never, state);
+    tb.open(NODES, 'c8.pranzo.end', null);
+    const lines = NODES['c8.pranzo.end']!.lines.length;
+    for (let i = 0; i < lines; i++) {
+      assert.ok(!state.has('c8.pranzo'), `still at the table on line ${i + 1}`);
+      tb.onAction(); // finish typing
+      tb.onAction(); // turn the line
+    }
+    assert.ok(state.has('c8.pranzo'), 'cleared once the last line is put down');
+    assert.ok(state.has('page.customs.pranzo'), 'the page still fills as it opens');
+  });
+});

@@ -378,7 +378,9 @@ export const SICILY_NODES: NodeMap = {
       { who: 'Nonna Concetta', text: 'Sunday is a roll call, gioia. Everyone answers: the picciriddi, the old men of the circolo, even the dead, even the ones in Torino.' },
       { text: 'Later, Nani’s entry on this page stops mid-sentence. The rest is just paper.' },
     ],
-    effects: ['set:c8.pranzo', 'journal:customs.pranzo', 'journal:words.picciriddu'],
+    // The table and its benches stay for "it widens" and for her unfinished
+    // page; the town clears them once the words close (./staging.ts).
+    effects: ['after:c8.pranzo', 'journal:customs.pranzo', 'journal:words.picciriddu'],
   },
   'c8.concetta.walk': {
     lines: [
