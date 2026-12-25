@@ -5,6 +5,7 @@ import { Scene, mountScene, easeInCubic, easeOutCubic, wobble, calm } from './sc
 import { RUN, coach, freshRun } from './run';
 import { type PointPhase, nearestWithin } from './point';
 import { keysOrTaps } from '../responsive';
+import { offerKeep } from '../keepcopy';
 
 /**
  * The highlands' hands-on verb: the watia earth oven, built with Justina at
@@ -816,6 +817,7 @@ export class WatiaPanel {
       this.graceUntil = this.pulse + DIG_WAIT;
       this.audio.stinger();
       this.animCollapse();
+      if (this.hard) offerKeep(this.scene, 'watia');
       if (!this.hard && this.trueStack) this.scene.flash('#ffc46a', 0.45); // the warmer glow, earned
       const wait = keysOrTaps(
         ' Justina makes you wait the length of a long song, then hands you a stick. Space, and dig.',
@@ -857,6 +859,7 @@ export class WatiaPanel {
           this.stage = 'done';
           this.popTithe();
           this.audio.served();
+          offerKeep(this.scene, 'watia');
           this.scene.flash('#ffd98a', 0.3);
           this.hint =
             this.chokes >= 6

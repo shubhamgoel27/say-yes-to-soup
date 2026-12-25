@@ -2,6 +2,7 @@ import type { Dir } from '../../engine/input';
 import type { AudioBus } from '../../engine/audio';
 import { Scene, mountScene, type PanelChrome, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, PressMarks, offBy, calm } from './scene';
 import { crowd } from './scene';
+import { offerKeep } from '../keepcopy';
 import { RUN, coach, freshRun, tip } from './run';
 import { AxisStrokes, type PointPhase, Touch } from './point';
 import { keysOrTaps } from '../responsive';
@@ -2578,6 +2579,7 @@ export class PatangPanel {
         this.hint = `The patang comes down hand over hand, polite as a guest. ${this.verdict()} Press Space.`;
         s?.flash('#ffe9c0', 0.3);
         if (s) crowd(s, ROOF_CROWD);
+        if (s) offerKeep(s, 'patang');
       } else {
         this.phase = 'duel';
         // The next rival meets the same opening breath, not whatever was
@@ -2599,6 +2601,7 @@ export class PatangPanel {
       this.hint = `The sky opens properly. Nobody leaves the roofs; the kites come down and the kulhads come out. ${this.verdict()} Press Space.`;
       if (s) {
         crowd(s, ROOF_CROWD);
+        offerKeep(s, 'patang');
         s.flash('#fff3d8', 0.35);
         if (!calm()) s.thump(3, 0.03);
       }
@@ -3270,6 +3273,8 @@ export class LetGoPanel {
       this.phase = 'done';
       // Delhi's own cadence, plain: a goodbye still lands on its home note.
       this.audio.served();
+      // The gold sky and the five marks on the parapet can be kept as a print.
+      if (this.scene) offerKeep(this.scene, 'fifth-kite');
     }
   }
 

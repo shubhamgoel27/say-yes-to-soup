@@ -11,10 +11,11 @@ import { currentChapter, taskPage, type ChapterLeaf } from './taskpage';
 import { CHAPTERS } from '../content/world';
 import { ROUTE } from '../content/route';
 import { keysOrTaps, lastDevice } from './responsive';
-import { PASSPORT_CSS, passport, passportHtml, paintPassport } from './passport';
-import { BAG_CSS, bagHtml, mountBagArt } from './bagpage';
-import { paintPostcardPicture, postcardFor } from './postcards';
-import { ensureCss, fileSlug, fontsReady, saveCanvas } from './keepsave';
+import { PASSPORT_CSS, mountPassportArt, passport, passportHtml, paintPassport } from './passport';
+import { BAG_CSS, bagHtml, mountBagArt, paintPilePicture, postcardsOwed } from './bagpage';
+import { paintPostcardPicture, postcardFor, printPlace } from './postcards';
+import { ensureCss, fileSlug, paintAndHandOver, prefersShare } from './keepsave';
+import { paintPrintPicture, printsIn } from './keepcopy';
 import { LITTLE_MORE_CSS, littleMoreCount, littleMoreHtml } from './littlemore';
 
 export type { TaskDef };
@@ -363,6 +364,8 @@ export class JournalUI {
 
   /** A keepsake left the book as a picture; main gives it a shutter and a word. */
   onSaved: ((what: string) => void) | null = null;
+  /** A postcard not sent at the time, to write now; main opens the card. */
+  onWrite: ((chapter: string) => void) | null = null;
 
   open() {
     this.root.hidden = false;
@@ -505,7 +508,10 @@ export class JournalUI {
     cover.className = 'j-cover';
     cover.setAttribute('aria-hidden', 'true');
     cover.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
-    cover.innerHTML = `<div class="j-cover-name">Nani&rsquo;s Journal</div><div class="j-cover-count">${found} of ${this.entries.length} pages</div>`;
+    // A fresh journal is not "0 of 254", a chore before a word is read: it
+    // is her book with room in it.
+    const count = found > 0 ? `${found} of ${this.entries.length} pages` : 'her pages, and room for yours';
+    cover.innerHTML = `<div class="j-cover-name">Nani&rsquo;s Journal</div><div class="j-cover-count">${count}</div>`;
     document.body.appendChild(cover);
     window.setTimeout(() => cover.remove(), 700);
   }
@@ -519,6 +525,8 @@ export class JournalUI {
     const strip = this.root.querySelector<HTMLElement>('.j-tabs');
     const row = this.root.querySelector<HTMLElement>('.j-tabrow');
     if (!strip || !row) return;
+    // A strip its tabs outgrow scrolls rather than clipping the last one.
+    strip.classList.toggle('scroll', strip.scrollWidth > strip.clientWidth + 1);
     strip.scrollLeft = prevScroll;
     const on = strip.querySelector<HTMLElement>('.j-tab.on');
     if (on) {
@@ -793,12 +801,14 @@ export class JournalUI {
     ).join('');
     const total = this.entries.length;
     const found = this.entries.filter((e) => this.state.hasPage(e.id)).length;
+    const frames = passport(this.state.flagSet());
     this.root.innerHTML = `
       <div class="j-book${this.opening ? ' opening' : ''}">
         ${this.headHtml(found, total, tabsHtml)}
-        <div class="j-body">${passportHtml(passport(this.state.flagSet()))}</div>
+        <div class="j-body">${passportHtml(frames)}</div>
         <div class="j-hint">${hintLine('stamps')}</div>
       </div>`;
+    mountPassportArt(this.root, frames);
   }
 
   /** The Q'epi tab: the bag on your back, opened on the table. */
@@ -824,20 +834,48 @@ export class JournalUI {
    * book as pictures; nothing here goes anywhere but the player's own disk.
    */
   act(what: string): boolean {
-    if (what === 'save-stamps') {
-      void fontsReady().then(() => {
-        const cv = paintPassport(passport(this.state.flagSet()), this.state.playerName);
-        if (saveCanvas(cv, `soup-stamps-${fileSlug(this.state.playerName)}.png`)) this.onSaved?.('the stamps, saved as a picture');
+    // A phone hands the picture to its share sheet, in the tall 4:5 its feed
+    // wants; a desk downloads the wide one.
+    const tall = prefersShare();
+    const name = this.state.playerName;
+    const slug = fileSlug(name);
+    const flags = this.state.flagSet();
+    const handOver = (thing: string, paint: () => HTMLCanvasElement | null, file: string) =>
+      paintAndHandOver(paint, `${file}${tall ? '-tall' : ''}.png`, (how) => {
+        if (!how) return;
+        const btn = this.root.querySelector<HTMLElement>(`[data-j-act="${what}"]`);
+        if (btn) {
+          btn.textContent = how === 'shared' ? 'sent ✓' : 'saved ✓';
+          btn.classList.add('saved');
+        }
+        this.onSaved?.(how === 'shared' ? `${thing}, sent on` : `${thing}, saved as a picture`);
       });
+    if (what === 'save-stamps') {
+      handOver('the stamps', () => paintPassport(passport(flags), name, tall), `soup-stamps-${slug}`);
       return true;
     }
     if (what.startsWith('save-postcard:')) {
-      const w = postcardFor(this.state.flagSet(), what.slice('save-postcard:'.length));
+      const w = postcardFor(flags, what.slice('save-postcard:'.length));
       if (!w) return false;
-      void fontsReady().then(() => {
-        const cv = paintPostcardPicture(w, this.state.playerName, (id) => this.state.hasPage(id));
-        if (saveCanvas(cv, `soup-postcard-${w.chapter}-${fileSlug(this.state.playerName)}.png`)) this.onSaved?.('the postcard, saved as a picture');
-      });
+      handOver(
+        'the postcard',
+        () => paintPostcardPicture(w, name, (id) => this.state.hasPage(id), flags, tall),
+        `soup-postcard-${w.chapter}-${slug}`,
+      );
+      return true;
+    }
+    if (what.startsWith('write-postcard:')) {
+      this.onWrite?.(what.slice('write-postcard:'.length));
+      return true;
+    }
+    if (what === 'save-pile') {
+      handOver('your postcards', () => paintPilePicture(flags, (id) => this.state.hasPage(id), name, tall), `soup-postcards-${slug}`);
+      return true;
+    }
+    if (what.startsWith('save-print:')) {
+      const p = printsIn(flags).find((x) => x.id === what.slice('save-print:'.length));
+      if (!p) return false;
+      handOver('the print', () => paintPrintPicture(p, printPlace(p), name, tall), `soup-print-${p.chapter}-${p.key}-${slug}`);
       return true;
     }
     return false;
@@ -847,6 +885,9 @@ export class JournalUI {
   onKey(code: string): boolean {
     if (!this.isOpen) return false;
     if (code === 'KeyS' && TABS[this.tab]?.id === 'stamps') return this.act('save-stamps');
+    // P on the q'epi writes the first postcard not sent at the time.
+    const owed = TABS[this.tab]?.id === 'bag' ? postcardsOwed(this.state.flagSet())[0] : undefined;
+    if (code === 'KeyP' && owed) return this.act(`write-postcard:${owed}`);
     return false;
   }
 

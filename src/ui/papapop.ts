@@ -179,6 +179,10 @@ export class PapaPop {
     ctx.translate(sx, sy);
     ctx.rotate(spin);
     ctx.scale(squash, 1 / squash);
+    // A dark rim of soil round it: the golden puma maki held over a golden
+    // chullo read as a hat ornament until it had an edge of its own.
+    ctx.shadowColor = 'rgba(30,17,7,0.85)';
+    ctx.shadowBlur = scale * 2.2;
     paintPapa(ctx, f.i, 0, 0, scale * 0.36, false);
     ctx.restore();
   }

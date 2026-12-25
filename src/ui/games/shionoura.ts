@@ -5,6 +5,7 @@ import { Rng, dot, oval, rr, rect, shade, surface, vgrad, glowSpot, softShadow }
 import type { Surface } from '../../art/pix';
 import { Scene, mountScene, wobble, easeOutCubic, easeOutBack, easeInOutSine, keyCap, handWords, calm } from './scene';
 import { platePop } from './scene';
+import { offerKeep } from '../keepcopy';
 import { PETALS, paintOnigiri } from './plates';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold } from './attend';
@@ -353,6 +354,7 @@ export class KingyoPanel {
     }
     this.phase = 'done';
     this.audio.served();
+    offerKeep(this.scene, 'kingyo');
     this.scene.flash('#ffd9a0', 0.32);
     if (!calm()) this.scene.thump(3, 0.03);
     this.scene.burst(256, 168, { n: calm() ? 6 : 14, color: '#f2e6d0', size: 2.8, speed: 90, grav: 60, life: 0.8 });
