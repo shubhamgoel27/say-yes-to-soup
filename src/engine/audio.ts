@@ -1048,7 +1048,7 @@ export class AudioBus {
     let at = when;
     const sung: { f: number; d: number; deg: number }[] = [];
     for (const [f, n] of c.fig) {
-      this.pluck(f, at, 0.13, 0.5);
+      this.pluck(f, at, 0.15, 0.5);
       sung.push({ f, d: n * CADENCE_STEP, deg: this.degOf(f) });
       at += n * CADENCE_STEP;
     }
@@ -1063,9 +1063,9 @@ export class AudioBus {
     } finally {
       this.sungOn = null;
     }
-    this.pluck(c.land, at, 0.13, 1.1);
-    this.pluck(c.under[0], at + 0.012, 0.11, 1.0);
-    this.pluck(c.under[1], at + 0.02, 0.12, 1.2);
+    this.pluck(c.land, at, 0.16, 1.1);
+    this.pluck(c.under[0], at + 0.012, 0.13, 1.0);
+    this.pluck(c.under[1], at + 0.02, 0.14, 1.2);
   }
 
   /** The scale degree nearest a pitch, octaves counted, for voices that harmonize by degree. */
