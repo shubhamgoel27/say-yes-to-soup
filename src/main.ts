@@ -66,7 +66,7 @@ import { pickLetter } from './content/letters';
 import { WHISPERS } from './content/threadwhispers';
 import { atFor, doorsFrom, nextMapToward, npcMap, threadWho } from './content/guide';
 import { asideFlag } from './content/guide';
-import { cheapestPath } from './engine/path';
+import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
 import { aimedAt } from './engine/aim';
 import { PETAL_LANE } from './content/oaxaca/map';
@@ -2961,7 +2961,6 @@ function petalStep(x: number, y: number) {
     const cell = PETAL_LANE.find((c) => c.at[0] === x && c.at[1] === y);
     if (cell && !map.object(x, y) && !map.triggerAt(x, y)) map.setObject(x, y, { t: cell.bend ? 'petalbend' : 'petalheap' });
     audio.rustle(PETAL_SOWN.size / PETAL_ENOUGH);
-    if (!state.has('c9.path.sown')) state.set('c9.path.sown');
   }
   const done = PETAL_SOWN.size >= PETAL_ENOUGH || (PETAL_SOWN.size >= PETAL_ENOUGH / 2 && y >= PETAL_BEND_Y);
   if (done && !textbox.isOpen) startNarration('c9.path.lay');
@@ -5037,11 +5036,15 @@ const GLINT = {
  * The walk from `from` to a floor tile beside `cell`, the tile Space faces it
  * from. Never a tile somebody else is standing on (the thread once ended under
  * Chasca, beside Mr. Bak, and read as pointing at her); only when every side
- * is taken does it settle for any floor beside. Bodies never block the yarn
- * on the way, only the place it ends.
+ * is taken does it settle for any floor beside. `solid` is what the walk
+ * may not cross (the thread passes the people standing about; see
+ * threadPathFrom).
  */
-function pathBeside(from: [number, number], cell: [number, number]): [number, number][] | null {
-  const solid = (x: number, y: number) => map.solid(x, y);
+function pathBeside(
+  from: [number, number],
+  cell: [number, number],
+  solid = (x: number, y: number) => map.solid(x, y),
+): [number, number][] | null {
   const bodies = new Set(villagersHere().map((v) => v.actor.occupies().join(',')));
   let best: [number, number][] | null = null;
   let bestCost = Infinity;
@@ -5103,16 +5106,6 @@ function yarnPath(
   );
 }
 
-/**
- * Open ground with a drawn road somewhere near it. The yarn walked east
- * across bare sand on arrival in La Caleta while the painted road ran down
- * beside it; a person shown the way follows the road when the road is not
- * much longer. A third of a step per bare cell buys that: a road detour of
- * up to a third longer wins, and a map with no road at all is unchanged.
- */
-const YARN_OFFROAD = new Set(['sand', 'sandWet', 'grass', 'dirt', 'puna', 'ladera', 'lavashore']);
-const YARN_OFFROAD_COST = 0.34;
-
 /** A walkable cell with something on it (a tuft, a hose, pigeons): not bare floor. */
 function dressedCell(x: number, y: number): boolean {
   const o = map.object(x, y);
@@ -5126,13 +5119,16 @@ function dressedCell(x: number, y: number): boolean {
  * the road and dive onto it at the map's very edge; now it steps onto the
  * road and follows it out, and a thread to a thing arrives facing it.
  */
-function straightenThread(from: [number, number], path: [number, number][]): [number, number][] {
+function straightenThread(
+  from: [number, number],
+  path: [number, number][],
+  solid = (x: number, y: number) => map.solid(x, y),
+): [number, number][] {
   if (path.length < 2) return path;
   const pts: [number, number][] = [from, ...path.map((c) => [c[0], c[1]] as [number, number])];
   const last = pts[pts.length - 1]!;
   const prev = pts[pts.length - 2]!;
   const finalX = last[0] !== prev[0]; // the axis the walk arrives along
-  const solid = (x: number, y: number) => map.solid(x, y);
   const over = renderer.overhung(map);
   const under = (c: [number, number]) => over[c[1] * map.w + c[0]] === 1;
   for (let pass = 0; pass < pts.length; pass++) {
@@ -5223,24 +5219,37 @@ function threadTargetFor(
 
 /**
  * The walk path the thread would lie along, from `from` to the first open
- * task that resolves, the whole way. Walkable ground only,
- * bodies ignored: the thread is yarn on the floor, not a route around
- * whoever is passing. A task with nowhere to point hands the thread to the
- * next one down; only when none resolves does the thread rest.
+ * task that resolves, the whole way, over walkable ground. It goes round
+ * the people standing about (and the dog), the way the player following it
+ * will have to: laid through the villager you had just spoken to, it walked
+ * you into her and opened her idle line instead of the errand. Only where
+ * they close the way does it run under them. A task with nowhere to point
+ * hands the thread to the next one down; only when none resolves does the
+ * thread rest.
  */
 function threadPathFrom(
   from: [number, number],
 ): { tiles: [number, number][]; loop: [number, number] | null; task: WorldTask; person: [number, number] | null } | null {
-  const solid = (x: number, y: number) => map.solid(x, y);
+  const floor = (x: number, y: number) => map.solid(x, y);
+  // Asked from a villager's feet, their own cell is where it starts.
+  const bodies = new Set(villagersHere().map((v) => v.actor.occupies().join(',')));
+  bodies.delete(from.join(','));
   for (const task of journalUI.activeTaskDefs()) {
     if (task.who === undefined && !task.at) continue;
     const aim = threadTargetFor(task, from);
     if (!aim) continue;
-    let path = aim.adjacent ? pathBeside(from, aim.cell) : yarnPath(from, aim.cell[0], aim.cell[1], solid);
-    // A fixed spot can be a prop with no floor of its own; point beside it.
-    if (!path && !aim.adjacent) path = pathBeside(from, aim.cell);
+    let path = aroundBodies(
+      (solid) =>
+        aim.adjacent
+          ? pathBeside(from, aim.cell, solid)
+          : // A fixed spot can be a prop with no floor of its own; point beside it.
+            (yarnPath(from, aim.cell[0], aim.cell[1], solid) ?? pathBeside(from, aim.cell, solid)),
+      floor,
+      bodies,
+    );
     if (!path) continue;
-    path = straightenThread(from, path);
+    // Nor does straightening a corner step it onto someone's feet.
+    path = straightenThread(from, path, (x, y) => floor(x, y) || bodies.has(`${x},${y}`));
     // The whole way, always: it arrives at the person, the thing, or the door.
     return {
       tiles: [from, ...path],

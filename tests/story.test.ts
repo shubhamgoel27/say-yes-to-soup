@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { TileMap } from '../src/engine/grid';
+import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from '../src/engine/path';
+import { EXAMINES, REGION_MAPS, TASKS } from '../src/content/world';
+import { PETAL_LANE } from '../src/content/oaxaca/map';
+
+/**
+ * Story and flow snags from the second round of play: things the player is
+ * told or led to that the world then contradicts. Each is checked against
+ * the data or the pure helper the engine reads.
+ */
+
+describe('the thread goes round the people standing in it', () => {
+  // A corridor three wide, five long; Sun-hee stands in the middle of it.
+  const W = 5;
+  const H = 3;
+  const floor = (x: number, y: number) => x < 0 || y < 0 || x >= W || y >= H;
+  const walk = (bodies: Set<string>) =>
+    aroundBodies((blocked) => cheapestPath(W, H, [0, 1], new Set([1 * W + 4]), blocked, () => 0), floor, bodies);
+
+  it('steps round a standing villager instead of through her feet', () => {
+    const path = walk(new Set(['2,1']));
+    assert.ok(path, 'a way round exists');
+    assert.ok(!path.some(([x, y]) => x === 2 && y === 1), `laid through her: ${JSON.stringify(path)}`);
+  });
+
+  it('runs under people only when they close the way entirely', () => {
+    const path = walk(new Set(['2,0', '2,1', '2,2']));
+    assert.ok(path, 'a wall of people still leaves the yarn somewhere to go');
+    assert.deepEqual(path[path.length - 1], [4, 1]);
+  });
+});
+
+describe('the marigold path is laid by walking it', () => {
+  // Two Space presses at the thread's end once laid the whole lane one tile
+  // below the arch. Only the walk (main.ts, petalStep) may finish it now.
+  it('no examine lays the lane for you', () => {
+    const laying = Object.entries(EXAMINES).flatMap(([kind, arms]) =>
+      arms.filter((a) => a.node === 'c9.path.lay').map(() => kind),
+    );
+    assert.deepEqual(laying, []);
+  });
+
+  it('the thread runs the lane downhill from the arch, sowing half of it before the last bend', () => {
+    const task = TASKS.find((t) => t.when?.has?.includes('c9.path.task') && t.when.not?.includes('c9.path.laid'))!;
+    const bottom = PETAL_LANE.reduce((a, c) => (c.at[1] > a.at[1] ? c : a));
+    assert.deepEqual(task.at, ['oaxaca', ...bottom.at], 'the thread loops the street end of the lane');
+    const tm = new TileMap(REGION_MAPS.oaxaca!);
+    const door = REGION_MAPS.camposanto!.triggers!.find((t) => t.type === 'door' && t.to === 'oaxaca');
+    assert.ok(door?.type === 'door');
+    const arch = door.spawn;
+    const goals = new Set(
+      ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+        .map(([dx, dy]) => [bottom.at[0] + dx, bottom.at[1] + dy] as const)
+        .filter(([x, y]) => !tm.solid(x, y))
+        .map(([x, y]) => y * tm.w + x),
+    );
+    // The yarn's own costs: it keeps to a drawn way (the lane) over bare ground.
+    const offroad = (x: number, y: number) => (YARN_OFFROAD.has(tm.ground(x, y).t) ? YARN_OFFROAD_COST : 0);
+    const walk = cheapestPath(tm.w, tm.h, arch, goals, (x, y) => tm.solid(x, y), offroad)!;
+    const lane = new Set(PETAL_LANE.map((c) => c.at.join()));
+    const sown = walk.filter((c) => lane.has(c.join()));
+    // petalStep: half the lane (six cells) sown and a step on row 11 or below.
+    assert.ok(sown.length >= 6, `the walk down sows ${sown.length} lane cells`);
+    assert.ok(walk[walk.length - 1]![1] >= 11, 'and ends at the last bend');
+  });
+});
+

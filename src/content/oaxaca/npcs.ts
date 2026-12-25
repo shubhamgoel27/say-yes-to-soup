@@ -1191,8 +1191,10 @@ export const OAXACA_NODES: NodeMap = {
    * The petal path is walked, not chosen: with Melitón's costal on your
    * shoulder, every step down the lane from the arch lets a handful go (the
    * engine's step hook in main.ts), and the bottom bend finishes it with
-   * c9.path.lay. Space on the bare lane sows one handful by hand and says so,
-   * then a second press lays the rest, for anyone who would rather not walk.
+   * c9.path.lay. Space on the bare lane lets one handful go and says the
+   * rest wants walking; no press lays the lane for you. (Two presses once
+   * did, and a player trained to press Space where the thread ends finished
+   * the ritual one tile below the arch.)
    */
   'c9.path.shoulder': {
     lines: [
@@ -1204,7 +1206,6 @@ export const OAXACA_NODES: NodeMap = {
     lines: [
       { text: 'You let a handful go. It lands in a little orange argument and stays. The rest wants walking: down the lane, thick where it bends.' },
     ],
-    effects: ['set:c9.path.sown'],
   },
   'c9.path.lay': {
     lines: [
@@ -1499,8 +1500,7 @@ export const OAXACA_EXAMINES: Record<string, ExamineArm[]> = {
   ],
   cempa: [{ node: 'c9.ex.cempa' }],
   petalpath: [
-    { when: { has: ['c9.path.task'], not: ['c9.path.laid', 'c9.path.sown'] }, node: 'c9.path.sow', cue: true },
-    { when: { has: ['c9.path.task', 'c9.path.sown'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
+    { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.sow', cue: true },
     { when: { has: ['c9.path.laid'] }, node: 'c9.ex.petals2' },
     { node: 'c9.ex.petals1' },
   ],
@@ -1511,14 +1511,8 @@ export const OAXACA_EXAMINES: Record<string, ExamineArm[]> = {
     { when: { has: ['c9.candle'], not: ['c9.candle.set'] }, node: 'c9.vigil.set', cue: true },
     { node: 'c9.ex.velaspot' },
   ],
-  petalheap: [
-    { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
-    { node: 'c9.ex.petals.yours' },
-  ],
-  petalbend: [
-    { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay', cue: true },
-    { node: 'c9.ex.petals.bend' },
-  ],
+  petalheap: [{ node: 'c9.ex.petals.yours' }],
+  petalbend: [{ node: 'c9.ex.petals.bend' }],
   comal: [
     { map: 'cocina', node: 'c9.ex.comal.cocina' },
     { node: 'c9.ex.comal' },
@@ -1630,4 +1624,6 @@ export const OAXACA_EVENTS: EventNode[] = [
   { node: 'c9.arrive' },
   { when: { has: ['c9.mole.start'] }, node: 'c9.mole.stirred' },
   { when: { has: ['c9.ofrenda.start'] }, node: 'c9.ofrenda.built' },
+  // The lane walked to its last bend with the costal on (main.ts, petalStep).
+  { when: { has: ['c9.path.task'], not: ['c9.path.laid'] }, node: 'c9.path.lay' },
 ];

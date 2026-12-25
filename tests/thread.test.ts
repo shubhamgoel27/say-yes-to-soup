@@ -357,6 +357,14 @@ class Walker {
       return null;
     }
     const kind = tm.object(x, y)?.t ?? tm.ground(x, y).t;
+    // The marigold lane: following the thread down it from the arch lets the
+    // petals go a step at a time (main.ts, petalStep), and arriving at the
+    // bottom bend finishes it. Space there only lets one handful go.
+    if (kind === 'petalpath' && this.state.has('c9.path.task') && !this.state.has('c9.path.laid')) {
+      this.walk('c9.path.lay');
+      this.settle();
+      return null;
+    }
     if (sitKindsOn(m).has(kind)) return `the thread ends at ${where} (${kind}), and Space there sits down instead`;
     const arm = EXAMINES[kind]?.find((a) => (!a.map || a.map === m) && this.state.check(a.when));
     if (!arm) return `the thread ends at ${where} (${kind}) and nothing there answers`;

@@ -6,6 +6,16 @@
  * hold the yarn to it without a renderer.
  */
 
+/**
+ * Open ground with a drawn road somewhere near it. The yarn walked east
+ * across bare sand on arrival in La Caleta while the painted road ran down
+ * beside it; a person shown the way follows the road when the road is not
+ * much longer. A third of a step per bare cell buys that: a road detour of
+ * up to a third longer wins, and a map with no road at all is unchanged.
+ */
+export const YARN_OFFROAD: ReadonlySet<string> = new Set(['sand', 'sandWet', 'grass', 'dirt', 'puna', 'ladera', 'lavashore']);
+export const YARN_OFFROAD_COST = 0.34;
+
 /** Four-way neighbours, in the order every walk in the game tries them. */
 const STEPS = [
   [1, 0],
@@ -93,4 +103,20 @@ export function cheapestPath(
     }
   }
   return null;
+}
+
+/**
+ * A route laid round the people standing in it. `route` is asked first with
+ * every cell in `bodies` ("x,y") as solid as a wall, the way a person walking
+ * it would go; only when they close the way entirely is it asked again with
+ * the floor alone, and runs under them. The red thread once ran straight
+ * through Sun-hee at her stall, and following it bumped into her.
+ */
+export function aroundBodies<T>(
+  route: (blocked: (x: number, y: number) => boolean) => T | null,
+  floor: (x: number, y: number) => boolean,
+  bodies: ReadonlySet<string>,
+): T | null {
+  if (bodies.size === 0) return route(floor);
+  return route((x, y) => floor(x, y) || bodies.has(`${x},${y}`)) ?? route(floor);
 }
