@@ -2673,13 +2673,20 @@ export class PatangPanel {
 
   private verdict(): string {
     const pulled = this.faults.pigeon;
-    if (this.lost === 0 && pulled === 0) return 'Yusuf: "No birds pulled, no patang lost. Acceptable."';
+    // The practice roof and the tournament each get their own last word:
+    // both used to end on the same "Acceptable."
+    if (this.lost === 0 && pulled === 0)
+      return this.tournament
+        ? 'Yusuf, wet to the collar, lifts his kulhad to the roofs across the gali: "Three rivals, not one bird harmed, not one patang spent. Write that down somewhere it stays dry."'
+        : 'Yusuf: "No birds pulled, no patang lost. Acceptable."';
     const n = ['one', 'two', 'three', 'four', 'five'][this.lost - 1] ?? String(this.lost);
     const kites = this.lost === 0 ? '' : `${n} patang${this.lost === 1 ? '' : 's'} given to the sky`;
     // A held pull through a passing flock counts every moment; say it once.
     const birds = pulled === 0 ? '' : 'a line pulled through the birds';
     const ledger = [kites, birds].filter(Boolean).join(' and ');
-    return `Yusuf counts on his fingers: "Won, with ${ledger}. The roof will remember both halves of that."`;
+    return this.tournament
+      ? `Yusuf, rain in his beard, counts it out for the roofs: "The kucha's, with ${ledger}. A real tournament always costs something."`
+      : `Yusuf counts on his fingers: "Won, with ${ledger}. The roof will remember both halves of that."`;
   }
 
   /**
