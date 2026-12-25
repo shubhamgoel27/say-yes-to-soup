@@ -29,7 +29,7 @@ import { NamingCard, TitleScreen } from './ui/title';
 import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
 import { AlbumUI, PHOTOS } from './ui/album';
-import { RUN, everyStar, freshRun, owed, takeCoach, tickPanels, verdictFor } from './ui/games/run';
+import { RUN, everyStar, freshRun, owed, readyBeat, takeCoach, tickPanels, verdictFor } from './ui/games/run';
 import { type KeyGlyph, capUnder } from './ui/games/scene';
 import { type Pointable, routePoint } from './ui/games/point';
 import { attachHaptics } from './ui/haptic';
@@ -803,6 +803,7 @@ function openPanel(g: GameEntry) {
   freshRun(g.def.flag);
   RUN.who = state.playerName;
   if (state.has(asideFlag(g.def.flag))) state.clearFlag(asideFlag(g.def.flag));
+  readyBeat();
   g.panel.open(() => {
     player.frozen = false;
     const wasHard = RUN.hard;
@@ -6173,6 +6174,9 @@ function update(dt: number) {
         audio.pageFlip();
       } else if (helpKey && !panelDone(g.panel)) {
         showHowto(g, true);
+      } else if (RUN.ready > 0) {
+        // The page is still arriving: a press only ends the wait.
+        if (act) RUN.ready = 0;
       } else {
         if (menuDir) g.panel.onDir(menuDir);
         if (act && !resting) g.panel.onAction();
@@ -7542,6 +7546,11 @@ function attachPanelPointer(
     // held, and a press that reached it now would land a frozen marker in
     // the gold (or play a card behind "Keep at it"). Only the card answers.
     if (uiCardOpen()) return;
+    // Inside the ready beat a touch only ends the wait, as a press does.
+    if (RUN.ready > 0) {
+      RUN.ready = 0;
+      return;
+    }
     // A painted key cap is a button: it presses its own key, whatever
     // third of the card it sits in. So is a cap in the legend row, under
     // a finger (a desk's mouse keeps the compass there, as it always had).

@@ -4,6 +4,7 @@ import { Scene, mountScene, type PanelChrome, wobble, easeOutCubic, easeOutBack,
 import { crowd } from './scene';
 import { RUN, coach, freshRun, tip } from './run';
 import { AxisStrokes, type PointPhase, Touch } from './point';
+import { keysOrTaps } from '../responsive';
 import { Rng, dot, oval, rr, shade, surface, vgrad, softShadow } from '../../art/pix';
 
 /**
@@ -3181,7 +3182,10 @@ export class LetGoPanel {
     this.holdSeen = false;
     this.armed = false;
     this.climbNotes = 0;
-    this.hint = 'The dor is in your fingers, the roofs still wet. Hold Space, and she climbs.';
+    this.hint = keysOrTaps(
+      'The dor is in your fingers, the roofs still wet. Hold Space, and she climbs.',
+      'The dor is in your fingers, the roofs still wet. Keep a finger on the sky, and she climbs.',
+    );
     this.root.hidden = false;
     this.scene ??= new Scene();
     this.scene.restart();
@@ -3241,7 +3245,11 @@ export class LetGoPanel {
     }
     if (this.t >= LG_CLIMB) this.hint = 'As high as the dor goes, over the domes and the last of the cloud. Let go when you are ready.';
     else if (this.held) this.hint = 'Plain paper, no rival up. She climbs as long as you keep the line.';
-    else if (this.t > 0) this.hint = 'The line eases and she dips, patient. Hold Space and she climbs again.';
+    else if (this.t > 0)
+      this.hint = keysOrTaps(
+        'The line eases and she dips, patient. Hold Space and she climbs again.',
+        'The line eases and she dips, patient. A finger on the sky, and she climbs again.',
+      );
   }
 
   /** The goodbye itself: the dor runs out, and from here the sky does the rest. */

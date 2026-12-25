@@ -458,7 +458,9 @@ export class WeavePanel {
     if (this.phase === 'show') {
       this.t += dt;
       const step = Math.floor(this.t / (this.hard ? HARD_SHOW_STEP : SHOW_STEP));
-      if (step < this.seq.length) {
+      if (this.t <= 0) {
+        // The ready beat holds the clock at zero: Carmen has not called yet.
+      } else if (step < this.seq.length) {
         const idx = this.seq[step] ?? 0;
         if (this.lit !== step) {
           this.lit = step;

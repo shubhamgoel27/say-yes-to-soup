@@ -76,7 +76,10 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'c11.yusuf.five',
       title: 'The fifth kite',
       howTo: [
-        'One plain patang on a short line over the domes. Hold Space and the dor stays in your fingers: she climbs while you hold, and dips, patient, when you ease off.',
+        keysOrTaps(
+          'One plain patang on a short line over the domes. Hold Space and the dor stays in your fingers: she climbs while you hold, and dips, patient, when you ease off.',
+          'One plain patang on a short line over the domes. Keep a finger on the sky and the dor stays in your fingers: she climbs while you hold, and dips, patient, when you lift it.',
+        ),
         'When she is as high as the dor goes, let go. That is the whole of it.',
       ],
       replayable: false,

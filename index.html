@@ -2378,6 +2378,13 @@
        * began a pan, the browser cancelled the touch, and the poi never
        * followed nor dipped. */
       .mg-overlay .g-stage canvas { touch-action: none; }
+      /* The ready beat (run.ts READY_BEAT): the painting comes up like a lamp
+       * being turned toward it, and only then does the game's clock run. */
+      .w-panel .g-stage canvas { animation: stageReady 0.9s ease-out; }
+      @keyframes stageReady {
+        from { filter: brightness(0.72) saturate(0.8); }
+        to { filter: none; }
+      }
       .w-panel {
         /* The scenes inside are painted 640 logical px wide. This cap was
          * set for the old bar-and-dot panels and never revisited, so every
