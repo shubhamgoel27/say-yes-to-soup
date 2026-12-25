@@ -11,12 +11,17 @@
  */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { BOOT_MS, launchArgs, settle, slowness } from './e2e-env.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:5675';
 const SHOTS = new URL('./warmth-shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Wall seconds per game second on this machine, measured once the game is up. */
+let SLOW = 1;
+/** Wait `ms` of game time. */
+const wait = (ms) => sleep(ms * SLOW);
 let failures = 0;
 const check = (ok, label) => {
   console.log(`${ok ? 'ok ' : 'FAIL'} ${label}`);
@@ -39,12 +44,13 @@ const whisperText = (page) =>
 const nudgePresent = (page) =>
   page.evaluate(() => !!document.querySelector('#errand .errand-nudge'));
 
+/** Poll until `fn` holds; `timeout` is game time. */
 async function waitFor(fn, label, timeout = 8000, step = 120) {
   const t0 = Date.now();
   for (;;) {
     const v = await fn();
     if (v) return v;
-    if (Date.now() - t0 > timeout) throw new Error(`timeout: ${label}`);
+    if (Date.now() - t0 > timeout * SLOW) throw new Error(`timeout: ${label}`);
     await sleep(step);
   }
 }
@@ -55,6 +61,7 @@ async function closeDialogue(page, max = 40) {
     const s = await wf(page);
     if (!s.dialogue) return;
     await page.keyboard.press('Space');
+    await settle(page);
     await sleep(220);
   }
   throw new Error('dialogue never closed');
@@ -85,14 +92,16 @@ async function winWeave(page) {
       for (const cand of DIRS) {
         if (wrong.has(cand)) continue;
         await page.keyboard.press(ARROW[cand]);
-        await sleep(140);
+        await settle(page); // the loom reads keys once a frame; read it after
+        await wait(140);
         const h = await hint(page);
         if (h.startsWith('The thread slips')) {
           wrong.add(cand);
           await waitInput();
           for (const d of known) {
             await page.keyboard.press(ARROW[d]);
-            await sleep(90);
+            await settle(page);
+            await wait(90);
           }
           continue;
         }
@@ -100,15 +109,15 @@ async function winWeave(page) {
         advanced = true;
         if (h.startsWith('Good.')) {
           await page.keyboard.press('Space'); // next row
-          await sleep(250);
+          await wait(250);
           rowDone = true;
         } else if (h.startsWith('The row holds')) {
           check(row === WEAVE_ROWS - 1, `A: the cloth takes you in on row ${row + 1} of ${WEAVE_ROWS}`);
           // The payoff rests the action key for 450ms after it appears
           // (DONE_GRACE_MS in main.ts): wait that out before closing.
-          await sleep(600);
+          await wait(600);
           await page.keyboard.press('Space'); // close the panel
-          await sleep(400);
+          await wait(400);
           return;
         }
         break;
@@ -119,7 +128,7 @@ async function winWeave(page) {
   throw new Error('weave: rows exhausted without the win');
 }
 
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: launchArgs });
 try {
   // ---------------------------------------------------------------- A + B + C
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -128,9 +137,11 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)));
 
   await page.goto(`${BASE}/?skiptitle`);
-  await waitFor(async () => (await wf(page)).mode === 'play', 'game boots');
+  await waitFor(async () => (await wf(page)).mode === 'play', 'game boots', BOOT_MS);
+  SLOW = await slowness(page);
+  console.log(`(one game second takes ${SLOW.toFixed(1)} s here)`);
   await page.evaluate(() => { document.body.dataset.wfCmd = 'freeze:1:boot'; });
-  await sleep(600);
+  await wait(600);
   // The waking narration opens 900ms into play; close it only once it is up,
   // or it lands later on top of whatever the run is doing.
   await waitFor(async () => (await wf(page)).dialogue === 'intro.wake', 'waking narration opens');
@@ -151,7 +162,7 @@ try {
     return s.map === 'village' && s.tile[0] === carmen[0] && s.tile[1] === carmen[1] + 1;
   }, 'standing below carmen');
   await page.keyboard.press('ArrowUp'); // turn (or bump) to face her
-  await sleep(300);
+  await wait(300);
   await page.keyboard.press('Space');
   await waitFor(async () => {
     const s = await wf(page);
@@ -163,7 +174,7 @@ try {
   // Two lines, then the first choice is "Sit at the loom".
   for (let i = 0; i < 8 && (await wf(page)).dialogue === 'carmen.weaveOffer'; i++) {
     await page.keyboard.press('Space');
-    await sleep(250);
+    await wait(250);
   }
   await waitFor(async () => (await wf(page)).dialogue === 'carmen.weaveStart', 'sat at the loom');
   await closeDialogue(page);
@@ -191,28 +202,30 @@ try {
 
   // ---- B: manual N. No second whisper, nudge gone for good.
   await page.keyboard.press('n');
-  await sleep(2600);
+  await wait(2600);
   check((await whisperText(page)) === null, 'B: re-summon in chaska stays whisper-silent');
   check(!(await nudgePresent(page)), 'B: first manual N retires the nudge');
   await page.screenshot({ path: `${SHOTS}b1-chip-after-first-n.png` });
 
   await page.reload();
-  await waitFor(async () => (await wf(page)).mode === 'play', 'reload boots');
-  await sleep(400);
+  await waitFor(async () => (await wf(page)).mode === 'play', 'reload boots', BOOT_MS);
+  await wait(400);
   check(!(await nudgePresent(page)), 'B: the nudge stays gone across a reload');
   await page.keyboard.press('n');
-  await sleep(2600);
+  await wait(2600);
   check((await whisperText(page)) === null, 'B: chaska whisper never returns after a reload');
 
   // ---- C: la-caleta. First N there, her salt line, once.
   await soup(page, `go('la-caleta')`);
   await waitFor(async () => (await wf(page)).map === 'la-caleta', 'la-caleta loads');
   // The arrival narration takes a beat to open; let it, then put it down.
-  await waitFor(async () => (await wf(page)).dialogue, 'arrival narration opens', 6000).catch(() => null);
+  // On a machine that draws slowly the new map's first frames take longer
+  // still, and an N pressed before the narration opens is swallowed by it.
+  await waitFor(async () => (await wf(page)).dialogue, 'arrival narration opens', 20000).catch(() => null);
   await closeDialogue(page);
-  await sleep(500);
+  await wait(500);
   await page.keyboard.press('n');
-  await sleep(300);
+  await wait(300);
   const cState = await wf(page);
   check(cState.thread?.out === true, `C: N spools in la-caleta (last: ${JSON.stringify(cState.thread?.last)})`);
   const w2 = await waitFor(() => whisperText(page), 'caleta whisper appears', 6000);
@@ -220,7 +233,7 @@ try {
   await page.screenshot({ path: `${SHOTS}c1-caleta-whisper.png` });
   await waitFor(async () => !(await whisperText(page)), 'caleta whisper fades');
   await page.keyboard.press('n');
-  await sleep(2600);
+  await wait(2600);
   check((await whisperText(page)) === null, 'C: caleta whisper shows exactly once');
 
   check(errors.length === 0, `no page errors (${errors.join('; ') || 'none'})`);
@@ -235,12 +248,12 @@ try {
   const errors2 = [];
   page2.on('pageerror', (e) => errors2.push(String(e)));
   await page2.goto(`${BASE}/?skiptitle`);
-  await waitFor(async () => (await wf(page2)).mode === 'play', 'reduced-motion boot');
-  await sleep(600);
+  await waitFor(async () => (await wf(page2)).mode === 'play', 'reduced-motion boot', BOOT_MS);
+  await wait(600);
   await waitFor(async () => (await wf(page2)).dialogue === 'intro.wake', 'reduced-motion waking narration');
   await closeDialogue(page2); // the waking narration again
   await soup(page2, `band()`);
-  await sleep(300);
+  await wait(300);
   check(await nudgePresent(page2), 'D: nudge shows under reduced motion');
   await page2.keyboard.press('n');
   const w3 = await waitFor(() => whisperText(page2), 'reduced-motion whisper', 6000);

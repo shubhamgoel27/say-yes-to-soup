@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { BOOT_MS, launchArgs, slowness } from './e2e-env.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:5881';
 const ONLY = process.env.ONLY?.split(',') ?? null;
@@ -50,7 +51,7 @@ execFileSync('npx', ['tsx', '--test', 'tests/thread.test.ts'], {
 const { states: all, spawns } = JSON.parse(readFileSync(dump, 'utf8'));
 const states = all.filter((s) => !ONLY || ONLY.includes(s.ch));
 
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: launchArgs });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 // A save handed over through sessionStorage lands before the game boots, so
 // the outgoing page's own unload save can never overwrite it.
@@ -80,7 +81,10 @@ const screenOf = (wx, wy) =>
     return { x: ox + (wx - s.cam[0]) * k, y: oy + (wy - s.cam[1]) * k };
   }, [wx, wy]);
 await page.goto(`${BASE}/?skiptitle`);
-await page.waitForFunction(() => !!globalThis.soup, null, { timeout: 20000 });
+await page.waitForFunction(() => !!globalThis.soup, null, { timeout: BOOT_MS });
+// A walk takes game time; on a machine that draws slowly, polls for one last longer.
+const SLOW = await slowness(page);
+console.log(`(one game second takes ${SLOW.toFixed(1)} s here)`);
 
 /** Boot the game into one of the walk's states, at the map's spawn, at midday. */
 async function load(s) {
@@ -97,7 +101,7 @@ async function load(s) {
       await sleep(1000);
     }
   }
-  await page.waitForFunction(() => !!document.body.dataset.wfState && !!globalThis.soup, null, { timeout: 20000 });
+  await page.waitForFunction(() => !!document.body.dataset.wfState && !!globalThis.soup, null, { timeout: BOOT_MS });
   await page.evaluate(() => globalThis.soup.tod(0.35));
   await sleep(900);
 }
@@ -162,7 +166,7 @@ for (const s of states) {
         await sleep(400);
       }
       await page.mouse.click(pt.x, pt.y);
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 40 * SLOW; i++) {
         await sleep(150);
         const w = await st();
         if (w.dialogue || (w.tile[0] === cx && w.tile[1] === cy && !w.auto)) break;
@@ -240,7 +244,7 @@ for (const s of states) {
 
 // Pointer: walkable props are floor to a click; solid ones still answer.
 await page.goto(`${BASE}/?skiptitle&fresh`);
-await page.waitForFunction(() => !!globalThis.soup, null, { timeout: 20000 });
+await page.waitForFunction(() => !!globalThis.soup, null, { timeout: BOOT_MS });
 await page.evaluate(() => globalThis.soup.go('delhi'));
 /** Read through whatever narration is open, so the next warp is not refused. */
 const quiet = async () => {
@@ -292,7 +296,7 @@ for (const [m, px, py, tx, ty, kind, want] of [
     const pt = await screenOf(nx * 16 + 8, ny * 16 - 4); // their head: drawn over the cell above their feet
     await page.mouse.click(pt.x, pt.y);
     let w = await st();
-    for (let i = 0; i < 60 && !w.dialogue; i++) {
+    for (let i = 0; i < 60 * SLOW && !w.dialogue; i++) {
       await sleep(150);
       w = await st();
     }
