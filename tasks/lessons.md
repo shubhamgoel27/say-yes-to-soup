@@ -298,3 +298,13 @@ you would not mind losing tonight.
 - Rule: stop drivers by PID (`lsof -ti :<port>`), and before any e2e gate confirm no other game page is running
   (`lsof -ti :<driver port>` empty, no stray chromium). Gate servers run with `hmr: false, watch: null`, so a
   file save or a server restart cannot reload the page under a test.
+
+## On a box with no GPU, the game's clock runs at a third of the wall (2026-12-25)
+- The Linux server has no GPU access, so Chromium draws through SwiftShader at about six frames a second whatever the
+  flags or viewport, and the loop steps at most 1/20 s a frame. A game second takes 2 to 3 wall seconds. Every e2e
+  "failure" of the fun pass gate (5 attend, warmth's weave and la-caleta, 4 thread) was a wall-clock limit or a read
+  taken before the game had seen the key, and all of them reproduced on base.
+- Rule: time e2e runs on the game's own clock (a panel's `scene.time`), scale waits by measured slowness
+  (tests/e2e-env.mjs), let each key press land (two rAFs) before reading the result, and let staged walkers reach their
+  marks before asking where they are. A drive that times out leaves its panel open, and the next run then drives the
+  leftover: read a cascade of failures from the first one.
