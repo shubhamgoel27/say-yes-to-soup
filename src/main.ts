@@ -7777,11 +7777,13 @@ const threadBtn = vpad.querySelector<HTMLElement>('[data-act="thread"]')!;
 // The floating stick shares the pad's lower-left with the button cluster;
 // the Walking setting decides which of the two is present via a body class,
 // so neither this file nor the pause menu ever call each other about it.
+// A tap on someone drawn in its corner is theirs, however slowly it lifts.
 const stick = makeStick(
   vpad,
   (d) => input.holdDir(d),
   (d) => input.releaseDir(d),
   () => audio.ensure(),
+  (x, y) => mode === 'play' && !!villagerAtPoint(...screenToWorld(x, y)),
 );
 // A blur or a released Cmd drops every held direction; the stick, still
 // believing it held one, ignored the thumb until it changed direction.

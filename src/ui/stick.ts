@@ -23,6 +23,14 @@ export const STICK_GRIP = 1.25;
 
 /** A touch shorter than this that never left the dead zone is a tap. */
 export const STICK_TAP_MS = 450;
+/**
+ * Or one that lasted this few drawn frames, however long the clock says: a
+ * busy phone drawing 7 frames a second reported a quick tap's lift 480 to
+ * 750 ms after its landing, three frames on, and every tap on the ground in
+ * the corner died (r2 M1, r3). A thumb really resting there for half a
+ * second spans thirty frames on a phone keeping up.
+ */
+export const STICK_TAP_FRAMES = 4;
 
 /**
  * Was this touch a tap rather than a steer? The stick's corner covers a
@@ -30,8 +38,11 @@ export const STICK_TAP_MS = 450;
  * on them must reach the world (tap to walk, tap to talk), not die in the
  * stick. A steer is any touch that ever chose a direction.
  */
-export function stickTapped(steered: boolean, maxTravel: number, ms: number): boolean {
-  return !steered && maxTravel < STICK_DEAD && ms < STICK_TAP_MS;
+export function stickTapped(steered: boolean, maxTravel: number, ms: number, frames = Infinity, onPerson = false): boolean {
+  if (steered || maxTravel >= STICK_DEAD) return false;
+  // A touch that landed on someone drawn in the corner is for them, however
+  // long it rested: the r2 and r3 phones lost every tap on Rosa there.
+  return onPerson || ms < STICK_TAP_MS || frames <= STICK_TAP_FRAMES;
 }
 
 /**
@@ -104,7 +115,8 @@ function rememberTaught(): void {
 
 /**
  * Mount the stick into the vpad. `hold`/`release` are the engine's own
- * holdDir/releaseDir; `wake` runs once per fresh touch (audio unlock).
+ * holdDir/releaseDir; `wake` runs once per fresh touch (audio unlock);
+ * `person` says whether someone is drawn at a screen point.
  * Visibility is CSS's business: the region is display:none whenever the
  * player prefers buttons, and inert whenever the pad is quiet.
  */
@@ -113,6 +125,7 @@ export function makeStick(
   hold: (d: Dir) => void,
   release: (d: Dir) => void,
   wake: () => void,
+  person: (x: number, y: number) => boolean = () => false,
 ): Stick {
   const root = document.createElement('div');
   root.className = 'vp-stick';
@@ -161,6 +174,15 @@ export function makeStick(
   let downAt = 0;
   let travel = 0;
   let steered = false;
+  let onPerson = false;
+  // Frames drawn while this touch is down; each touch counts its own.
+  let frames = 0;
+  let touchNo = 0;
+  const countFrames = (n: number) => {
+    if (pointer === null || n !== touchNo) return;
+    frames++;
+    requestAnimationFrame(() => countFrames(n));
+  };
 
   const setHeld = (d: Dir | null) => {
     if (d === held) return;
@@ -197,6 +219,10 @@ export function makeStick(
     downAt = e.timeStamp;
     travel = 0;
     steered = false;
+    onPerson = person(e.clientX, e.clientY);
+    frames = 0;
+    const n = ++touchNo;
+    requestAnimationFrame(() => countFrames(n));
     try {
       root.setPointerCapture(e.pointerId);
     } catch {
@@ -234,7 +260,7 @@ export function makeStick(
   const lift = (e: PointerEvent) => {
     if (e.pointerId !== pointer) return;
     calm();
-    if (e.type === 'pointerup' && stickTapped(steered, travel, e.timeStamp - downAt)) {
+    if (e.type === 'pointerup' && stickTapped(steered, travel, e.timeStamp - downAt, frames, onPerson)) {
       passThrough(root, downX, downY);
     }
   };
