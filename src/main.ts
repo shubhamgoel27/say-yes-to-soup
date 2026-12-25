@@ -69,7 +69,7 @@ import { atFor, doorsFrom, nextMapToward, npcMap, threadWho } from './content/gu
 import { asideFlag } from './content/guide';
 import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath, straighten } from './engine/path';
 import { planBesideProp, planSettle } from './engine/stand';
-import { aimedAt } from './engine/aim';
+import { aimedAt, thingAimed } from './engine/aim';
 import { PETAL_LANE } from './content/oaxaca/map';
 import { BAJADA_NANI, BAJADA_SEAT, BAJADA_VIEW, bajadaDescent } from './content/dev/labajada';
 import { slideAround } from './engine/slide';
@@ -3126,6 +3126,10 @@ function moundsHere(): Sprite[] {
   return mounds.filter((m) => !state.has(m.spot.flag)).map((m) => m.sprite);
 }
 
+function moundCells(): [number, number][] {
+  return moundsHere().map((m) => [m.actor.x, m.actor.y]);
+}
+
 function villagersHere(): Villager[] {
   // A villager with a `when` is only in town while it holds (travelers,
   // homecomings). Everyone else simply lives here. The fully night-faded are
@@ -6091,7 +6095,7 @@ function update(dt: number) {
     renderer.setHint(null);
   }
   // The undug mounds glint until they are dug, wherever you stand.
-  renderer.setGlints(moundsHere().map((m) => [m.actor.x, m.actor.y]));
+  renderer.setGlints(moundCells());
   updatePapas(dt);
   updateSitting(dt);
   updateWarp(dt);
@@ -7400,7 +7404,12 @@ glCanvas.addEventListener('pointerdown', (e) => {
   const [wx, wy] = screenToWorld(e.clientX, e.clientY);
   const tx = Math.floor(wx / TILE);
   const ty = Math.floor(wy / TILE);
-  if (map.inBounds(tx, ty)) requestMove(tx, ty, villagerAtPoint(wx, wy));
+  if (!map.inBounds(tx, ty)) return;
+  const hit = villagerAtPoint(wx, wy);
+  // A click near a glinting mound is the mound's: walk to it and dig.
+  const mound = thingAimed(wx, wy, moundCells(), !!hit);
+  if (mound) requestMove(mound[0], mound[1]);
+  else requestMove(tx, ty, hit);
 });
 
 // Cursor affordance: a pointer over anything the action button would engage.
@@ -7416,7 +7425,7 @@ glCanvas.addEventListener('pointermove', (e) => {
     const [wx, wy] = screenToWorld(e.clientX, e.clientY);
     const tx = Math.floor(wx / TILE);
     const ty = Math.floor(wy / TILE);
-    if (map.inBounds(tx, ty) && (villagerAtPoint(wx, wy) || interactableAt(tx, ty))) cursor = 'pointer';
+    if (map.inBounds(tx, ty) && (villagerAtPoint(wx, wy) || interactableAt(tx, ty) || thingAimed(wx, wy, moundCells()))) cursor = 'pointer';
   }
   if (glCanvas.style.cursor !== cursor) glCanvas.style.cursor = cursor;
 });

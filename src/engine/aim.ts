@@ -83,3 +83,38 @@ export function aimedAt<T>(wx: number, wy: number, bodies: AimBody<T>[]): T | un
   }
   return undefined;
 }
+
+/**
+ * How far from a small ground thing's drawn heart a click still means it, in
+ * world px: most of a tile. A glinting mound is drawn small and low in its
+ * cell, and a click a little under it landed on the path below; the walk
+ * ended beside the mound and the dig waited for a second press (r3 fresh).
+ */
+export const THING_REACH = 13;
+/** How far below its cell's centre a mound's heart is drawn, in world px. */
+export const MOUND_DROP = 4;
+
+/**
+ * The small ground thing (an undug mound) a click at (wx, wy) means: the
+ * nearest whose drawn heart is within reach, or null. A person drawn under
+ * the pointer keeps the click unless it lands on the thing itself, in its
+ * own half-tile, since a head drawn over a mound row is the larger target.
+ */
+export function thingAimed(
+  wx: number,
+  wy: number,
+  cells: [number, number][],
+  personThere = false,
+): [number, number] | null {
+  const reach = personThere ? TILE / 2 : THING_REACH;
+  let best: [number, number] | null = null;
+  let bestD = Infinity;
+  for (const [x, y] of cells) {
+    const d = Math.hypot(wx - (x * TILE + TILE / 2), wy - (y * TILE + TILE / 2 + MOUND_DROP));
+    if (d <= reach && d < bestD) {
+      best = [x, y];
+      bestD = d;
+    }
+  }
+  return best;
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { aimedAt, AIM_LAG_MS } from '../src/engine/aim';
+import { aimedAt, AIM_LAG_MS, MOUND_DROP, thingAimed } from '../src/engine/aim';
 import { wordsLiftTarget } from '../src/engine/camera';
 import { TILE } from '../src/engine/config';
 import { slideAround, type SlideGround } from '../src/engine/slide';
@@ -49,6 +49,26 @@ describe('a click means the person it was aimed at', () => {
   it('a near miss by a pixel or two still lands', () => {
     const bodies = [{ who: 'bantu', at: at(5, 5) }];
     assert.equal(aimedAt(5 * TILE + 1, 5 * TILE + 8, bodies), 'bantu');
+  });
+});
+
+describe('a click near a glinting mound means the mound (r3 fresh, s10)', () => {
+  const heart = (cx: number, cy: number): [number, number] => [cx * TILE + TILE / 2, cy * TILE + TILE / 2 + MOUND_DROP];
+  it('on it, or a little under it on the path, is the mound', () => {
+    const [hx, hy] = heart(5, 5);
+    assert.deepEqual(thingAimed(hx, hy, [[5, 5]]), [5, 5]);
+    // The critic's click: the path cell below, most of a tile under the heart.
+    assert.deepEqual(thingAimed(hx, 6 * TILE + 6, [[5, 5]]), [5, 5]);
+  });
+  it('two tiles off is a walk, and the nearer of two mounds wins', () => {
+    const [hx, hy] = heart(5, 5);
+    assert.equal(thingAimed(hx + 2 * TILE, hy, [[5, 5]]), null);
+    assert.deepEqual(thingAimed(hx + TILE * 0.7, hy, [[5, 5], [6, 5]]), [6, 5]);
+  });
+  it('a person drawn there keeps the click unless it is on the mound itself', () => {
+    const [hx, hy] = heart(5, 5);
+    assert.equal(thingAimed(hx, hy + TILE * 0.7, [[5, 5]], true), null);
+    assert.deepEqual(thingAimed(hx, hy + 2, [[5, 5]], true), [5, 5]);
   });
 });
 
