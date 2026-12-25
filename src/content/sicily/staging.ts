@@ -102,10 +102,13 @@ export const STAGING: Staging = {
     // Then down the mole to see you off.
     // Nearest the gangway, with the parcel.
     { id: 'concetta', when: SEEING_OFF, map: 'sicily', at: [40, 21], dir: 'up' },
-    { id: 'alfio', when: SEEING_OFF, map: 'sicily', at: [36, 20], dir: 'right' },
+    // Along the parapet row, with Nino and his bag (38,19), so the quay row
+    // stays a clear walk out to Patanè and the gangway. Strung across both
+    // rows, the crowd had the player weaving round them.
+    { id: 'alfio', when: SEEING_OFF, map: 'sicily', at: [36, 19], dir: 'right' },
     { id: 'turi', when: SEEING_OFF, map: 'sicily', at: [34, 19], dir: 'right' },
     // Trying to bless it from the root of the mole, unheard.
-    { id: 'donsaro', when: SEEING_OFF, map: 'sicily', at: [32, 20], dir: 'right' },
+    { id: 'donsaro', when: SEEING_OFF, map: 'sicily', at: [32, 19], dir: 'right' },
     { id: 'rosaria', when: SEEING_OFF, map: 'sicily', at: [30, 21], dir: 'right' },
   ],
 };
