@@ -1217,6 +1217,12 @@ export const OAXACA_NODES: NodeMap = {
   'c9.ex.petals1': {
     lines: [{ text: 'A thin line of last year’s petals pressed into the earth. The path remembers being lit.' }],
   },
+  'c9.ex.velanani': {
+    lines: [
+      { text: 'Two lights facing the road, inside one ring of marigolds.' },
+      { text: 'Against Refugio’s leans the photograph from her altar: a girl about to laugh at something out of frame.' },
+    ],
+  },
   'c9.ex.velaspot': {
     lines: [{ text: 'A swept place on the wall’s foot, beside Refugio’s candle, with a ring of petals round it. Kept for a second light.' }],
   },
@@ -1519,6 +1525,7 @@ export const OAXACA_EXAMINES: Record<string, ExamineArm[]> = {
   ],
   ristra: [{ node: 'c9.ex.ristra' }],
   veladora: [{ node: 'c9.ex.veladora' }],
+  velanani: [{ node: 'c9.ex.velanani' }],
   panstall: [{ node: 'c9.ex.panstall' }],
   barrostall: [{ node: 'c9.ex.barrostall' }],
   telar: [{ node: 'c9.ex.telar' }],

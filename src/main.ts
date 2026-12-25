@@ -2506,6 +2506,7 @@ let talkSeat: TalkSeat | null = null;
 let talkSeatTried: TalkSeat | null = null;
 function updateTalkSeats() {
   const s = textbox.isOpen ? SEATS.find((x) => x.map === map.id && x.nodes.includes(textbox.currentNode)) : undefined;
+  textboxEl.classList.toggle('up', !!s?.wordsUp);
   if (s) {
     if (talkSeat === s || player.isMoving || settleSteps.has(player)) return;
     const [px, py] = player.occupies();
@@ -6597,6 +6598,8 @@ function viewScale(): number {
  */
 let wordsLift = 0;
 let wordsTop = -1;
+/** The box's bottom edge when it sits at the top of the frame (TalkSeat wordsUp), else -1. */
+let wordsUnder = -1;
 let wordsTopAt = -Infinity;
 const WORDS_MARGIN = 6; // logical px of air between feet and the box
 const WORDS_HEADROOM = 6; // and between the hats and the frame's top
@@ -6634,6 +6637,7 @@ function liftForWords(dt: number) {
       wordsTopAt = now;
       const r = document.getElementById('textbox')?.getBoundingClientRect();
       wordsTop = r && r.height > 0 ? r.top : -1;
+      wordsUnder = r && r.height > 0 && textboxEl.classList.contains('up') ? r.bottom : -1;
     }
     if (wordsTop > 0) {
       let feet = -Infinity;
@@ -6643,8 +6647,10 @@ function liftForWords(dt: number) {
         feet = Math.max(feet, ry + TILE);
         head = Math.min(head, ry - FIGURE_HAT);
       }
-      const boxWorld = screenToWorld(0, wordsTop)[1];
-      const topWorld = screenToWorld(0, 0)[1];
+      // Words at the top: clear of the box above and the frame's foot below.
+      const up = wordsUnder > 0;
+      const boxWorld = screenToWorld(0, up ? window.innerHeight : wordsTop)[1];
+      const topWorld = screenToWorld(0, up ? wordsUnder : 0)[1];
       // Clear of the box below and of the frame's top above, at either edge of the map.
       target = wordsLiftTarget(head, feet, topWorld, boxWorld, WORDS_MARGIN, WORDS_HEADROOM);
     }

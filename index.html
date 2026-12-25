@@ -511,6 +511,9 @@
         color: var(--ink);
       }
       /* Woven trim along the top, from the locked palette. */
+      /* The words at the top of the frame, for a scene that sits low in it
+       * (the vigil's two lights on the wall's foot). */
+      #textbox.up { top: max(18px, env(safe-area-inset-top)); bottom: auto; }
       #textbox::before {
         content: '';
         position: absolute;

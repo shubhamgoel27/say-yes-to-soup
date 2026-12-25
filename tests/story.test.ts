@@ -5,11 +5,12 @@ import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from '../
 import { GameState } from '../src/engine/state';
 import { Textbox } from '../src/ui/textbox';
 import { ArmedCards } from '../src/engine/armed';
-import { COMPLETIONS, EXAMINES, GAMES, NODES, NPCS, REGION_MAPS, TASKS } from '../src/content/world';
+import { COMPLETIONS, DRESSINGS, EXAMINES, GAMES, NODES, NPCS, REGION_MAPS, TASKS } from '../src/content/world';
 import { ARMED_TASKS, asideFlag } from '../src/content/guide';
 import { BLOCKING, SEATS } from '../src/content/staging';
 import { PRANZO_DRESSINGS } from '../src/content/sicily/staging';
-import { PETAL_LANE } from '../src/content/oaxaca/map';
+import { PETAL_LANE, VIGIL_SPOT } from '../src/content/oaxaca/map';
+import { VIGIL_PETATE } from '../src/content/oaxaca/staging';
 
 /**
  * Story and flow snags from the second round of play: things the player is
@@ -207,5 +208,26 @@ describe('hello before mail, and the deom kept a surprise', () => {
     assert.ok(deom.when?.has?.includes('c5.hotteok.done'));
     const between = tasksFor(['c5.arrived', 'c5.met.sunhee', 'c5.met.cook', 'c5.sunhee2', 'c5.met.mija', 'letter.read.c5.marisol']);
     assert.ok(!between.some((t) => t.who === 'sunhee' && /One more visit/.test(t.text)));
+  });
+});
+
+describe('the vigil is framed on her two lights', () => {
+  it('the tellers sit on the blanket they brought, behind the two lights', () => {
+    const tellers = BLOCKING.filter((b) => b.map === 'camposanto' && b.when.has?.includes('c9.candle.set'));
+    assert.equal(tellers.length, 3);
+    const blanket = new Set(VIGIL_PETATE.map((c) => c.join()));
+    for (const t of tellers) {
+      assert.ok(t.sit, `${t.id} sits`);
+      assert.ok(blanket.has(t.at.join()), `${t.id} sits on the petate, not beside it (${t.at})`);
+    }
+    const lights = [VIGIL_SPOT, [VIGIL_SPOT[0] + 1, VIGIL_SPOT[1]]].map((c) => c.join());
+    assert.ok(tellers.some((t) => lights.includes(`${t.at[0]},${t.at[1] + 1}`)), 'someone sits right behind the lights');
+  });
+
+  it('her pair is not one more veladora, and the words leave the foot of the frame to them', () => {
+    const d = DRESSINGS.find((x) => x.map === 'camposanto' && x.when?.has?.includes('c9.candle.set') && x.cells?.some(([, , def]) => def?.t === 'velanani'));
+    assert.ok(d, 'her two lights are dressed as hers');
+    const stories = SEATS.find((s) => s.nodes.includes('c9.vigil.stories'))!;
+    assert.ok(stories.wordsUp, 'the stories are read with the words at the top');
   });
 });
