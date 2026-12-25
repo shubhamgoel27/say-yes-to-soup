@@ -1175,7 +1175,9 @@ state.on('journal', (id) => {
   const named = entry?.tab === 'words' ? `the word \u201c${title}\u201d` : title;
   // Learned mid-talk, a word or a dish lifts out of the words instead
   // (ui/yes.ts), and brings its own chime and spark.
-  if (journalClosing() || !textbox.isOpen || !yes.takesPage(id)) {
+  // A papa held up overhead is already the dish's moment: its page does not
+  // also lift out of the words (the first dig stacked papa, plate and box).
+  if (journalClosing() || !textbox.isOpen || papaPop.holding || !yes.takesPage(id)) {
     if (!journalClosing()) toasts.show(`✎ a page fills: ${named}`);
     audio.chime();
     const [px, py] = player.renderPos();
@@ -3057,10 +3059,11 @@ const papaPop = new PapaPop(() => calmFlash(), (i) => {
   renderer.puffAt(x, y);
 });
 let papaClock = 0;
-/** Just over the traveler's head, world px: where a dug papa is held up. */
+/** Just over the traveler's head, world px: where a dug papa is held up,
+ * with a little air between it and the chullo so the two golds part. */
 function papaHands(): [number, number] {
   const [px, py] = player.renderPos();
-  return [px + TILE / 2, py - 16];
+  return [px + TILE / 2, py - 20];
 }
 /** An undug mound under the traveler's own feet, which the body hides. */
 function moundUnderfoot(): [number, number] | null {
