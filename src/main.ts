@@ -73,6 +73,7 @@ import { PETAL_LANE } from './content/oaxaca/map';
 import { BAJADA_NANI, BAJADA_SEAT, BAJADA_VIEW, bajadaDescent } from './content/dev/labajada';
 import { slideAround } from './engine/slide';
 import { claimPerches } from './engine/perch';
+import { seatOnto } from './engine/seat';
 import { ROUTE } from './content/route';
 import type { Cond, NpcDef } from './content/schema';
 import type { WorldTask } from './content/world';
@@ -4704,9 +4705,9 @@ const CREAKY_SEATS = new Set(['bench', 'charpai', 'stool']);
 /** Thoughts rise from the sitter's head, in Nani's hand (ui/thoughts.ts). */
 const sitThoughts = new SitThoughts($('hud'), () => calmFlash());
 
-/** `kind`: the seat sat on. `breath` (after the telegram): no seat, sat
- * down where you stand, and nothing rises for a long while. */
-function startSitting(kind = '', breath = false) {
+/** `kind`: the seat sat on, at `at`. `breath` (after the telegram): no seat,
+ * sat down on the floor where you stand, and nothing rises for a long while. */
+function startSitting(kind = '', breath = false, at?: [number, number]) {
   sitting = true;
   if (CREAKY_SEATS.has(kind)) audio.creak();
   sitT = breath ? -24 : 0;
@@ -4714,6 +4715,13 @@ function startSitting(kind = '', breath = false) {
   sitLineIdx = 0;
   player.frozen = true;
   player.pose = 'sit';
+  renderer.sitOnFloor(player, breath);
+  if (at) {
+    // Drawn on the seat, not beside it (engine/seat.ts).
+    const seat = seatOnto(player.occupies(), at, !map.solid(at[0], at[1]));
+    player.nudge = seat.nudge;
+    player.face(seat.face);
+  }
   audio.setSitting(true);
   toasts.show(
     breath
@@ -4727,6 +4735,8 @@ function standUp() {
   sitThoughts.clear();
   player.frozen = false;
   player.pose = 'none';
+  player.nudge = [0, 0];
+  renderer.sitOnFloor(player, false);
   audio.setSitting(false);
 }
 
@@ -4977,7 +4987,7 @@ function tryInteract(aimFirst = true): boolean {
   }
   const kind = map.object(fx, fy)?.t ?? map.ground(fx, fy).t;
   if (sitKindsOn(map.id).has(kind)) {
-    startSitting(kind);
+    startSitting(kind, false, [fx, fy]);
     return true;
   }
   const arm = EXAMINES[kind]?.find(
