@@ -308,3 +308,15 @@ you would not mind losing tonight.
   (tests/e2e-env.mjs), let each key press land (two rAFs) before reading the result, and let staged walkers reach their
   marks before asking where they are. A drive that times out leaves its panel open, and the next run then drives the
   leftover: read a cascade of failures from the first one.
+
+## Running a dozen agents at once on one box (2026-12-25)
+- Six critics with a browser each pushed the load to 60 to 120 and made every motion judgement worthless. Builders
+  then queued behind one browser lock. Rule: give browser jobs a small pool of slots (three worked: a runner that takes
+  the first free lock), cap each run at about five minutes, and leave unit tests unlocked.
+- Agents stop mid-task when the account's usage limit hits. Rule: brief them to commit after every finished item, and
+  resume them with where they stopped, never start fresh.
+- A ready beat that a first press may skip makes any "mashing is no quicker than care" check unfair by exactly the
+  beat. Time play from when the panel's own clock starts (soup.ready()). The kingyo version of that check is still
+  noisy (the fish are random): it failed 1 of 5 runs. Read one failure there as noise until it repeats.
+- Two workstreams can each be right and still break each other at the merge (the generic sit framing undid La Bajada's
+  authored pan to the sea). After every merge, replay each authored moment that two workstreams both touched.

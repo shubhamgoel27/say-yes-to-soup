@@ -773,3 +773,12 @@ and the thread, errand box and phone input wear the player down.
 - [x] flow: Delhi/Zanzibar/shutter bugs, one-press thread, errand box, dog priority, vigil candle, marigold path, telegram, La Bajada, mail
 - [x] phone: stick, onPoint minigames, landscape panels, rotate card, legends, haptics, flyleaf, cold load, notch
 - [x] merge into fun-pass, gate (check, npm test, e2e), critic round 2, compare scores
+
+### Review (fun pass, Dec 23 to 26)
+- Round 2 averages, six critics: hook 7.0→7.7, pace 6.2→6.8, feel 6.2→7.2, delight 8.3→8.8, clarity 7.0→7.2,
+  memorability 7.2→8.1, would-finish 6.8→7.5. Minigames 6.24→6.97. Every finish louder than its play (+2.8 to +8.9 dB).
+- Then a polish round (yes, games, keep, story) on round 2's notes, and a final round (hub counts, slide round bodies,
+  click digs, reload keeps the scene, portrait framing) on a fresh critic's notes (hook 8, delight 9, feel 6, pace 6).
+- Gate: tsc clean, npm test 889/889, warmth 18/18, phone 17/17, thread 173/173, attend 33/34 (kingyo noise, 4 of 5 green).
+- Still open: sail and mole decisions, Busan auction, carried items on the sprite, trailer re-cut around the bowl beat.
+- Summary page: ../soup-preview/fun-pass-review/index.html; playable build: ../soup-preview/fun-pass/index.html.
