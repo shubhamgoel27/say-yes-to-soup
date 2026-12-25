@@ -734,12 +734,19 @@
       .j-tabs {
         position: relative;
         display: flex;
-        gap: 3px;
+        gap: 2px;
         margin: 10px -6px 12px;
         border-bottom: 1.5px solid rgba(43, 33, 24, 0.4);
       }
+      /* Ten tabs fit the desk's book at these widths; if Large text still
+       * outgrows it, the journal marks the strip and it scrolls instead of
+       * cutting the last tab to "Sta". */
+      .j-tabs.scroll { overflow-x: auto; scrollbar-width: none; }
+      .j-tabs.scroll::-webkit-scrollbar { display: none; }
+      .j-tabs.scroll .j-tab { flex: 0 0 auto; }
       .j-tab {
-        padding: 4px 12px 3px;
+        flex: 0 0 auto;
+        padding: 4px 8px 3px;
         font-size: var(--fs-13);
         /* Darker than the paper tier: the tab's own tinted gradient eats a
          * quarter of the contrast, so the ink starts deeper to stay >= 4.5:1. */

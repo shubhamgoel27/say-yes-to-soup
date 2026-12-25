@@ -523,6 +523,8 @@ export class JournalUI {
     const strip = this.root.querySelector<HTMLElement>('.j-tabs');
     const row = this.root.querySelector<HTMLElement>('.j-tabrow');
     if (!strip || !row) return;
+    // A strip its tabs outgrow scrolls rather than clipping the last one.
+    strip.classList.toggle('scroll', strip.scrollWidth > strip.clientWidth + 1);
     strip.scrollLeft = prevScroll;
     const on = strip.querySelector<HTMLElement>('.j-tab.on');
     if (on) {
