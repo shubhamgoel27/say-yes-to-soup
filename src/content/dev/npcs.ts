@@ -916,7 +916,12 @@ export const NODES: NodeMap = {
   // loom (her.zoila gates the entry). Aurelio does not retell her; he hands
   // over what he kept. Her portrait lives in the journal's Nani margins.
   'aurelio.nani.meet': {
-    lines: [{ who: 'Don Aurelio', text: 'Allillanchu. At last. I have watched you run errands past my well since you came up the valley.' }],
+    lines: [
+      { who: 'Don Aurelio', text: 'Allillanchu. At last. I have watched you run errands past my well since you came up the valley.' },
+      // The seed, for a player who found Carmen first: he has been looking
+      // at the stitch every time you passed, and now you see him do it.
+      { text: 'His eyes drop to the journal in your hands, to the red stitch down its spine. They have been there every time you passed.' },
+    ],
     choices: [
       { text: '"...Alli... llanchu?"', goto: 'aurelio.nani.echo' },
       { text: 'Stand with him at the well', goto: 'aurelio.nani.sit' },
