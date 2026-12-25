@@ -433,25 +433,28 @@ export const RETURN_NODES: NodeMap = {
       { text: 'You hand over the small wrapped thing that crossed an ocean. He opens it the way he does everything: eventually.' },
       { who: 'Don Aurelio', text: 'Ayni, wawa. It crosses oceans fine. I always suspected it would.' },
     ],
-    next: 'c10.aurelio.eat',
+    // The yes is still yours to say, after the telling.
+    choices: [{ text: 'Say yes to soup', goto: 'c10.aurelio.eat' }],
   },
   'c10.aurelio.ofrenda': {
     lines: [
       { text: 'You tell him: his parcel from the Seto sea went on her ofrenda in Oaxaca, between the marigolds and the bread.' },
       { who: 'Don Aurelio', text: 'Then it reached the right hands by the long road. She always did take my share of the good things.' },
     ],
-    next: 'c10.aurelio.eat',
+    // The yes is still yours to say, after the telling.
+    choices: [{ text: 'Say yes to soup', goto: 'c10.aurelio.eat' }],
   },
   'c10.aurelio.ledger': {
     lines: [
       { text: 'You tell him about a ledger in a valley, and a line that waited fifty years: Zoila, 1975. Owed.' },
       { who: 'Don Aurelio', text: 'And you paid it. A debt does not expire, I told you once. Neither does the thanks.' },
     ],
-    next: 'c10.aurelio.eat',
+    // The yes is still yours to say, after the telling.
+    choices: [{ text: 'Say yes to soup', goto: 'c10.aurelio.eat' }],
   },
   'c10.aurelio.eat': {
     lines: [
-      { text: 'You say yes to soup. The well rope creaks.' },
+      { text: 'He ladles. The well rope creaks.' },
       { who: 'Don Aurelio', text: 'She would have liked this exact nothing, your grandmother. Most of what she loved was this exact nothing.' },
       { who: 'Don Aurelio', text: 'Eat. Then go be greeted; the village has been rehearsing.' },
     ],

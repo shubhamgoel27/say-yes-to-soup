@@ -1414,6 +1414,9 @@ export const SHIONOURA_NODES: NodeMap = {
     ],
     effects: ['set:c4.seen.neko3'],
   },
+  'c4.ex.neko.house': {
+    lines: [{ text: 'Fumi’s cat sleeps on the boards by the window, in the one square of sun, as if she had never held anybody’s mail.' }],
+  },
   'c4.ex.neko3b': {
     lines: [
       { text: 'One ear swivels toward you and stands down. Classified: harmless, carries no snacks.' },
@@ -1589,6 +1592,8 @@ export const SHIONOURA_EXAMINES: Record<string, ExamineArm[]> = {
     // Marisol's letter came to the house, not the window: under the cat.
     // Once Fumi has said her shoes! and her welcome, never before them.
     { map: 'minshuku', when: { has: ['met.fumi'], not: ['letter.read.c4.marisol'] }, node: 'c4.mail.neko', cue: true },
+    // Indoors she has the window, not the grandmothers' bench.
+    { map: 'minshuku', node: 'c4.ex.neko.house' },
     { when: { not: ['c4.seen.neko3'] }, node: 'c4.ex.neko3' },
     { node: 'c4.ex.neko3b' },
   ],

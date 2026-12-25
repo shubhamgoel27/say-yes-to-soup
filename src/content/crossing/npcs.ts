@@ -830,7 +830,7 @@ export const CROSSING_NODES: NodeMap = {
   },
   // Your turn at the mic is played (the karaoke panel); this is the cheer after.
   'c3.sung': {
-    lines: [{ text: 'Somebody prints the score on a napkin and pins it over the range: 74. It stays there for the rest of the crossing.' }],
+    lines: [{ text: 'Somebody prints the score on a napkin: 74. Ben folds it into his apron pocket like a recipe he means to keep.' }],
     effects: ['clear:c3.sing.start', 'set:c3.sing.done'],
   },
 

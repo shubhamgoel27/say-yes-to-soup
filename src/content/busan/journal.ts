@@ -234,7 +234,8 @@ export const BUSAN_TASKS: TaskDef[] = [
     who: 'gong',
   },
   {
-    when: { has: ['c5.arrived'], not: ['c5.berth', 'c5.complete'] },
+    // A regular by the extra fish: no longer a stranger to anyone here.
+    when: { has: ['c5.arrived'], not: ['c5.deom', 'c5.berth', 'c5.complete'] },
     text: 'Nobody on this lane has time for a stranger yet. Keep turning up at the same stalls; a regular gets treated differently.',
     // Not Mr. Bak: he finds you, at ramming speed, and never stands still
     // long enough to be a destination.

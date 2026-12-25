@@ -254,7 +254,7 @@ export const CROSSING_TASKS: TaskDef[] = [
     // Fed means the coffee page, not only the meeting: a reload between
     // the two used to say 'Ben has fed you' to someone he had not.
     when: { has: ['c3.arrived', 'c3.met.ben', 'page.dishes.galleycoffee'], not: ['c3.complete'] },
-    text: 'Ben has fed you; the ship is yours to walk. Go round the rail all the way: two dozen people live on this deck, and every one of them has a watch to keep.',
+    text: 'Ben has fed you; the ship is yours to walk. Go round the rail all the way: everyone who lives on this deck has a watch to keep.',
     who: ['hanaC3', 'olena', 'joseph', 'bosun', 'riosC3', 'mangben'],
   },
   {
