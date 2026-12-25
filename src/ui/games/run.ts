@@ -34,7 +34,7 @@
  * RUN.ready: seconds left of the ready beat, set by readyBeat() as a panel
  * opens. The page arrives and holds still before the game's clock starts,
  * so a first call or a first swell never plays on the press that closed the
- * conversation. A press inside it only ends it (Space skips, as ever).
+ * conversation. A fresh press or touch inside it ends it and plays on.
  */
 export const RUN = { hard: false, held: false, who: null as string | null, ready: 0 };
 

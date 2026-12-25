@@ -9,6 +9,7 @@ import { PETALS, paintOnigiri } from './plates';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold } from './attend';
 import { type PointPhase } from './point';
+import { keysOrTaps } from '../responsive';
 
 
 /** The panel chrome inherits line-height 0; give the hint real lines so long copy wraps. */
@@ -133,7 +134,7 @@ export class KingyoPanel {
     this.stock();
     this.hint = this.hard
       ? 'The uncle brings out the festival paper, thin as a rumor. The fish have heard about you. Arrows and Space, and no wasted dips.'
-      : 'The poi is paper. Arrows to drift it, Space to scoop. Gently.';
+      : keysOrTaps('The poi is paper. Arrows to drift it, Space to scoop. Gently.', 'The poi is paper. Drag it along the tub, lift your finger to scoop. Gently.');
     this.poiX = 0.5;
     this.dipT = 0;
     this.ripples = [];

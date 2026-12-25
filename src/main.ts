@@ -6174,10 +6174,10 @@ function update(dt: number) {
         audio.pageFlip();
       } else if (helpKey && !panelDone(g.panel)) {
         showHowto(g, true);
-      } else if (RUN.ready > 0) {
-        // The page is still arriving: a press only ends the wait.
-        if (act) RUN.ready = 0;
       } else {
+        // A fresh press inside the ready beat ends it and plays: the beat
+        // only keeps the clock from starting under a hand that is not there yet.
+        if (act) RUN.ready = 0;
         if (menuDir) g.panel.onDir(menuDir);
         if (act && !resting) g.panel.onAction();
         g.panel.hold?.(!resting && input.actionHeld());
@@ -7546,11 +7546,8 @@ function attachPanelPointer(
     // held, and a press that reached it now would land a frozen marker in
     // the gold (or play a card behind "Keep at it"). Only the card answers.
     if (uiCardOpen()) return;
-    // Inside the ready beat a touch only ends the wait, as a press does.
-    if (RUN.ready > 0) {
-      RUN.ready = 0;
-      return;
-    }
+    // A touch inside the ready beat ends it, as a press does, and plays on.
+    RUN.ready = 0;
     // A painted key cap is a button: it presses its own key, whatever
     // third of the card it sits in. So is a cap in the legend row, under
     // a finger (a desk's mouse keeps the compass there, as it always had).

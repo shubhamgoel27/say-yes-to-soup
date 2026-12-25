@@ -8,6 +8,7 @@ import { RECALL } from './recall';
 import { DINNER_CLEARED, DINNER_DRESSING, FESTIVAL_DRESSING, STAGING } from './staging';
 import { DashiPanel, KingyoPanel } from '../../ui/games/shionoura';
 import { handWords } from '../../ui/games/scene';
+import { keysOrTaps } from '../../ui/responsive';
 
 /** Chapter Four: Shionoura, where the Inland Sea keeps festival time. */
 export const CHAPTER: ChapterDef = {
@@ -71,7 +72,10 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'c4.kingyo.won',
       title: 'The paper scoop',
       howTo: [
-        handWords('Arrows drift the poi; Space dips it under a shallow goldfish. The deep ones have done this before.'),
+        keysOrTaps(
+          'Arrows drift the poi; Space dips it under a shallow goldfish. The deep ones have done this before.',
+          'Drag the poi along the tub; lift your finger to dip it under a shallow goldfish. The deep ones have done this before.',
+        ),
         'Dip into empty water and the uncle steadies your wrist a moment. Paper always loses to water in the end; when it tears, he hands you another.',
       ],
       hardHow:

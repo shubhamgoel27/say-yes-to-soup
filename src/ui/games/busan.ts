@@ -6,6 +6,7 @@ import { PETALS, paintHotteok } from './plates';
 import { Rng, dot, oval, rr, rect, vgrad, surface, shade, glowSpot } from '../../art/pix';
 import { RUN, coach, freshRun } from './run';
 import { Hold } from './attend';
+import { keysOrTaps } from '../responsive';
 
 /**
  * Busan's hands-on verb: the hotteok griddle.
@@ -496,7 +497,10 @@ export class HotteokPanel {
     this.marks.clear();
     this.hint = this.hard
       ? 'The iron runs hot this morning: five discs, a thin band of gold, and it only gets faster. Mi-ja will pardon one dark one. Not two.'
-      : 'The dough lands on the iron. Hold Space to lean on the press, and let go when it fills the chalk ring.';
+      : keysOrTaps(
+          'The dough lands on the iron. Hold Space to lean on the press, and let go when it fills the chalk ring.',
+          'The dough lands on the iron. Hold a finger on it to lean on the press, and lift it when the dough fills the chalk ring.',
+        );
     this.root.hidden = false;
     this.scene.restart();
     this.setHint = mountScene(this.root, 'The Hotteok Griddle', this.scene, HOTTEOK_LEGEND).setHint;
@@ -591,7 +595,7 @@ export class HotteokPanel {
     this.audio.slosh();
     this.scene.burst(DX, DY, { n: calm() ? 4 : 12, speed: 90, color: '#ffd98a', kind: 'spark', size: 1.8, life: 0.45, grav: 200 });
     const flatLines = [
-      'Flat to the ring, sugar sealed inside. Now the heat: Space flips it on the gold.',
+      keysOrTaps('Flat to the ring, sugar sealed inside. Now the heat: Space flips it on the gold.', 'Flat to the ring, sugar sealed inside. Now the heat: tap to flip it on the gold.'),
       'Right to the chalk. "Good wrist," says Mi-ja. Watch the edge go amber, then flip.',
       'A clean round, edge to edge. The last one: flip it on the gold.',
     ];

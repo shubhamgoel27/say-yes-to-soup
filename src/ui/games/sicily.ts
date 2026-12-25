@@ -7,6 +7,7 @@ import { Rng, dot, oval, rect, rr, shade, surface } from '../../art/pix';
 import { RUN, coach, freshRun, tip } from './run';
 import { Hold, missLine } from './attend';
 import { type PointPhase } from './point';
+import { keysOrTaps } from '../responsive';
 
 /**
  * Sicily's three hands-on verbs, each painted as a small moving picture.
@@ -558,7 +559,10 @@ export class ScopaPanel {
     this.startRound();
     this.hint = this.hard
       ? 'Tonight he plays to eight, and he plays properly: sevens guarded, nothing light left lying. Lose the match and the evening is his. Left and right pick, Space plays.'
-      : 'One short deal tonight. Left and right pick a card, Space plays it. Match a table card, or sum several. Sweep the table for a scopa.';
+      : keysOrTaps(
+          'One short deal tonight. Left and right pick a card, Space plays it. Match a table card, or sum several. Sweep the table for a scopa.',
+          'One short deal tonight. Tap a card to raise it, tap it again to play. Match a table card, or sum several. Sweep the table for a scopa.',
+        );
     this.root.hidden = false;
     this.setHint(this.hint);
   }

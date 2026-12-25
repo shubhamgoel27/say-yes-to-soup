@@ -332,8 +332,8 @@ function diamond(g: CanvasRenderingContext2D, x: number, y: number, r: number, c
 }
 
 const LOOM_LEGEND = [
-  { keys: ['left', 'up', 'right', 'down'], does: 'call the sequence back, as the basket shows' },
-  { keys: ['space'], does: 'the next row' },
+  { keys: ['left', 'up', 'right', 'down'], does: 'call the sequence back, as the basket shows', touch: 'tap the balls in the order the basket showed' },
+  { keys: ['space'], does: 'the next row', touch: null },
 ] as const;
 
 export class WeavePanel {

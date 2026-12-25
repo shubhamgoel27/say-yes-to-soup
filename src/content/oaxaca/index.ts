@@ -6,6 +6,7 @@ import { CAMPOSANTO_MAP, CAMPO_VIGIL_CELLS, COCINA_MAP, OAXACA_MAP, PETAL_LANE, 
 import { RECALL } from './recall';
 import { MolePanel, OfrendaPanel } from '../../ui/games/oaxaca';
 import { handWords } from '../../ui/games/scene';
+import { keysOrTaps } from '../../ui/responsive';
 
 /** Chapter Nine: the valley village, where the ledger closes both directions. */
 export const CHAPTER: ChapterDef = {
@@ -96,9 +97,15 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'c9.mole.stirred',
       title: 'The hour of stirring',
       howTo: [
-        'The spoon stands up in the pot by itself. Walk it in circles: up, right, down, left.',
+        keysOrTaps(
+          'The spoon stands up in the pot by itself. Walk it in circles: up, right, down, left.',
+          'The spoon stands up in the pot by itself. Walk it round with a finger, in slow circles, the way it leans.',
+        ),
         'With the pot, never against it, and never ahead of it: let the spoon finish each quarter before the next. A hurried stroke only sloshes.',
-        handWords('Chiles toast on the comal beside you. When they start to smoke, Space sweeps them off the heat.'),
+        keysOrTaps(
+          'Chiles toast on the comal beside you. When they start to smoke, Space sweeps them off the heat.',
+          'Chiles toast on the comal beside you. When they start to smoke, tap the comal to sweep them off the heat.',
+        ),
         'Burn them and the pot goes bitter. Chela has done it twice herself. You wash the pot and begin again.',
       ],
       hardHow:

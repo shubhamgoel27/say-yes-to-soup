@@ -10,6 +10,7 @@ import { CircleStir, type PointPhase, Touch } from './point';
 import { platePop } from './scene';
 import { PETALS, paintMole } from './plates';
 import { type Surface, Rng, surface, rect, rr, oval, dot, vgrad, shade, glowSpot } from '../../art/pix';
+import { keysOrTaps } from '../responsive';
 
 /**
  * Chapter Nine's two hands-on verbs.
@@ -111,14 +112,22 @@ const MOLE_RAMP = ['#a83a26', '#7c2e1c', '#54211a', '#33170f', '#1c0f0a'];
 const SMOKE_GRACE = 5;
 const SMOKE_FIRST = 7;
 const SMOKE_GAP = 8;
-const SMOKE_WARN =
-  '<b>Smoke off the comal.</b> The chiles are catching. Space, now, sweep them off the heat.';
+const SMOKE_WARN = keysOrTaps(
+  '<b>Smoke off the comal.</b> The chiles are catching. Space, now, sweep them off the heat.',
+  '<b>Smoke off the comal.</b> The chiles are catching. Tap the comal, now, sweep them off the heat.',
+);
 const SMOKE_SAVED = 'Off the heat in time. Chela, without turning around: good ears. That is most of cooking.';
 const SCORCHED =
   'The chiles go to carbon and the smoke turns bitter. Chela lifts the whole pot off the fire, saying nothing unkind.<br>' +
-  '<b>Chela:</b> I have burnt this mole twice, mi vida, and once with my mother watching. Space, and we begin the pot again.';
+  keysOrTaps(
+    '<b>Chela:</b> I have burnt this mole twice, mi vida, and once with my mother watching. Space, and we begin the pot again.',
+    '<b>Chela:</b> I have burnt this mole twice, mi vida, and once with my mother watching. Touch the pot, and we begin again.',
+  );
 const SECOND_POT = 'Fresh chiles, a washed pot, the same hour ahead. The second one is always better. She would know.';
-const OPENING = 'The spoon stands up in the pot by itself. Stir in circles: up, right, down, left.';
+const OPENING = keysOrTaps(
+  'The spoon stands up in the pot by itself. Stir in circles: up, right, down, left.',
+  'The spoon stands up in the pot by itself. Draw slow circles round the pot with a finger, the way the spoon leans.',
+);
 
 // ----- the hard telling: the fiesta pot ------------------------------------
 //
@@ -480,14 +489,20 @@ export class MolePanel {
    * On glass a finger drawn round the pot is the spoon: each quarter it
    * crosses is the stroke the arrows would make, so the same pace, the same
    * sloshes, the same Chela. A tap on the comal sweeps the chiles off; a tap
-   * in the pot is Space. A pot that is done or scorched answers the compass.
+   * in the pot is Space; a touch on a scorched pot begins the next. A done
+   * pot answers the compass.
    */
   onPoint(u: number, v: number, phase: PointPhase): boolean {
     const x = u * (this.scene?.W ?? 640);
     const y = v * (this.scene?.H ?? 340);
     if (phase === 'down') {
       this.fingerOn = null;
-      if (this.done || this.failed) return false;
+      // A burnt pot: a touch anywhere on it begins the next one, as Space does.
+      if (this.failed) {
+        this.onAction();
+        return true;
+      }
+      if (this.done) return false;
       if (Math.abs(x - 505) < 78 && Math.abs(y - 245) < 42) {
         this.onAction();
         return true;
@@ -501,8 +516,10 @@ export class MolePanel {
     if (this.fingerOn !== 'pot') return true;
     this.finger.move(x, y);
     if (phase === 'move') {
-      const d = this.stir.move(x, y);
-      if (d) this.onDir(d);
+      // A quarter turn the pot's way is the stroke it asks for next; a
+      // quarter turn against it is the stroke before, which it calls wrong.
+      const turn = this.stir.move(x, y);
+      if (turn) this.onDir(STIR_ORDER[(this.step + (turn > 0 ? 0 : 3)) % 4] ?? 'up');
     } else {
       this.fingerOn = null;
       if (this.finger.tapped) this.onAction();
