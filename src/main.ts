@@ -36,6 +36,7 @@ import { attachHaptics } from './ui/haptic';
 import { homeBarLift, safeBottom } from './ui/insets';
 import { makeStick } from './ui/stick';
 import { ChapterCloseUI, closeSeenMark, closingChapter, owedClose } from './ui/chapterclose';
+import { keepNow, loadPrints, setKeepDesk } from './ui/keepcopy';
 import { chipHolds } from './ui/taskpage';
 import { ChipFold, initRotateNudge, isCoarseTouch, keysOrTaps, lastDevice, noteDevice, padWords, trackUiScale, watchScrollCue } from './ui/responsive';
 import { onTouchTap, touchActive } from './ui/pointer';
@@ -82,7 +83,7 @@ import { ESCORTS, JUG, LAMP, MEETING } from './content/return/staging';
 import { BLOCKING, CUES, LAMPS_LIT, RELEASES, SEATS, VESSELS, holdOn, type TalkSeat, type Vessel } from './content/staging';
 import { CAIRN_AT, setCairnStone, setJugPoured } from './art/ending';
 import { PapaPop, papasOwed, shelfCell, shelfFlag } from './ui/papapop';
-import { fileJourneyStamp, journeyStripHtml, passport } from './ui/passport';
+import { fileJourneyStamp, journeyStripHtml, passport, stampName } from './ui/passport';
 import { littleMoreWord } from './ui/littlemore';
 import { charmsWorn, withCharms, type CharmKind } from './art/charms';
 
@@ -570,6 +571,19 @@ chapterClose.fx = {
   shutter: () => audio.shutter(),
 };
 chapterClose.onSaved = (what) => toasts.show(what);
+// "K keeps a copy": a finish's painting, kept as a print in the q'epi.
+setKeepDesk({
+  state,
+  chapter: () => CHAPTERS.find((c) => c.maps.some((m) => m.id === map.id))?.id ?? null,
+  place: (id) => stampName(ROUTE.findIndex((s) => s.id === id)),
+  kept: () => {
+    audio.shutter();
+    audio.stamp();
+  },
+  told: (what) => toasts.show(what),
+  calm: () => calmFlash(),
+});
+void loadPrints(state.flagSet());
 const pauseMenu = new PauseMenu($('pause'), audio, {
   onTextSpeed: (cps) => textbox.setSpeed(cps),
   onToTitle: () => {
@@ -5599,6 +5613,7 @@ function reloadJourney() {
   dropOrphanedReplays();
   settleOldOmiyage();
   journalUI.resync();
+  void loadPrints(state.flagSet());
   for (const tm of Object.values(maps)) tm.clearOverrides();
   // The boats went with the overrides; forget them too, or a boat moored in
   // the old journal never moors again in this one.
@@ -5730,6 +5745,7 @@ function freshSlate() {
   // whatever hour the last one was put down.
   if (!Number.isFinite(todOverride)) dayT = 0.18;
   journalUI.resync();
+  void loadPrints(state.flagSet());
   for (const tm of Object.values(maps)) tm.clearOverrides();
   // The boats went with the overrides; forget them too, or a boat moored in
   // the old journal never moors again in this one.
@@ -6183,6 +6199,8 @@ function update(dt: number) {
         audio.pageFlip();
       } else if (helpKey && !panelDone(g.panel)) {
         showHowto(g, true);
+      } else if (threadKey && panelDone(g.panel) && keepNow()) {
+        // A pad's X keeps a copy of a finish, as K does on a keyboard.
       } else {
         if (menuDir) g.panel.onDir(menuDir);
         if (act && !resting) g.panel.onAction();

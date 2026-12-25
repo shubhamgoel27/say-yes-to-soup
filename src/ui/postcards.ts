@@ -3,8 +3,12 @@ import { CHAPTERS } from '../content/world';
 import { makePhotoArt } from '../art/albumart';
 import { makeDishArt } from '../art/dishes';
 import { PHOTOS } from './album';
-import { stampName, stampTilt } from './passport';
-import { paintPaper } from './keepsave';
+import { paintStamp, stampName } from './passport';
+import { paintFooter, paintPaper } from './keepsave';
+import { printImage, printsIn, type Print } from './keepcopy';
+
+/** Where a print was kept, as its card says it: that stop's stamp name. */
+export const printPlace = (p: Print) => stampName(ROUTE.findIndex((s) => s.id === p.chapter));
 
 /**
  * Postcards home. Her cards ride in the top pocket of the q'epi, in order,
@@ -75,28 +79,47 @@ export const POSTCARD_LINES: Record<string, readonly [string, string, string]> =
 };
 
 export type FrontSpec = {
-  kind: 'view' | 'detail' | 'dish';
+  kind: 'view' | 'detail' | 'dish' | 'print';
   /** The painted view's key (albumart), for the view and its detail. */
   art?: string;
   /** The dish page, for a dish front. */
   dish?: string;
+  /** A print the player kept here, for a print front. */
+  print?: Print;
+  /** How a written card names this front in its flag: '0' to '2' for the
+   * three painted ones, 'k-<key>' for a kept print. */
+  token: string;
   /** What the picker calls it. */
   label: string;
 };
 
-/** The three fronts a chapter offers: its painted view, a close detail of
- * it, and a dish it fed you (the first one in your pages, else its first). */
-export function frontsFor(chapterId: string, hasPage: (id: string) => boolean): FrontSpec[] {
+/** The fronts a chapter offers: first any print the player kept there
+ * (newest first), then its painted view, a close detail of it, and a dish
+ * it fed you (the first one in your pages, else its first). */
+export function frontsFor(chapterId: string, hasPage: (id: string) => boolean, flags: Iterable<string> = []): FrontSpec[] {
   const at = ROUTE.findIndex((s) => s.id === chapterId);
   const art = PHOTOS[at]?.art ?? 'bajada';
   const ch = CHAPTERS.find((c) => c.id === chapterId);
   const dishes = (ch?.journal ?? []).filter((e) => e.tab === 'dishes');
   const dish = dishes.find((e) => hasPage(e.id)) ?? dishes[0];
+  const prints: FrontSpec[] = printsIn(flags, chapterId)
+    .reverse()
+    .map((p) => ({ kind: 'print', print: p, art, token: `k-${p.key}`, label: 'the print you kept' }));
   return [
-    { kind: 'view', art, label: 'the view' },
-    { kind: 'detail', art, label: 'a closer look' },
-    dish ? { kind: 'dish', dish: dish.id, label: dish.title } : { kind: 'detail', art, label: 'a closer look' },
+    ...prints,
+    { kind: 'view', art, token: '0', label: 'the view' },
+    { kind: 'detail', art, token: '1', label: 'a closer look' },
+    dish ? { kind: 'dish', dish: dish.id, token: '2', label: dish.title } : { kind: 'detail', art, token: '2', label: 'a closer look' },
   ];
+}
+
+/** The front a written card shows: its print while the journal still keeps
+ * it, else the painted front it names (a print card falls back to the view). */
+export function frontOf(w: Written, hasPage: (id: string) => boolean, flags: Iterable<string> = []): FrontSpec {
+  const fronts = frontsFor(w.chapter, hasPage, flags);
+  const painted = fronts.filter((f) => f.kind !== 'print');
+  if (w.print) return fronts.find((f) => f.print?.key === w.print) ?? painted[0]!;
+  return painted[w.front] ?? painted[0]!;
 }
 
 const PREFIX = 'postcard.';
@@ -104,18 +127,24 @@ const PREFIX = 'postcard.';
 /** Raised with the first card: the bag's own look mentions your stack. */
 export const POSTCARD_WRITTEN = 'postcard.written';
 
-/** The flag a written card is kept as. */
-export const postcardFlag = (chapterId: string, front: number, line: number) =>
+/** The flag a written card is kept as; `front` is a painted front's index
+ * or a FrontSpec's token. */
+export const postcardFlag = (chapterId: string, front: number | string, line: number) =>
   `${PREFIX}${chapterId}.${front}.${line}`;
 
-export type Written = { chapter: string; front: number; line: number };
+/** A written card. `print` names the kept print on its front, if it has one
+ * (then `front` is 0, the view it falls back to). */
+export type Written = { chapter: string; front: number; line: number; print?: string };
 
 /** Read a postcard flag back, or null for anything that is not one. */
 export function parsePostcard(flag: string): Written | null {
   if (!flag.startsWith(PREFIX)) return null;
-  const m = /^postcard\.(.+)\.([0-2])\.([0-2])$/.exec(flag);
+  const m = /^postcard\.([^.]+)\.([0-2]|k-[a-z0-9-]+)\.([0-2])$/.exec(flag);
   if (!m || !POSTCARD_LINES[m[1]!]) return null;
-  return { chapter: m[1]!, front: Number(m[2]), line: Number(m[3]) };
+  const front = m[2]!;
+  return front.startsWith('k-')
+    ? { chapter: m[1]!, front: 0, line: Number(m[3]), print: front.slice(2) }
+    : { chapter: m[1]!, front: Number(front), line: Number(m[3]) };
 }
 
 /** Every card written, in the order they went into the pocket; one per chapter. */
@@ -177,7 +206,10 @@ export function paintFront(g: CanvasRenderingContext2D, spec: FrontSpec, place: 
     g.font = `500 ${Math.round(40 * u)}px Caveat, "Segoe Script", cursive`;
     g.fillText(spec.label, x + w / 2, y + h * 0.88);
   } else {
-    const art = spec.art ? makePhotoArt(spec.art) : null;
+    // A kept print is the painting the player made here; without its
+    // picture (another browser, storage cleared) the view stands in.
+    const shot = spec.print ? printImage(spec.print.id) : null;
+    const art = shot ?? (spec.art ? makePhotoArt(spec.art) : null);
     if (art) cover(g, art, x, y, w, h, spec.kind === 'detail' ? 0.58 : 1);
     // The old-postcard caption along the foot.
     const grad = g.createLinearGradient(0, y + h * 0.7, 0, y + h);
@@ -266,67 +298,56 @@ export function paintBack(
     g.font = `500 ${Math.round((i === 0 ? 34 : 24) * u)}px Caveat, "Segoe Script", cursive`;
     g.fillText(a, w * 0.62, ly);
   });
-  // The stamp box, then the stamp itself coming down on it.
+  // The stamp box, then the stamp itself coming down on it. The pencilled
+  // box is only a place to aim: the inked stamp covers it for good.
   const sx = w * 0.79;
   const sy = h * 0.22;
-  g.setLineDash([5 * u, 4 * u]);
-  g.strokeStyle = 'rgba(43,33,24,0.3)';
-  g.strokeRect(sx - 52 * u, sy - 38 * u, 104 * u, 76 * u);
-  g.setLineDash([]);
+  if (o.stamp < 1) {
+    g.setLineDash([5 * u, 4 * u]);
+    g.strokeStyle = `rgba(43,33,24,${(0.3 * (1 - Math.max(0, o.stamp))).toFixed(3)})`;
+    g.strokeRect(sx - 52 * u, sy - 38 * u, 104 * u, 76 * u);
+    g.setLineDash([]);
+  }
   if (o.stamp > 0) {
-    const k = Math.min(1, o.stamp);
-    const scale = 1 + (1 - k) * 0.9;
-    g.save();
-    g.translate(sx, sy);
-    g.rotate((stampTilt(o.stop) * Math.PI) / 180);
-    g.scale(scale, scale);
-    g.globalAlpha = Math.min(1, k * 1.4);
-    g.globalCompositeOperation = 'multiply';
-    const ink = 'rgba(178,92,58,0.9)';
-    g.strokeStyle = ink;
-    g.lineWidth = 2.5 * u;
-    g.beginPath();
-    g.roundRect(-56 * u, -36 * u, 112 * u, 72 * u, 8 * u);
-    g.stroke();
-    g.lineWidth = 1.2 * u;
-    g.beginPath();
-    g.roundRect(-62 * u, -42 * u, 124 * u, 84 * u, 10 * u);
-    g.stroke();
-    g.fillStyle = ink;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    const label = stampName(o.stop).toUpperCase();
-    let fs = 17;
-    for (; fs > 8; fs--) {
-      g.font = `600 ${Math.round(fs * u)}px Fraunces, Georgia, serif`;
-      if (g.measureText(label).width <= 100 * u) break;
-    }
-    g.fillText(label, 0, -6 * u);
-    g.font = `500 ${Math.round(17 * u)}px Caveat, "Segoe Script", cursive`;
-    g.fillText(ROUTE[o.stop]?.hop.split(',')[0] ?? '', 0, 16 * u, 104 * u);
-    g.restore();
+    const hop = ROUTE[o.stop]?.hop.split(',')[0] ?? '';
+    paintStamp(g, o.stop, { name: stampName(o.stop), sub: hop }, sx, sy, 112 * u, 72 * u, o.stamp);
   }
   g.restore();
 }
 
-/** A written card as one 1200x800 picture: the front tilted over the back. */
-export function paintPostcardPicture(w: Written, name: string | null, hasPage: (id: string) => boolean): HTMLCanvasElement {
+/**
+ * A written card as one picture to keep or share, both sides readable, on
+ * the chapter close's dark cloth: wide (1200x800, side by side) or tall
+ * (1080x1350, front over back, a phone's feed), with the line that says
+ * where to play.
+ */
+export function paintPostcardPicture(
+  w: Written,
+  name: string | null,
+  hasPage: (id: string) => boolean,
+  flags: Iterable<string> = [],
+  tall = false,
+): HTMLCanvasElement {
+  const W = tall ? 1080 : 1200;
+  const H = tall ? 1350 : 800;
   const cv = document.createElement('canvas');
-  cv.width = 1200;
-  cv.height = 800;
+  cv.width = W;
+  cv.height = H;
   const g = cv.getContext('2d');
   if (!g) return cv;
   // A dark cloth under the cards, the chapter close's own.
   g.fillStyle = '#2a201a';
-  g.fillRect(0, 0, 1200, 800);
-  const vg = g.createRadialGradient(600, 400, 120, 600, 400, 760);
+  g.fillRect(0, 0, W, H);
+  const vg = g.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, Math.max(W, H) * 0.64);
   vg.addColorStop(0, 'rgba(90,64,44,0.5)');
   vg.addColorStop(1, 'rgba(0,0,0,0.4)');
   g.fillStyle = vg;
-  g.fillRect(0, 0, 1200, 800);
+  g.fillRect(0, 0, W, H);
   const stop = ROUTE.findIndex((s) => s.id === w.chapter);
-  const front = frontsFor(w.chapter, hasPage)[w.front] ?? frontsFor(w.chapter, hasPage)[0]!;
+  const front = frontOf(w, hasPage, flags);
   const line = POSTCARD_LINES[w.chapter]?.[w.line] ?? '';
+  const cw = tall ? 880 : 540;
+  const ch = (cw * 2) / 3;
   const card = (cx: number, cy: number, rot: number, paint: (x: number, y: number) => void) => {
     g.save();
     g.translate(cx, cy);
@@ -335,17 +356,17 @@ export function paintPostcardPicture(w: Written, name: string | null, hasPage: (
     g.shadowBlur = 24;
     g.shadowOffsetY = 8;
     g.fillStyle = '#f3ead6';
-    g.fillRect(-270, -180, 540, 360);
+    g.fillRect(-cw / 2, -ch / 2, cw, ch);
     g.shadowColor = 'transparent';
-    paint(-270, -180);
+    paint(-cw / 2, -ch / 2);
     g.restore();
   };
-  // Side by side, both sides readable: the front, and what it says.
-  card(318, 388, -0.045, (x, y) => paintFront(g, front, stampName(stop), x, y, 540, 360));
-  card(884, 412, 0.035, (x, y) => paintBack(g, { line, stop, name, stamp: 1 }, x, y, 540, 360));
-  g.fillStyle = 'rgba(232,220,196,0.7)';
-  g.font = '500 28px Caveat, "Segoe Script", cursive';
-  g.textAlign = 'right';
-  g.fillText('say yes to soup', 1160, 770);
+  // Both sides readable: the front, and what it says.
+  const [f, b] = tall
+    ? [[W / 2 - 14, 356], [W / 2 + 14, 950]]
+    : [[318, 388], [884, 412]];
+  card(f[0]!, f[1]!, -0.04, (x, y) => paintFront(g, front, stampName(stop), x, y, cw, ch));
+  card(b[0]!, b[1]!, 0.03, (x, y) => paintBack(g, { line, stop, name, stamp: 1 }, x, y, cw, ch));
+  paintFooter(g, W, H);
   return cv;
 }
