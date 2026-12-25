@@ -4,7 +4,7 @@ import { stampName } from './passport';
 import { makeHerBack, makeHerCard } from '../art/hercards';
 import { POSTCARD_LINES, frontOf, paintFront, postcardsIn, printPlace } from './postcards';
 import { paintPrint, printImage, printTitle, printsIn, printsReady } from './keepcopy';
-import { prefersShare } from './keepsave';
+import { paintFooter, prefersShare } from './keepsave';
 
 /**
  * The q'epi, opened: what rides in the bag on the traveler's back. Her
@@ -72,6 +72,7 @@ export function bagHtml(flags: ReadonlySet<string>): string {
       <ul class="bg-hers">${hers}</ul>
       <div class="jt-k">yours, on top of hers</div>
       <ul class="bg-yours">${yours}</ul>
+      ${mine.length > 1 ? `<button type="button" class="jp-save bg-all" data-j-act="save-pile">${prefersShare() ? 'send them all, as one picture' : 'save all of yours as one picture'}</button>` : ''}
       ${straps}
     </div>`;
 }
@@ -107,6 +108,88 @@ export function mountBagArt(root: HTMLElement, hasPage: (id: string) => boolean,
   });
 }
 
+const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+
+/** "Three cards home from the road", in words, the way she would count. */
+export function cardsHome(n: number): string {
+  return `${NUMBERS[n] ?? String(n)} ${n === 1 ? 'card' : 'cards'} home from the road`;
+}
+
+/**
+ * The top pocket, emptied onto a table: her four cards underneath, fanned
+ * where they fell, and yours over them in the order you wrote them, a little
+ * arc of the road walked. Painted into a w x h box at (0, 0).
+ */
+export function paintPile(g: CanvasRenderingContext2D, w: number, h: number, flags: ReadonlySet<string>, hasPage: (id: string) => boolean) {
+  const card = (art: CanvasImageSource | null, cx: number, cy: number, cw: number, rot: number, paint?: (x: number, y: number) => void) => {
+    const ch = (cw * 2) / 3;
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(rot);
+    g.shadowColor = 'rgba(20,12,6,0.4)';
+    g.shadowBlur = cw * 0.06;
+    g.shadowOffsetY = cw * 0.02;
+    g.fillStyle = '#f3ead6';
+    g.fillRect(-cw / 2, -ch / 2, cw, ch);
+    g.shadowColor = 'transparent';
+    if (art) g.drawImage(art, -cw / 2, -ch / 2, cw, ch);
+    paint?.(-cw / 2, -ch / 2);
+    g.restore();
+  };
+  const read = herCardsRead(flags);
+  const hw = w * 0.27;
+  [[-0.14, 0.3, 0.6], [0.08, 0.26, 0.7], [-0.05, 0.36, 0.74], [0.12, 0.22, 0.64]].forEach(([rot, fx, fy], i) =>
+    card(read[i] ? makeHerCard(i) : makeHerBack(), w * fx!, h * fy!, hw, rot!),
+  );
+  const mine = postcardsIn(flags);
+  const n = mine.length;
+  const cw = w * (n > 6 ? 0.25 : 0.3);
+  mine.forEach((wr, i) => {
+    const t = n === 1 ? 0.5 : i / (n - 1);
+    const cx = w * (0.4 + t * 0.44);
+    const cy = h * (0.5 - Math.sin(Math.PI * t) * 0.12) + (i % 2 ? h * 0.06 : 0);
+    const rot = ((i * 37) % 11 - 5) / 60;
+    const spec = frontOf(wr, hasPage, flags);
+    const place = stampName(ROUTE.findIndex((s) => s.id === wr.chapter));
+    card(null, cx, cy, cw, rot, (x, y) => paintFront(g, spec, place, x, y, cw, (cw * 2) / 3));
+  });
+}
+
+/** The whole pile as one picture to keep: "look how far I walked". */
+export function paintPilePicture(flags: ReadonlySet<string>, hasPage: (id: string) => boolean, name: string | null, tall: boolean): HTMLCanvasElement {
+  const W = tall ? 1080 : 1200;
+  const H = tall ? 1350 : 800;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  if (!g) return cv;
+  g.fillStyle = '#2a201a';
+  g.fillRect(0, 0, W, H);
+  const vg = g.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, Math.max(W, H) * 0.7);
+  vg.addColorStop(0, 'rgba(90,64,44,0.5)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.4)');
+  g.fillStyle = vg;
+  g.fillRect(0, 0, W, H);
+  const n = postcardsIn(flags).length;
+  g.fillStyle = 'rgba(240,228,204,0.92)';
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.font = `500 ${tall ? 54 : 46}px Caveat, "Segoe Script", cursive`;
+  g.fillText(`Nani’s route, as far as ${name ?? 'I'} ${name ? 'has' : 'have'} walked it`, W / 2, tall ? 130 : 84, W - 80);
+  g.font = `italic ${tall ? 26 : 22}px Literata, Georgia, serif`;
+  g.fillStyle = 'rgba(220,204,176,0.75)';
+  g.fillText(`${cardsHome(n)}, on top of the four she sent`, W / 2, tall ? 180 : 122, W - 80);
+  const pw = tall ? W : W * 0.96;
+  const ph = tall ? H * 0.72 : H * 0.8;
+  g.save();
+  g.translate((W - pw) / 2, tall ? 230 : 120);
+  paintPile(g, pw, ph, flags, hasPage);
+  g.restore();
+  paintFooter(g, W, H);
+  return cv;
+}
+
 export const BAG_CSS = `
   .j-bag { flex: 1; min-height: 0; overflow-y: auto; padding-right: 8px; }
   .j-bag ul { list-style: none; margin: 4px 0 12px; padding: 0; }
@@ -121,6 +204,7 @@ export const BAG_CSS = `
   .bg-print { width: 120px; aspect-ratio: 10 / 9; transform: rotate(1.2deg); }
   .bg-place { font-family: var(--display); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #8a6a3c; }
   .bg-line { font-family: var(--hand); font-size: 18px; line-height: 1.15; color: #2b2118; margin: 2px 0 4px; }
+  .bg-all { margin: -4px 0 12px; }
   .bg-none { font-style: italic; color: #6f5c40; font-size: var(--fs-13, 13px); }
   .bg-charms { display: grid; gap: 6px; }
   .bg-charms li { display: grid; gap: 1px; }

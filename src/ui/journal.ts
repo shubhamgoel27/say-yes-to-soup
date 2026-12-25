@@ -12,7 +12,7 @@ import { CHAPTERS } from '../content/world';
 import { ROUTE } from '../content/route';
 import { keysOrTaps, lastDevice } from './responsive';
 import { PASSPORT_CSS, mountPassportArt, passport, passportHtml, paintPassport } from './passport';
-import { BAG_CSS, bagHtml, mountBagArt } from './bagpage';
+import { BAG_CSS, bagHtml, mountBagArt, paintPilePicture } from './bagpage';
 import { paintPostcardPicture, postcardFor, printPlace } from './postcards';
 import { ensureCss, fileSlug, paintAndHandOver, prefersShare } from './keepsave';
 import { paintPrintPicture, printsIn } from './keepcopy';
@@ -855,6 +855,10 @@ export class JournalUI {
         () => paintPostcardPicture(w, name, (id) => this.state.hasPage(id), flags, tall),
         `soup-postcard-${w.chapter}-${slug}`,
       );
+      return true;
+    }
+    if (what === 'save-pile') {
+      handOver('your postcards', () => paintPilePicture(flags, (id) => this.state.hasPage(id), name, tall), `soup-postcards-${slug}`);
       return true;
     }
     if (what.startsWith('save-print:')) {

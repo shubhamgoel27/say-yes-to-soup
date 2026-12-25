@@ -6,6 +6,8 @@ import { ROUTE } from '../content/route';
 import { CHAPTERS } from '../content/world';
 import { lendCreditsBook, lendFlags } from './pause';
 import { keysOrTaps } from './responsive';
+import { cardsHome, paintPile } from './bagpage';
+import { POSTCARD_LINES, postcardsIn } from './postcards';
 
 /**
  * Two books share this overlay, because they are the same gesture: cream card
@@ -140,8 +142,15 @@ const NANI_UNDERLINE =
 type Mode = 'album' | 'end';
 
 /** The closing book's leaves, then the credits leaves, in turning order. */
-type Leaf = 'last' | 'home' | 'trick' | 'cover' | 'route' | 'people1' | 'people2' | 'thanks' | 'print';
-const CLOSING: Leaf[] = ['last', 'home', 'trick'];
+type Leaf = 'last' | 'yours' | 'home' | 'trick' | 'cover' | 'route' | 'people1' | 'people2' | 'thanks' | 'print';
+const CLOSING: Leaf[] = ['last', 'yours', 'home', 'trick'];
+
+/** The closing book's leaves for this journal: the postcards you sent home
+ * get their own page, when you sent any. */
+function closingLeaves(flags: Iterable<string>): Leaf[] {
+  const wrote = postcardsIn(flags).length > 0;
+  return CLOSING.filter((l) => l !== 'yours' || wrote);
+}
 const CREDITS: Leaf[] = ['cover', 'route', 'people1', 'people2', 'thanks', 'print'];
 
 /** The route stops whose people fill the first credits page; the rest fill the second. */
@@ -190,6 +199,8 @@ const CREDIT_CSS = `
   @media (prefers-reduced-motion: reduce) {
     #album.al-curtain::after { animation-duration: ${Math.round(CURTAIN_MS / 2)}ms; }
   }
+  .end-pile { display: block; width: 100%; height: auto; }
+  .end-quote { font-family: var(--hand); font-size: clamp(19px, 2.6vw, 24px); line-height: 1.25; color: #2c2740; text-align: center; margin-top: 4px; }
   .cr-cover { margin: auto 0; text-align: center; }
   .cr-title { font-family: var(--display); font-size: clamp(30px, 5vw, 44px); color: #2f2418; margin: 0; letter-spacing: 0.01em; }
   .cr-sub { font-family: var(--hand); font-size: 22px; color: #8a6a3c; margin: 2px 0 0; }
@@ -268,7 +279,7 @@ export class AlbumUI {
     // the last pages cannot turn Chasca's album into the ending by accident.
     this.mode = this.state.has('end.book') ? 'end' : 'album';
     if (this.mode === 'end') this.state.clearFlag('end.book');
-    this.leaves = this.mode === 'end' ? [...CLOSING, ...CREDITS] : [];
+    this.leaves = this.mode === 'end' ? [...closingLeaves(this.state.flagSet()), ...CREDITS] : [];
     this.curtain = this.mode === 'end';
     this.spread = 0;
     this.done = done ?? null;
@@ -473,6 +484,20 @@ export class AlbumUI {
           <div class="end-kicker">the last page</div>
           <div class="end-ruled"><p class="end-written">${this.lastLineHtml()}</p></div>
           <p class="end-note">Written at the well, in your own hand, while the kitchen windows went gold.</p>`;
+      case 'yours': {
+        // Yours, on top of hers: the cards you wrote home, over the four she
+        // sent, and the first line you chose, read back to you.
+        const mine = postcardsIn(this.state.flagSet());
+        const first = mine[0];
+        const line = first ? (POSTCARD_LINES[first.chapter]?.[first.line] ?? '') : '';
+        return `
+          <div class="end-kicker">yours, on top of hers</div>
+          <figure class="end-plate end-pile-fig">
+            <canvas class="end-pile" width="1120" height="560"></canvas>
+            ${line ? `<figcaption class="end-quote">&ldquo;${line}&rdquo;</figcaption>` : ''}
+          </figure>
+          <p class="end-note">${cardsHome(mine.length)}, in the top pocket of the q&rsquo;epi, on top of the four she sent.</p>`;
+      }
       case 'home':
         return `
           <div class="end-kicker">the stop she never got to write a note for</div>
@@ -589,6 +614,9 @@ export class AlbumUI {
 
   /** Mount the prints after the HTML lands, same as the journal's dish art. */
   private mountArt() {
+    const pile = this.root.querySelector<HTMLCanvasElement>('canvas.end-pile');
+    const g = pile?.getContext('2d');
+    if (pile && g) paintPile(g, pile.width, pile.height, this.state.flagSet(), (id) => this.state.hasPage(id));
     for (const slot of this.root.querySelectorAll<HTMLElement>('.al-print, .end-art')) {
       const art = makePhotoArt(slot.dataset.art ?? '');
       if (art) slot.appendChild(art);
