@@ -276,6 +276,7 @@ describe('a seat you face is sat on, not beside', () => {
     assert.deepEqual(seatOnto([5, 5], [5, 4], false), { nudge: [0, -SEAT_REACH], face: 'down' });
     assert.deepEqual(seatOnto([5, 5], [6, 5], false).nudge, [SEAT_REACH, 0]);
     assert.deepEqual(seatOnto([5, 5], [5, 6], true).nudge, [0, 16]);
+    assert.deepEqual(seatOnto([5, 5], [5, 6], false).nudge, [0, SEAT_REACH + 4]);
   });
 });
 

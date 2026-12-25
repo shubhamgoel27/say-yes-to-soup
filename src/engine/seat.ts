@@ -14,7 +14,9 @@ import { TILE } from './config';
 export function seatOnto(from: [number, number], at: [number, number], walkable: boolean): { nudge: [number, number]; face: Dir } {
   const dx = Math.sign(at[0] - from[0]);
   const dy = Math.sign(at[1] - from[1]);
-  const reach = walkable ? TILE : SEAT_REACH;
+  // A seat below is sat on from its top edge, so the body goes further down
+  // onto it than up or across onto one beside.
+  const reach = walkable ? TILE : dy > 0 ? SEAT_REACH + 4 : SEAT_REACH;
   return { nudge: [dx * reach, dy * reach], face: 'down' };
 }
 
