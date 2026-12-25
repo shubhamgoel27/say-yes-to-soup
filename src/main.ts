@@ -6918,7 +6918,7 @@ function fitCameraToCrop(tx: number, ty: number) {
     /* A minigame owns the middle: the journal and the thread wait for the
      * world (they sat on the panel's legend), and the stick keeps to the
      * margin the panel leaves it, so a finger on the art reaches the art. */
-    #vpad.vp-game [data-act="journal"], #vpad.vp-game [data-act="thread"] { display: none; }
+    #vpad.vp-game [data-act="journal"], #vpad.vp-game [data-act="thread"], #vpad.vp-game #sidewaystab { display: none; }
     @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
       #vpad.vp-game .vp-stick { width: calc(env(safe-area-inset-left, 0px) + 92px); height: 100%; }
     }

@@ -17,8 +17,10 @@
  *   tap itself, so the player's first step in the world was a modal.
  *   Upright stays playable either way: one policy on every phone.
  * - Where the browser can lock orientation (Android, mostly), accepting goes
- *   fullscreen and locks landscape, and a decline leaves a small pin at the
- *   top of the pad's button column instead.
+ *   fullscreen and locks landscape, and a decline leaves the offer as a row
+ *   in the pause menu (sidewaysRow). It was a pin at the top of the pad's
+ *   column, the fifth button stacked there, and it sat on the loom's legend
+ *   and, lying down, on Justina.
  * - Where it cannot (iOS, or a lock that failed), the card asks for the turn
  *   itself, says how to lift a rotation lock, and leaves the instant the
  *   phone turns or the player says upright is fine. It used to be a wall
@@ -333,12 +335,13 @@ let lockActive = false;
 let declines = 0;
 /** Whether a tap right now belongs to the world (main.ts knows). */
 let offerAllowed: () => boolean = () => true;
-/** Where the pin goes: the pad's side column. */
+/** Where the first ask's tab goes: the pad's side column. */
 let pinHost: HTMLElement | null = null;
 
 let offerEl: HTMLElement | null = null;
 let offerKind: OfferKind | null = null;
-let pinEl: HTMLButtonElement | null = null;
+/** Whether the offer stands in the pause menu right now (see syncPin). */
+let rowWanted = false;
 let tabEl: HTMLButtonElement | null = null;
 let tabTimer: ReturnType<typeof setTimeout> | null = null;
 /** How long the tab waits for a tap before it folds away (and counts as a decline). */
@@ -413,32 +416,6 @@ function ensureOffer(kind: OfferKind): HTMLElement {
   document.body.appendChild(veil);
   offerEl = veil;
   return veil;
-}
-
-function ensurePin(): HTMLButtonElement {
-  if (pinEl) return pinEl;
-  const pin = document.createElement('button');
-  pin.type = 'button';
-  pin.id = 'sidewayspin';
-  pin.className = 'vp-b vp-small';
-  pin.hidden = true;
-  pin.setAttribute('aria-label', 'Lay the journal sideways');
-  pin.title = 'Lay the journal sideways';
-  const phone = document.createElement('span');
-  phone.className = 'sw-phone sw-phone-small';
-  phone.setAttribute('aria-hidden', 'true');
-  // Says what it does in words: a bare phone glyph in the corner read as a
-  // mystery button. syncPin keeps the word in step with the orientation.
-  const word = document.createElement('span');
-  word.className = 'sw-pin-word';
-  pin.append(phone, word);
-  pin.addEventListener('click', () => {
-    void goSideways();
-  });
-  if (pinHost) pinHost.prepend(pin);
-  else document.body.appendChild(pin);
-  pinEl = pin;
-  return pin;
 }
 
 /**
@@ -536,7 +513,7 @@ export async function goSideways(): Promise<void> {
 function enterFallback(): void {
   fallbackMode = true;
   lockActive = false;
-  if (pinEl) pinEl.hidden = true;
+  rowWanted = false;
   if (inPortrait()) ensureOffer('turn').hidden = false;
   else hideOffer();
 }
@@ -612,26 +589,27 @@ function swallowGesture(e: PointerEvent): void {
 }
 
 /**
- * The quiet corner pin. Upright, the big card is the affordance and the pin
- * appears only once it has been declined away. Lying down there is no card
- * at all, so whenever fullscreen is gone (an app switch, a back swipe, a
- * fresh landscape boot) the pin is the one road back to the full spread.
+ * The standing offer, kept as a row in the pause menu. Upright, the big card
+ * is the affordance and the row appears only once it has been declined
+ * away. Lying down there is no card at all, so whenever fullscreen is gone
+ * (an app switch, a back swipe, a fresh landscape boot) the row is the road
+ * back to the full spread.
  */
 function syncPin(): void {
   if (fallbackMode || !canLockLandscape()) return;
   // Lying down, a frame that already fills the glass (itch's Fullscreen
   // button around the embed) has no fuller spread to go back to. Upright
-  // the pin still lays it sideways, which itch's button does not.
+  // the row still lays it sideways, which itch's button does not.
   const bare = !lockActive && !document.fullscreenElement && (inPortrait() || !windowFillsScreen());
-  const wanted = bare && (!inPortrait() || declines >= 1);
-  if (!wanted && !pinEl) return;
-  const pin = ensurePin();
-  pin.hidden = !wanted;
-  const label = inPortrait() ? 'Lay the journal sideways' : 'Back to the full spread';
-  pin.title = label;
-  pin.setAttribute('aria-label', label);
-  const word = pin.querySelector('.sw-pin-word');
-  if (word) word.textContent = inPortrait() ? 'sideways' : 'full screen';
+  rowWanted = bare && (!inPortrait() || declines >= 1);
+}
+
+/** The pause menu's row for the sideways offer, while it stands. */
+export function sidewaysRow(): { label: string; act: () => void } | null {
+  if (!armed) return null;
+  syncPin();
+  if (!rowWanted) return null;
+  return { label: inPortrait() ? 'Lay the journal sideways' : 'Back to the full spread', act: () => void goSideways() };
 }
 
 // ---------------------------------------------------------------------------
