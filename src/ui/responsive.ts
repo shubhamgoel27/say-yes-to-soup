@@ -11,10 +11,13 @@
  *
  * - On the first natural tap in the world while upright (never on the
  *   cover or a card, whose taps are spoken for), the tap walks as it meant
- *   to, and a small paper tab in the pad's column says Nani drew her pages
- *   wide. Only a tap on the tab opens the card that offers to lay the
- *   journal sideways, once a session. The card used to answer that first
- *   tap itself, so the player's first step in the world was a modal.
+ *   to, and a small round paper key joins the top of the pad's column, a
+ *   line in Nani's hand beside it. Only a tap on the key opens the card
+ *   that offers to lay the journal sideways, once a session. The card used
+ *   to answer that first tap itself, so the player's first step in the
+ *   world was a modal; then it hung on a paper tab out over the ground, and
+ *   the next taps toward Rosa landed on the tab and opened it a minute into
+ *   play (r3). The line is ink, not paper: a tap on it walks.
  *   Upright stays playable either way: one policy on every phone.
  * - Where the browser can lock orientation (Android, mostly), accepting goes
  *   fullscreen and locks landscape, and a decline leaves the offer as a row
@@ -419,21 +422,27 @@ function ensureOffer(kind: OfferKind): HTMLElement {
 }
 
 /**
- * The first ask: a paper tab at the top of the pad's column, in Nani's
- * hand. It pulses once, opens the card only if tapped, and folds away by
- * itself, which counts as the session's one decline.
+ * The first ask: a round paper key at the top of the pad's column, where a
+ * thumb already goes for the pad and never for the world, with a line in
+ * Nani's hand beside it that taps pass through. It pulses once, opens the
+ * card only if tapped, and folds away by itself, which counts as the
+ * session's one decline.
  */
 function ensureTab(): HTMLButtonElement {
   if (tabEl) return tabEl;
   const tab = document.createElement('button');
   tab.type = 'button';
   tab.id = 'sidewaystab';
-  tab.className = 'sw-tab';
+  tab.className = 'vp-b vp-small sw-tab';
   tab.hidden = true;
   tab.setAttribute('aria-label', 'The journal reads best sideways');
-  tab.textContent = '\u21bb Nani drew her pages wide';
+  const note = document.createElement('span');
+  note.className = 'sw-tab-note';
+  note.setAttribute('aria-hidden', 'true');
+  note.textContent = 'Nani drew her pages wide';
+  tab.append('\u21bb', note);
   tab.addEventListener('pointerdown', (e) => {
-    // The whole touch is the tab's: its lift and click must not land on the
+    // The whole touch is the key's: its lift and click must not land on the
     // card that opens under the finger, nor walk the world beneath.
     swallowGesture(e);
     hideTab();
