@@ -506,7 +506,21 @@ export function sayHold(text: string): number {
   return Math.min(7, 2.2 + words * 0.32);
 }
 
-function legendHtml(legend: readonly LegendItem[]): string {
+/**
+ * A finish screen: whoever was speaking has finished (a stale bubble sat
+ * over the row's and the star deck's payoffs, two voices at once), and the
+ * legend says only how to go on, not the verbs the game no longer wants.
+ * main.ts calls it once, on the frame a panel reaches 'done'.
+ */
+export function finishChrome(root: HTMLElement): void {
+  root.querySelector('.w-say')?.classList.remove('on');
+  const legendEl = root.querySelector('.w-legend') as HTMLElement | null;
+  if (legendEl && legendEl.style.display !== 'none') legendEl.innerHTML = legendHtml(GO_ON, false);
+}
+
+const GO_ON: readonly LegendItem[] = [{ keys: ['space'], does: 'go on', touch: 'tap to go on' }];
+
+function legendHtml(legend: readonly LegendItem[], help = true): string {
   const glass = isCoarseTouch() && lastDevice() !== 'pad';
   const keys = legend
     .filter((it) => !glass || it.touch !== null)
@@ -520,7 +534,7 @@ function legendHtml(legend: readonly LegendItem[]): string {
     .join('');
   // The how-to card no longer stands in front of a first meeting; it is one
   // key away instead, for a keyboard (glass has no ? to press).
-  return legend.length && !isCoarseTouch() ? `${keys}<span class="w-key w-help"><i>?</i>how to</span>` : keys;
+  return help && legend.length && !isCoarseTouch() ? `${keys}<span class="w-key w-help"><i>?</i>how to</span>` : keys;
 }
 
 // ------------------------------------------------------------- painted keys

@@ -3135,7 +3135,6 @@ const LETGO_LINES: [number, string][] = [
 ];
 
 const LG_LEGEND = [{ keys: ['space'], does: 'hold the dor · let go when ready', touch: 'hold a finger on the sky · lift it to let go' }] as const;
-const LG_LEGEND_DONE = [{ keys: ['space'], does: 'go on', touch: null }] as const;
 
 export class LetGoPanel {
   /** 'done' is the won payoff and only that; see GamePanel.phase. */
@@ -3269,7 +3268,6 @@ export class LetGoPanel {
     if (past(LG_GONE)) this.scratch();
     if (this.t >= LG_END && this.phase !== 'done') {
       this.phase = 'done';
-      this.chrome?.setLegend(LG_LEGEND_DONE);
       // Delhi's own cadence, plain: a goodbye still lands on its home note.
       this.audio.served();
     }

@@ -30,7 +30,7 @@ import { askToKeepStorage, savesAreFragile } from './ui/embed';
 import { PauseMenu, REPLAY_GAMES } from './ui/pause';
 import { AlbumUI, PHOTOS } from './ui/album';
 import { RUN, everyStar, freshRun, owed, readyBeat, takeCoach, tickPanels, verdictFor } from './ui/games/run';
-import { type KeyGlyph, capUnder } from './ui/games/scene';
+import { type KeyGlyph, capUnder, finishChrome } from './ui/games/scene';
 import { type Pointable, routePoint } from './ui/games/point';
 import { attachHaptics } from './ui/haptic';
 import { homeBarLift, safeBottom } from './ui/insets';
@@ -604,6 +604,9 @@ const pauseMenu = new PauseMenu($('pause'), audio, {
   },
 });
 
+/** The panel whose finish screen has had its chrome settled; see finishChrome(). */
+let finishedChrome: unknown = null;
+
 /** Which panel's phase was last seen, and since when; see panelResting(). */
 let panelSeen: unknown = null;
 let panelPhase: unknown = null;
@@ -804,6 +807,7 @@ function openPanel(g: GameEntry) {
   RUN.who = state.playerName;
   if (state.has(asideFlag(g.def.flag))) state.clearFlag(asideFlag(g.def.flag));
   readyBeat();
+  finishedChrome = null;
   g.panel.open(() => {
     player.frozen = false;
     const wasHard = RUN.hard;
@@ -6164,6 +6168,10 @@ function update(dt: number) {
     const g = games.find((x) => x.panel.isOpen);
     if (g) {
       const resting = panelResting(g.panel);
+      if (panelDone(g.panel) && finishedChrome !== g.panel) {
+        finishedChrome = g.panel;
+        finishChrome(g.root);
+      }
       if ((back || pauseKey) && panelDone(g.panel)) {
         // On the payoff, Esc means 'done here', not 'Start over' or 'Step
         // away': the strip's choices threw the win away, and the card came
