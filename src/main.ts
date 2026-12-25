@@ -35,7 +35,8 @@ import { type Pointable, routePoint } from './ui/games/point';
 import { attachHaptics } from './ui/haptic';
 import { homeBarLift, safeBottom } from './ui/insets';
 import { makeStick } from './ui/stick';
-import { ChapterCloseUI, closingChapter } from './ui/chapterclose';
+import { ChapterCloseUI, closeSeenMark, closingChapter, owedClose } from './ui/chapterclose';
+import { keepNow, loadPrints, setKeepDesk } from './ui/keepcopy';
 import { chipHolds } from './ui/taskpage';
 import { ChipFold, initRotateNudge, isCoarseTouch, keysOrTaps, lastDevice, noteDevice, padWords, trackUiScale, watchScrollCue } from './ui/responsive';
 import { onTouchTap, touchActive } from './ui/pointer';
@@ -82,7 +83,7 @@ import { ESCORTS, JUG, LAMP, MEETING } from './content/return/staging';
 import { BLOCKING, CUES, LAMPS_LIT, RELEASES, SEATS, VESSELS, holdOn, type TalkSeat, type Vessel } from './content/staging';
 import { CAIRN_AT, setCairnStone, setJugPoured } from './art/ending';
 import { PapaPop, papasOwed, shelfCell, shelfFlag } from './ui/papapop';
-import { fileJourneyStamp, journeyStripHtml, passport } from './ui/passport';
+import { fileJourneyStamp, journeyStripHtml, passport, stampName } from './ui/passport';
 import { littleMoreWord } from './ui/littlemore';
 import { charmsWorn, withCharms, type CharmKind } from './art/charms';
 
@@ -563,6 +564,19 @@ journalUI.onSaved = (what) => {
   audio.shutter();
   toasts.show(what);
 };
+// A postcard not sent at the chapter's close, written later from the q'epi:
+// the journal steps aside for the card and opens again where it was.
+journalUI.onWrite = (id) => {
+  const chapter = CHAPTERS.find((c) => c.id === id);
+  if (!chapter) return;
+  journalUI.close();
+  audio.pageFlip();
+  chapterClose.openPostcard(chapter, (forgotten) => {
+    if (forgotten) return;
+    journalUI.open();
+    audio.pageFlip();
+  });
+};
 chapterClose.fx = {
   select: () => audio.select(),
   turn: () => audio.pageTurn(),
@@ -570,6 +584,19 @@ chapterClose.fx = {
   shutter: () => audio.shutter(),
 };
 chapterClose.onSaved = (what) => toasts.show(what);
+// "K keeps a copy": a finish's painting, kept as a print in the q'epi.
+setKeepDesk({
+  state,
+  chapter: () => CHAPTERS.find((c) => c.maps.some((m) => m.id === map.id))?.id ?? null,
+  place: (id) => stampName(ROUTE.findIndex((s) => s.id === id)),
+  kept: () => {
+    audio.shutter();
+    audio.stamp();
+  },
+  told: (what) => toasts.show(what),
+  calm: () => calmFlash(),
+});
+void loadPrints(state.flagSet());
 const pauseMenu = new PauseMenu($('pause'), audio, {
   onTextSpeed: (cps) => textbox.setSpeed(cps),
   onToTitle: () => {
@@ -1161,7 +1188,9 @@ state.on('journal', (id) => {
   const named = entry?.tab === 'words' ? `the word \u201c${title}\u201d` : title;
   // Learned mid-talk, a word or a dish lifts out of the words instead
   // (ui/yes.ts), and brings its own chime and spark.
-  if (journalClosing() || !textbox.isOpen || !yes.takesPage(id)) {
+  // A papa held up overhead is already the dish's moment: its page does not
+  // also lift out of the words (the first dig stacked papa, plate and box).
+  if (journalClosing() || !textbox.isOpen || papaPop.holding || !yes.takesPage(id)) {
     if (!journalClosing()) toasts.show(`✎ a page fills: ${named}`);
     audio.chime();
     const [px, py] = player.renderPos();
@@ -3043,10 +3072,11 @@ const papaPop = new PapaPop(() => calmFlash(), (i) => {
   renderer.puffAt(x, y);
 });
 let papaClock = 0;
-/** Just over the traveler's head, world px: where a dug papa is held up. */
+/** Just over the traveler's head, world px: where a dug papa is held up,
+ * with a little air between it and the chullo so the two golds part. */
 function papaHands(): [number, number] {
   const [px, py] = player.renderPos();
-  return [px + TILE / 2, py - 16];
+  return [px + TILE / 2, py - 20];
 }
 /** An undug mound under the traveler's own feet, which the body hides. */
 function moundUnderfoot(): [number, number] | null {
@@ -4025,7 +4055,7 @@ function resyncCelebrations(trustFlags = false) {
   window.clearTimeout(ceremonyTimer);
   // Zero too: whisperMustWait() reads a live timer as a ceremony on its way.
   ceremonyTimer = 0;
-  chapterClose.close();
+  chapterClose.close(true);
   seedCelebrations(trustFlags);
 }
 
@@ -4465,6 +4495,14 @@ function resumeInterrupted() {
       resumeTimer = window.setTimeout(tryResume, 400);
       return;
     }
+    // A chapter's spread that was open when the tab closed unfolds again,
+    // after whatever is resumed below has had its say.
+    const owed = owedClose((f) => state.has(f), map.id);
+    if (owed) {
+      if (owed === 'story.complete') storyClosed = true;
+      else closedChapters.add(owed);
+      scheduleCeremony(owed);
+    }
     // Read now, not when Continue was pressed: whatever happened while this
     // waited (a talk, a letter read) is what the journal says now.
     const talk = state.talk;
@@ -4663,11 +4701,13 @@ function openCeremony(flag: string, then?: () => void) {
   const hues = PETALS[regionFor(map.id)] ?? PETALS['andes'] ?? ['#f2e6d0'];
   player.frozen = true;
   audio.pageFlip();
-  // Seen once it is actually on screen; until then a reload owes it again.
-  state.markQuietly([`seen.close.${flag}`]);
-  state.save();
-  chapterClose.open(chapter, hues, () => {
+  chapterClose.open(chapter, hues, (forgotten) => {
     player.frozen = false;
+    // Another journal was put on the table under it: nothing to note here.
+    if (forgotten) return;
+    // Seen once it is put down; a reload while it is open owes it again.
+    state.markQuietly([closeSeenMark(flag)]);
+    state.save();
     // Where this browser may forget an embedded game's storage, the close of
     // a chapter is the moment to suggest keeping a copy.
     if (savesAreFragile()) toasts.show('a good moment to pack this journal on the shelf: this browser may not keep it');
@@ -5589,6 +5629,7 @@ function reloadJourney() {
   dropOrphanedReplays();
   settleOldOmiyage();
   journalUI.resync();
+  void loadPrints(state.flagSet());
   for (const tm of Object.values(maps)) tm.clearOverrides();
   // The boats went with the overrides; forget them too, or a boat moored in
   // the old journal never moors again in this one.
@@ -5720,6 +5761,7 @@ function freshSlate() {
   // whatever hour the last one was put down.
   if (!Number.isFinite(todOverride)) dayT = 0.18;
   journalUI.resync();
+  void loadPrints(state.flagSet());
   for (const tm of Object.values(maps)) tm.clearOverrides();
   // The boats went with the overrides; forget them too, or a boat moored in
   // the old journal never moors again in this one.
@@ -6173,6 +6215,8 @@ function update(dt: number) {
         audio.pageFlip();
       } else if (helpKey && !panelDone(g.panel)) {
         showHowto(g, true);
+      } else if (threadKey && panelDone(g.panel) && keepNow()) {
+        // A pad's X keeps a copy of a finish, as K does on a keyboard.
       } else {
         if (menuDir) g.panel.onDir(menuDir);
         if (act && !resting) g.panel.onAction();

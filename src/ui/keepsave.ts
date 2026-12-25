@@ -33,6 +33,72 @@ export function saveCanvas(cv: HTMLCanvasElement, filename: string): boolean {
   }
 }
 
+/** Where the game is played, on every picture that leaves it. */
+export const PLAY_LINE = 'Say Yes to Soup · shubham.gg/say-yes-to-soup';
+
+/**
+ * The quiet line along a picture's foot that tells a stranger where it came
+ * from and where to play. `dark` is for pictures on cloth; paper gets ink.
+ */
+export function paintFooter(g: CanvasRenderingContext2D, w: number, h: number, dark = true) {
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.font = `500 ${Math.round(w / 40)}px Caveat, "Segoe Script", cursive`;
+  g.fillStyle = dark ? 'rgba(232,220,196,0.62)' : 'rgba(106,76,46,0.7)';
+  g.fillText(PLAY_LINE, w / 2, h - Math.round(h / 34));
+  g.restore();
+}
+
+/** A canvas as a PNG file, made at once so a share sheet can still open
+ * inside the tap that asked for it. */
+function pngFile(cv: HTMLCanvasElement, filename: string): File | null {
+  try {
+    const url = cv.toDataURL('image/png');
+    const bin = atob(url.slice(url.indexOf(',') + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new File([bytes], filename, { type: 'image/png' });
+  } catch {
+    return null;
+  }
+}
+
+/** Phones send pictures on through the share sheet; a desk downloads them. */
+export function prefersShare(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse) and (hover: none)').matches;
+}
+
+/**
+ * Hand a picture to the player: on a phone, the system share sheet with the
+ * file (Stories, a chat, Photos), where the browser can share files;
+ * everywhere else, or if the sheet fails, a download. Resolves to what
+ * happened, or null when nothing did (the sheet was dismissed).
+ */
+export async function handOver(cv: HTMLCanvasElement, filename: string): Promise<'shared' | 'saved' | null> {
+  const nav = typeof navigator !== 'undefined' ? navigator : null;
+  if (prefersShare() && nav?.share && nav.canShare) {
+    const file = pngFile(cv, filename);
+    if (file && nav.canShare({ files: [file] })) {
+      try {
+        await nav.share({ files: [file], title: 'Say Yes to Soup' });
+        return 'shared';
+      } catch (e) {
+        if ((e as { name?: string }).name === 'AbortError') return null;
+        // Not allowed here after all: the download still works.
+      }
+    }
+  }
+  return saveCanvas(cv, filename) ? 'saved' : null;
+}
+
+/** True once the page's fonts are in, so a picture can be painted inside the
+ * tap that asked for it. */
+export function fontsLoaded(): boolean {
+  const f = (document as Document & { fonts?: FontFaceSet }).fonts;
+  return !f || f.status === 'loaded';
+}
+
 /** The page's fonts, once they have arrived (a canvas cannot wait on CSS). */
 export function fontsReady(): Promise<void> {
   const f = (document as Document & { fonts?: FontFaceSet }).fonts;
@@ -66,4 +132,23 @@ export function ensureCss(id: string, css: string) {
   style.id = id;
   style.textContent = css;
   document.head.appendChild(style);
+}
+
+/**
+ * Paint a picture once the fonts are in and hand it over. When they already
+ * are (nearly always), the painting and the share sheet happen inside the
+ * tap itself, which is what a phone's share sheet asks for.
+ */
+export function paintAndHandOver(
+  paint: () => HTMLCanvasElement | null,
+  filename: string,
+  then: (how: 'shared' | 'saved' | null) => void,
+) {
+  const go = () => {
+    const cv = paint();
+    if (!cv) return then(null);
+    void handOver(cv, filename).then(then);
+  };
+  if (fontsLoaded()) go();
+  else void fontsReady().then(go);
 }

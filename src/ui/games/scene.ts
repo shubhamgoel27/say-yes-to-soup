@@ -10,6 +10,7 @@
  */
 
 import { isCoarseTouch, keysOrTaps, lastDevice } from '../responsive';
+import { offerKeep } from '../keepcopy';
 
 export type Ease = (t: number) => number;
 
@@ -899,6 +900,7 @@ const PLATE_PEN: readonly [number, number] = [1.2, 1.75];
  * picture and the name and drops the travel.
  */
 export function platePop(scene: Scene, spec: PlateSpec): void {
+  offerKeep(scene, spec.name);
   const still = calm();
   const cx = scene.W / 2;
   const cy = scene.H * 0.44;

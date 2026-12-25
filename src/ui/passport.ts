@@ -1,7 +1,7 @@
 import { ROUTE } from '../content/route';
 import { CHAPTERS, REGION_MAPS } from '../content/world';
 import { routeStamps } from './shelfline';
-import { ensureCss, paintPaper } from './keepsave';
+import { ensureCss, paintFooter, paintPaper } from './keepsave';
 
 /**
  * The stamp passport: the inside back cover of the journal, eleven frames,
@@ -51,6 +51,234 @@ export function passport(flags: Iterable<string>): PassFrame[] {
 
 /** Each frame's stamp lands at its own slight angle, the same every time. */
 export const stampTilt = (i: number) => ((i * 37) % 9) - 4;
+
+// ------------------------------------------------------------ each its own
+
+export type StampShape = 'stepped' | 'round' | 'ship' | 'hanko' | 'oval' | 'scallop' | 'rail' | 'arch' | 'hex' | 'sun' | 'plain';
+
+/**
+ * Every stop inks its own stamp, the way real ones differ from port to port:
+ * a stepped Andean frame in earth red, a round port mark in sea blue, the
+ * ship's purple rectangle, a vermilion hanko, Busan's green oval, a scalloped
+ * backwater green, an indigo railway ticket with clipped corners, a carved
+ * arch in clove brown, a Sicilian hexagon in lemon ochre, a marigold sun, and
+ * home in the journal's own terracotta. By route stop.
+ */
+export const STAMP_STYLE: readonly { shape: StampShape; ink: string }[] = [
+  { shape: 'stepped', ink: '#a8442b' },
+  { shape: 'round', ink: '#2f5f86' },
+  { shape: 'ship', ink: '#5b3f7a' },
+  { shape: 'hanko', ink: '#c23b26' },
+  { shape: 'oval', ink: '#2e7350' },
+  { shape: 'scallop', ink: '#3f6b2c' },
+  { shape: 'rail', ink: '#2e3f7c' },
+  { shape: 'arch', ink: '#73391c' },
+  { shape: 'hex', ink: '#9a6a10' },
+  { shape: 'sun', ink: '#c2600f' },
+  { shape: 'plain', ink: '#b25c3a' },
+];
+
+export const stampStyle = (i: number) => STAMP_STYLE[i] ?? STAMP_STYLE[STAMP_STYLE.length - 1]!;
+
+/** A stamp's outline, centred on (0, 0), filling a w x h box. */
+function traceStamp(g: CanvasRenderingContext2D, shape: StampShape, w: number, h: number) {
+  const x = -w / 2;
+  const y = -h / 2;
+  g.beginPath();
+  switch (shape) {
+    case 'round':
+    case 'sun':
+      g.arc(0, 0, Math.min(w, h) / 2, 0, Math.PI * 2);
+      break;
+    case 'oval':
+      g.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+      break;
+    case 'hanko':
+      g.rect(-h / 2, y, h, h);
+      break;
+    case 'stepped': {
+      const k = Math.min(w, h) * 0.16;
+      g.moveTo(x + k, y);
+      g.lineTo(x + w - k, y);
+      g.lineTo(x + w - k, y + k);
+      g.lineTo(x + w, y + k);
+      g.lineTo(x + w, y + h - k);
+      g.lineTo(x + w - k, y + h - k);
+      g.lineTo(x + w - k, y + h);
+      g.lineTo(x + k, y + h);
+      g.lineTo(x + k, y + h - k);
+      g.lineTo(x, y + h - k);
+      g.lineTo(x, y + k);
+      g.lineTo(x + k, y + k);
+      g.closePath();
+      break;
+    }
+    case 'rail': {
+      const k = Math.min(w, h) * 0.2;
+      g.moveTo(x + k, y);
+      g.lineTo(x + w - k, y);
+      g.lineTo(x + w, y + k);
+      g.lineTo(x + w, y + h - k);
+      g.lineTo(x + w - k, y + h);
+      g.lineTo(x + k, y + h);
+      g.lineTo(x, y + h - k);
+      g.lineTo(x, y + k);
+      g.closePath();
+      break;
+    }
+    case 'arch':
+      g.moveTo(x, y + h);
+      g.lineTo(x, y + h * 0.42);
+      g.quadraticCurveTo(x, y, 0, y);
+      g.quadraticCurveTo(x + w, y, x + w, y + h * 0.42);
+      g.lineTo(x + w, y + h);
+      g.closePath();
+      break;
+    case 'hex':
+      g.moveTo(x + w * 0.2, y);
+      g.lineTo(x + w * 0.8, y);
+      g.lineTo(x + w, 0);
+      g.lineTo(x + w * 0.8, y + h);
+      g.lineTo(x + w * 0.2, y + h);
+      g.lineTo(x, 0);
+      g.closePath();
+      break;
+    case 'scallop': {
+      const n = 9;
+      const m = 5;
+      const sw = w / n;
+      const sh = h / m;
+      g.moveTo(x, y);
+      for (let i = 0; i < n; i++) g.quadraticCurveTo(x + sw * (i + 0.5), y - sh * 0.35, x + sw * (i + 1), y);
+      for (let i = 0; i < m; i++) g.quadraticCurveTo(x + w + sw * 0.35, y + sh * (i + 0.5), x + w, y + sh * (i + 1));
+      for (let i = n; i > 0; i--) g.quadraticCurveTo(x + sw * (i - 0.5), y + h + sh * 0.35, x + sw * (i - 1), y + h);
+      for (let i = m; i > 0; i--) g.quadraticCurveTo(x - sw * 0.35, y + sh * (i - 0.5), x, y + sh * (i - 1));
+      g.closePath();
+      break;
+    }
+    default:
+      g.roundRect(x, y, w, h, Math.min(w, h) * 0.1);
+  }
+}
+
+/** Fit a stamp's words inside it, stepping the font down. */
+function fitIn(g: CanvasRenderingContext2D, text: string, max: number, size: number, face: string) {
+  let s = size;
+  for (; s > 6; s -= 0.5) {
+    g.font = face.replace('{s}', String(s));
+    if (g.measureText(text).width <= max) break;
+  }
+}
+
+/**
+ * Stop `i`'s stamp, inked at (cx, cy) in a w x h box at its tilt: its shape
+ * twice (a firm inner line, a fine outer one), its place in capitals, and
+ * `sub` (the hop) in a hand under it. Painted on its own sheet first, so the
+ * ink can skip a little where a real stamp does, then laid on with multiply.
+ * `k` is how far it has come down (the postcard's fall); 1 is inked.
+ */
+export function paintStamp(
+  g: CanvasRenderingContext2D,
+  i: number,
+  o: { name: string; sub: string },
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  k = 1,
+) {
+  const { shape, ink } = stampStyle(i);
+  const round = shape === 'round' || shape === 'sun';
+  const hanko = shape === 'hanko';
+  const pad = Math.ceil(Math.max(w, h) * 0.25);
+  const sheet = document.createElement('canvas');
+  const sc = 2;
+  sheet.width = (w + pad * 2) * sc;
+  sheet.height = (h + pad * 2) * sc;
+  const s = sheet.getContext('2d');
+  if (!s) return;
+  s.scale(sc, sc);
+  s.translate(w / 2 + pad, h / 2 + pad);
+  s.strokeStyle = ink;
+  s.fillStyle = ink;
+  const u = Math.min(w, h) / 72;
+  if (shape === 'sun') {
+    // The marigold's rays round the rim.
+    s.lineWidth = 2 * u;
+    const r = Math.min(w, h) / 2;
+    for (let a = 0; a < 16; a++) {
+      const t = (a / 16) * Math.PI * 2;
+      s.beginPath();
+      s.moveTo(Math.cos(t) * (r + 2 * u), Math.sin(t) * (r + 2 * u));
+      s.lineTo(Math.cos(t) * (r + 8 * u), Math.sin(t) * (r + 8 * u));
+      s.stroke();
+    }
+  }
+  if (hanko) {
+    traceStamp(s, shape, w, h);
+    s.fill();
+  } else {
+    s.lineWidth = 1.2 * u;
+    traceStamp(s, shape, w, h);
+    s.stroke();
+    s.lineWidth = 2.6 * u;
+    traceStamp(s, shape, w * 0.86, h * 0.84);
+    s.stroke();
+  }
+  if (shape === 'ship') {
+    // A ship's line of waves along the foot.
+    s.lineWidth = 1.4 * u;
+    s.beginPath();
+    for (let x = -w * 0.3; x < w * 0.3; x += 8 * u) s.quadraticCurveTo(x + 2 * u, h * 0.3 - 3 * u, x + 4 * u, h * 0.3);
+    s.stroke();
+  }
+  s.textAlign = 'center';
+  s.textBaseline = 'middle';
+  s.fillStyle = hanko ? '#f3e7d2' : ink;
+  const inner = (hanko ? h : round ? Math.min(w, h) : w) * (round ? 0.66 : 0.74);
+  const label = o.name.toUpperCase();
+  fitIn(s, label, inner, 14 * u, '600 {s}px Fraunces, Georgia, serif');
+  s.fillText(label, 0, -5 * u);
+  fitIn(s, o.sub, inner, 13 * u, '500 {s}px Caveat, "Segoe Script", cursive');
+  s.fillText(o.sub, 0, 10 * u);
+  // Where the pad was dry: a few specks the ink did not reach.
+  s.globalCompositeOperation = 'destination-out';
+  let seed = (i + 3) * 7919;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let n = 0; n < 40; n++) {
+    s.beginPath();
+    s.arc((rnd() - 0.5) * w, (rnd() - 0.5) * h, (0.4 + rnd() * 1.1) * u, 0, Math.PI * 2);
+    s.fill();
+  }
+  const kk = Math.min(1, Math.max(0, k));
+  const scale = 1 + (1 - kk) * 0.9;
+  g.save();
+  g.translate(cx, cy);
+  g.rotate((stampTilt(i) * Math.PI) / 180);
+  g.scale(scale, scale);
+  g.globalAlpha = Math.min(1, kk * 1.4) * 0.9;
+  g.globalCompositeOperation = 'multiply';
+  g.drawImage(sheet, -w / 2 - pad, -h / 2 - pad, w + pad * 2, h + pad * 2);
+  g.restore();
+}
+
+/** A stamp as its own small canvas, for a page. */
+export function stampCanvas(i: number, o: { name: string; sub: string }, w: number, h: number): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  const dpr = Math.min(2, (globalThis.devicePixelRatio as number | undefined) ?? 1);
+  cv.width = Math.round(w * 1.3 * dpr);
+  cv.height = Math.round(h * 1.4 * dpr);
+  cv.style.width = `${Math.round(w * 1.3)}px`;
+  const g = cv.getContext('2d');
+  if (g) {
+    g.scale(dpr, dpr);
+    paintStamp(g, i, o, w * 0.65, h * 0.7, w, h);
+  }
+  return cv;
+}
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -112,7 +340,7 @@ export function passportHtml(frames: PassFrame[]): string {
   const cells = frames
     .map((f, i) => {
       const body = f.inked
-        ? `<div class="jp-stamp" style="--tilt:${stampTilt(i)}deg"><div class="jp-name">${esc(f.name)}</div><div class="jp-hop">${esc(f.hop)}</div></div>`
+        ? `<div class="jp-stamp" data-stamp="${i}" role="img" aria-label="${esc(f.name)}, ${esc(f.hop)}"></div>`
         : `<div class="jp-pencil">${esc(f.hop)}</div>`;
       return `<div class="jp-frame${f.inked ? ' inked' : ''}${f.here ? ' here' : ''}">${body}</div>`;
     })
@@ -127,6 +355,15 @@ export function passportHtml(frames: PassFrame[]): string {
       <div class="jp-grid">${cells}</div>
       <button class="jp-save" type="button" data-j-act="save-stamps">save this spread as a picture</button>
     </div>`;
+}
+
+/** Ink the stamps into the spread once its HTML has landed. */
+export function mountPassportArt(root: HTMLElement, frames: PassFrame[]) {
+  for (const slot of root.querySelectorAll<HTMLElement>('.jp-stamp[data-stamp]')) {
+    const i = Number(slot.dataset.stamp);
+    const f = frames[i];
+    if (f) slot.appendChild(stampCanvas(i, { name: f.name, sub: f.hop.split(',')[0] ?? f.hop }, 92, 58));
+  }
 }
 
 /** Fit `text` on one line at most `max` wide by stepping the font down. */
@@ -160,10 +397,11 @@ function pencilLines(g: CanvasRenderingContext2D, text: string, max: number): st
   return best;
 }
 
-/** The spread as a 1200x800 picture to keep. */
-export function paintPassport(frames: PassFrame[], name: string | null): HTMLCanvasElement {
-  const W = 1200;
-  const H = 800;
+/** The spread as a picture to keep: wide (1200x800, four across) or tall
+ * (1080x1350, three across), with the line that says where to play. */
+export function paintPassport(frames: PassFrame[], name: string | null, tall = false): HTMLCanvasElement {
+  const W = tall ? 1080 : 1200;
+  const H = tall ? 1350 : 800;
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
@@ -177,20 +415,21 @@ export function paintPassport(frames: PassFrame[], name: string | null): HTMLCan
   g.fillText('Stamps', 70, 96);
   g.font = 'italic 22px Literata, Georgia, serif';
   g.fillStyle = '#5d4b35';
-  g.fillText(`inside the back cover of Nani’s journal${name ? `, carried by ${name}` : ''}`, 70, 132);
-  const cols = 4;
-  const fw = 240;
-  const fh = 160;
+  g.fillText(`inside the back cover of Nani’s journal${name ? `, carried by ${name}` : ''}`, 70, 132, W - 140);
+  const cols = tall ? 3 : 4;
+  const fw = tall ? 280 : 240;
+  const fh = tall ? 200 : 160;
   const gx = (W - 140 - cols * fw) / (cols - 1);
-  const gy = 28;
+  const gy = tall ? 44 : 28;
+  const rows = Math.ceil(frames.length / cols);
   frames.forEach((f, i) => {
     const r = Math.floor(i / cols);
     const c = i % cols;
-    // The last row of three sits centred under the four above it.
-    const rowN = r === 2 ? frames.length - 8 : cols;
+    // A short last row sits centred under the full ones above it.
+    const rowN = r === rows - 1 ? frames.length - (rows - 1) * cols : cols;
     const ox = (W - (rowN * fw + (rowN - 1) * gx)) / 2;
     const x = ox + c * (fw + gx);
-    const y = 170 + r * (fh + gy);
+    const y = (tall ? 190 : 170) + r * (fh + gy);
     g.save();
     g.setLineDash([7, 6]);
     g.strokeStyle = 'rgba(43,33,24,0.32)';
@@ -209,39 +448,15 @@ export function paintPassport(frames: PassFrame[], name: string | null): HTMLCan
       lines.forEach((line, k) => g.fillText(line, cx, cy + (k - (lines.length - 1) / 2) * 28));
       return;
     }
-    g.save();
-    g.translate(cx, cy);
-    g.rotate((stampTilt(i) * Math.PI) / 180);
-    g.globalCompositeOperation = 'multiply';
-    const ink = 'rgba(178,92,58,0.88)';
-    g.strokeStyle = ink;
-    g.lineWidth = 3;
-    g.beginPath();
-    g.roundRect(-fw / 2 + 18, -fh / 2 + 22, fw - 36, fh - 44, 10);
-    g.stroke();
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.roundRect(-fw / 2 + 11, -fh / 2 + 15, fw - 22, fh - 30, 13);
-    g.stroke();
-    g.fillStyle = ink;
-    const label = f.name.toUpperCase();
-    fitFont(g, label, fw - 60, 24, '600 {s}px Fraunces, Georgia, serif');
-    g.fillText(label, 0, -12);
-    g.fillStyle = 'rgba(138,106,60,0.95)';
-    fitFont(g, f.hop, fw - 56, 22, '500 {s}px Caveat, "Segoe Script", cursive');
-    g.fillText(f.hop, 0, 22);
-    g.restore();
+    paintStamp(g, i, { name: f.name, sub: f.hop.split(',')[0] ?? f.hop }, cx, cy, fw - 44, fh - 48);
   });
   const n = frames.filter((f) => f.inked).length;
   g.textAlign = 'right';
   g.textBaseline = 'alphabetic';
   g.font = 'italic 20px Literata, Georgia, serif';
   g.fillStyle = '#6f5c40';
-  g.fillText(`${n} of ${frames.length} stamped`, W - 70, H - 46);
-  g.textAlign = 'left';
-  g.font = '500 26px Caveat, "Segoe Script", cursive';
-  g.fillStyle = '#8a6a3c';
-  g.fillText('say yes to soup', 70, H - 46);
+  g.fillText(`${n} of ${frames.length} stamped`, W - 70, H - 58);
+  paintFooter(g, W, H, false);
   return cv;
 }
 
@@ -258,13 +473,8 @@ export const PASSPORT_CSS = `
   }
   .jp-frame.here { border-color: rgba(193,81,47,0.55); }
   .jp-pencil { font-family: var(--hand); font-size: 15px; line-height: 1.1; color: rgba(70,52,34,0.42); }
-  .jp-stamp {
-    padding: 5px 8px 4px; border: 2px solid rgba(178,92,58,0.85); outline: 1px solid rgba(178,92,58,0.55);
-    outline-offset: 2px; border-radius: 6px; color: #b25c3a; transform: rotate(var(--tilt));
-    mix-blend-mode: multiply; max-width: 100%;
-  }
-  .jp-name { font-family: var(--display); font-weight: 600; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.15; }
-  .jp-hop { font-family: var(--hand); font-size: 13px; line-height: 1.05; color: #8a6a3c; margin-top: 2px; }
+  .jp-stamp { mix-blend-mode: multiply; max-width: 100%; line-height: 0; }
+  .jp-stamp canvas { max-width: 100%; height: auto; }
   .jp-save {
     align-self: flex-start; font: italic var(--fs-125, 12.5px) Literata, Georgia, serif; color: #5d4b35;
     background: rgba(43,33,24,0.06); border: 1.5px solid rgba(43,33,24,0.3); border-radius: 14px; padding: 3px 12px; cursor: pointer;
