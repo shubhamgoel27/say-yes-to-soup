@@ -4713,6 +4713,7 @@ const sitThoughts = new SitThoughts($('hud'), () => calmFlash());
  * down where you stand, and nothing rises for a long while. */
 function startSitting(kind = '', breath = false) {
   sitting = true;
+  sitBreath = breath;
   if (CREAKY_SEATS.has(kind)) audio.creak();
   sitT = breath ? -24 : 0;
   sitTotal = 0;
@@ -4720,15 +4721,21 @@ function startSitting(kind = '', breath = false) {
   player.frozen = true;
   player.pose = 'sit';
   audio.setSitting(true);
-  toasts.show(
-    breath
-      ? keysOrTaps('you sit down where you are. (any key to rise)', 'you sit down where you are. (tap to rise)')
-      : keysOrTaps('you sit. (any key to rise)', 'you sit. (tap anywhere to rise)'),
-  );
+  // The breath hushes the HUD (see the quiet below), so its one line comes through the hush.
+  if (breath) toasts.showNow(keysOrTaps('you sit down where you are. (any key to rise)', 'you sit down where you are. (tap to rise)'));
+  else toasts.show(keysOrTaps('you sit. (any key to rise)', 'you sit. (tap anywhere to rise)'));
 }
+
+/**
+ * Sat down after the telegram: the quietest moment in the game. The HUD
+ * stays hushed until you rise, so the errand's quill and the ledger's page
+ * toast wait for you instead of writing themselves over it.
+ */
+let sitBreath = false;
 
 function standUp() {
   sitting = false;
+  sitBreath = false;
   sitThoughts.clear();
   player.frozen = false;
   player.pose = 'none';
@@ -5949,7 +5956,7 @@ function update(dt: number) {
   // Story surfaces quiet the ambient HUD (toasts, chip, plate) around them.
   {
     const quiet =
-      mode !== 'play' || textbox.isOpen || title.letterOpen || chapterClose.isOpen || journalUI.isOpen || anyGameOpen() || pauseMenu.isOpen || albumUI.isOpen;
+      mode !== 'play' || textbox.isOpen || title.letterOpen || chapterClose.isOpen || journalUI.isOpen || anyGameOpen() || pauseMenu.isOpen || albumUI.isOpen || sitBreath;
     if (quiet !== quietHud) {
       quietHud = quiet;
       document.body.classList.toggle('quiet-hud', quiet);
