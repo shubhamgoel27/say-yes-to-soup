@@ -42,7 +42,7 @@ export const KEPT_STOOL: [number, number] = [4, 4];
 
 export const STAGING: Staging = {
   seats: [
-    { nodes: ['rosa.first', 'rosa.coins', 'rosa.thanks'], map: 'village', at: ROSA_STOOL, dir: 'right' },
+    { nodes: ['rosa.first', 'rosa.thanks', 'rosa.coins'], map: 'village', at: ROSA_STOOL, dir: 'right' },
     { nodes: ['teofilo.first', 'teofilo.drink', 'teofilo.watch'], map: 'chicheria', at: KEPT_STOOL, dir: 'up' },
   ],
   blocking: [

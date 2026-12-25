@@ -482,33 +482,37 @@ export const NODES: NodeMap = {
       { who: 'Rosa', text: 'Sit, sit, {name}. The soup is hot and you look like wind.' },
       { text: 'A bowl lands in front of you before you can say anything else. Steam. Potatoes. Something green and sharp.' },
     ],
+    // The yes is the thank-you: the bowl taken up in both hands. What she
+    // says next answers it; the coins, if you still want to, come after.
     effects: ['bowl:dishes.rosasoup', 'journal:dishes.rosasoup'],
+    next: 'rosa.thanks',
+  },
+  'rosa.thanks': {
+    lines: [
+      { who: 'Rosa', text: 'Sulpayki, we say. Sool-PIE-kee. Your hands said it before you did.' },
+      { who: 'Rosa', text: 'It costs nothing and it pays everything.' },
+    ],
+    // met.rosa waits for the choice: a journal closed on these lines comes
+    // back to Rosa's soup, so the coins are never lost (launch-content).
+    effects: ['journal:words.sulpayki', 'journal:people.rosa'],
     choices: [
-      { text: 'Offer a few coins', goto: 'rosa.coins' },
-      { text: 'Just say thank you', goto: 'rosa.thanks' },
+      { text: 'Leave a few coins by her pot anyway', goto: 'rosa.coins' },
+      { text: 'Ask what you owe her', goto: 'rosa.bundle' },
     ],
   },
   'rosa.coins': {
     lines: [
       { text: 'Rosa looks at the coins like a strange beetle.' },
-      { who: 'Rosa', text: 'Keep them. Here, help comes back as help. Eat now, argue after.' },
+      { who: 'Rosa', text: 'Keep them. Here, help comes back as help. Finish your soup, argue after.' },
     ],
-    effects: ['set:met.rosa', 'journal:customs.ayni', 'journal:people.rosa'],
-    next: 'rosa.bundle',
-  },
-  'rosa.thanks': {
-    lines: [
-      { who: 'Rosa', text: 'Sulpayki, we say. Sool-PIE-kee.' },
-      { who: 'Rosa', text: 'It costs nothing and it pays everything. Now eat.' },
-    ],
-    effects: ['set:met.rosa', 'journal:words.sulpayki', 'journal:people.rosa'],
+    effects: ['set:met.rosa', 'journal:customs.ayni'],
     next: 'rosa.bundle',
   },
   'rosa.bundle': {
     lines: [
       { who: 'Rosa', text: 'Since your legs work: carry this bundle up to my sister Justina, in the terraces. Then we are even. Almost.' },
     ],
-    effects: ['errand:rosa-bundle', 'set:errand.rosa-bundle'],
+    effects: ['set:met.rosa', 'errand:rosa-bundle', 'set:errand.rosa-bundle'],
   },
   'rosa.waiting': {
     lines: [
