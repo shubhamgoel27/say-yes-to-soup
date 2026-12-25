@@ -4842,7 +4842,13 @@ function updateSitting(dt: number) {
  */
 const ROSA_CALLS = ['¡Oye! ¡Sopa!', '¡Sopa! It will not wait all day.', '¡Oye! Follow the steam, wawa!'];
 const ROSA_CALL_AT = [2.5, 26, 50];
-const rosaCall = new CallOut($('hud'), () => calmFlash());
+// Her call keeps to the glass: clear of the notch, the home bar and, upright, the pad.
+const rosaCall = new CallOut($('hud'), () => calmFlash(), () => {
+  const hud = $('hud').getBoundingClientRect();
+  const i = safeInsets();
+  const foot = padStrip > 0 ? padStrip : window.innerHeight - i.bottom;
+  return { left: i.left + 8 - hud.left, top: i.top + 8 - hud.top, right: window.innerWidth - i.right - 8 - hud.left, bottom: foot - 8 - hud.top };
+});
 let rosaCallT = 0;
 let rosaCalls = 0;
 function updateRosaCall(dt: number) {
