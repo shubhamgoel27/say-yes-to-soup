@@ -1538,6 +1538,9 @@ export const SHIONOURA_EXAMINES: Record<string, ExamineArm[]> = {
   yatai: [
     { when: { has: ['c4.kingyo.done'] }, node: 'c4.ex.yatai.after' },
     { when: { has: ['met.hana'], not: ['c4.kingyo.start', 'c4.kingyo.done'] }, node: 'c4.kingyo.offer' },
+    // The scoop still owed (set aside, or a reload mid-game): the stall has
+    // no one person to go back to, so it offers the poi again.
+    { when: { has: ['c4.kingyo.start'], not: ['replay.mode'] }, node: 'c4.kingyo.offer' },
     { node: 'c4.ex.yatai' },
   ],
   jizo: [

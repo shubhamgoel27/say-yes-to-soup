@@ -250,9 +250,24 @@ export const asideFlag = (startFlag: string) => `aside.${startFlag}`;
  * chip sent the player to the chicheria with her loom still waiting.
  */
 export const ARMED_TASKS: WorldTask[] = CHAPTERS.flatMap((c, chapter) =>
-  (c.games ?? []).flatMap((g) => {
+  (c.games ?? []).flatMap((g): WorldTask[] => {
     const host = GAME_HOSTS.get(g.flag);
     const npc = host ? NPC_BY_ID.get(host) : undefined;
+    if ((!host || !npc) && g.station) {
+      // Nobody offered it in person (the karaoke night came on its own, the
+      // goldfish stall is a stall): the thread goes back to the thing. It
+      // was lost for good after a reload mid-song.
+      return [
+        {
+          when: { has: [g.flag, asideFlag(g.flag)], not: ['replay.mode'] },
+          text: `Waiting for you at ${g.station.name}: ${g.title ?? 'what you started'}. Go back and begin when you are ready.`,
+          at: g.station.at,
+          supersededBy: [],
+          chapter,
+          armed: true,
+        } satisfies WorldTask,
+      ];
+    }
     if (!host || !npc) return [];
     const who = npc.name.replace(/^The /, 'the ');
     return [
@@ -317,7 +332,10 @@ export function openTasks(tasks: WorldTask[], state: GuideState, hereMap?: strin
   // A game armed and waiting comes first: it is the thing the player was in
   // the middle of, and its host may have nothing else left to say.
   const armed = ARMED_TASKS.filter(
-    (t) => (here === undefined || t.chapter >= here) && state.check(t.when) && whoOf(t).some((id) => state.check(NPC_BY_ID.get(id)?.when)),
+    (t) =>
+      (here === undefined || t.chapter >= here) &&
+      state.check(t.when) &&
+      (!!t.at || whoOf(t).some((id) => state.check(NPC_BY_ID.get(id)?.when))),
   );
   return [
     ...armed,

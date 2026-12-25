@@ -4435,6 +4435,9 @@ function openPendingLetter(): boolean {
 let openingKind: TalkKind = 'narration';
 textbox.onEnter = (id) => {
   state.talk = { node: id, who: talkingTo?.def.id ?? null, kind: openingKind };
+  // A line that raises a game's start flag again is the offer made again
+  // (the karaoke machine after a reload): the card set aside may come back.
+  for (const e of NODES[id]?.effects ?? []) if (e.startsWith('set:') && gameByFlag(e.slice(4))) armed.forgive(e.slice(4));
   // A talk the player opened themselves while a resume waited supersedes it:
   // resuming afterwards showed it twice and re-applied what it had set
   // (a finished loom's start flag, and the whole loom again).
@@ -4515,7 +4518,14 @@ function resumeInterrupted() {
       state.markQuietly(['end.book', 'album.open']);
       if (openRaisedAlbum()) return;
     }
-    playArrival();
+    if (playArrival()) return;
+    // A goodbye cut off before its journey was taken (Shionoura's pier, put
+    // down while the chapter card was up): the boat is still owed, so the
+    // goodbye plays again, and this time it leaves.
+    const leaving = CUES.find(
+      (c) => c.map === map.id && state.check(c.when) && (NODES[c.node]?.effects ?? []).some((e) => e.startsWith('travel:')),
+    );
+    if (leaving) startNarration(leaving.node);
   };
   resumeTimer = window.setTimeout(tryResume, 700);
 }

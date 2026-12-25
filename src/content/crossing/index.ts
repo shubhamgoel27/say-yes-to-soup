@@ -56,6 +56,8 @@ export const CHAPTER: ChapterDef = {
       doneNode: 'c3.sung',
       title: 'Karaoke night',
       replayable: false,
+      // The night comes on its own (a staged cue), so nobody hosts it.
+      station: { at: ['galley', 13, 1], name: 'the karaoke machine in the mess' },
       howTo: [
         handWords('Space as the gold ball lands on each word. Miss one and the crew hums it for you; the song never waits and never stops.'),
       ],

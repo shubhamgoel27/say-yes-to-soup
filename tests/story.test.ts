@@ -4,7 +4,9 @@ import { TileMap } from '../src/engine/grid';
 import { YARN_OFFROAD, YARN_OFFROAD_COST, aroundBodies, cheapestPath } from '../src/engine/path';
 import { GameState } from '../src/engine/state';
 import { Textbox } from '../src/ui/textbox';
-import { EXAMINES, NODES, REGION_MAPS, TASKS } from '../src/content/world';
+import { ArmedCards } from '../src/engine/armed';
+import { EXAMINES, GAMES, NODES, REGION_MAPS, TASKS } from '../src/content/world';
+import { ARMED_TASKS, asideFlag } from '../src/content/guide';
 import { BLOCKING, SEATS } from '../src/content/staging';
 import { PRANZO_DRESSINGS } from '../src/content/sicily/staging';
 import { PETAL_LANE } from '../src/content/oaxaca/map';
@@ -106,3 +108,40 @@ describe('the pranzo table stays laid until the words close', () => {
     assert.ok(state.has('page.customs.pranzo'), 'the page still fills as it opens');
   });
 });
+
+describe('a game set aside always has somewhere to come back to', () => {
+  // The karaoke, cut off by a reload mid-song, was gone for good: nobody
+  // hosts the night, and nothing pointed back at the machine.
+  const raises = (start: string, flag: string, seen = new Set<string>()): boolean => {
+    if (seen.has(start) || !NODES[start]) return false;
+    seen.add(start);
+    const n = NODES[start]!;
+    if ((n.effects ?? []).includes(`set:${flag}`)) return true;
+    return [n.next, ...(n.choices ?? []).map((c) => c.goto)].some((id) => !!id && raises(id, flag, seen));
+  };
+
+  it('every story game is led back to: its host, or a station that offers it again', () => {
+    for (const g of GAMES) {
+      const task = ARMED_TASKS.find((t) => t.when?.has?.includes(g.flag));
+      assert.ok(task, `${g.flag}: set aside, nothing leads back to it (no host, no station)`);
+      if (task.who !== undefined) continue; // its host offers the card after any talk
+      const [m, x, y] = task.at!;
+      const tm = new TileMap(REGION_MAPS[m]!);
+      const kind = tm.object(x, y)?.t ?? tm.ground(x, y).t;
+      const flags = new Set([g.flag, asideFlag(g.flag)]);
+      const arm = (EXAMINES[kind] ?? []).find(
+        (a) => (!a.map || a.map === m) && (a.when?.has ?? []).every((f) => flags.has(f)) && !(a.when?.not ?? []).some((f) => flags.has(f)),
+      );
+      assert.ok(arm && raises(arm.node, g.flag), `${g.flag}: Space at its station (${kind}) does not offer it again (${arm?.node ?? 'nothing'})`);
+    }
+  });
+
+  it('the offer made again lets a card set aside elsewhere come back', () => {
+    const armed = new ArmedCards(['c3.sing.start']);
+    armed.setAside('c3.sing.start', { map: 'galley', at: [10, 2], npc: null });
+    assert.equal(armed.pending(() => true, () => false), null);
+    armed.forgive('c3.sing.start');
+    assert.equal(armed.pending(() => true, () => false), 'c3.sing.start');
+  });
+});
+

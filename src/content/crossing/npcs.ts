@@ -805,6 +805,10 @@ export const CROSSING_NODES: NodeMap = {
     ],
     effects: ['set:c3.karaoke.done', 'journal:customs.karaoke', 'set:c3.sing.start'],
   },
+  'c3.karaoke.again': {
+    lines: [{ text: 'The mess is still on its benches. Ben holds out the microphone like a ladle.' }],
+    effects: ['set:c3.sing.start'],
+  },
   // Your turn at the mic is played (the karaoke panel); this is the cheer after.
   'c3.sung': {
     lines: [{ text: 'Somebody prints the score on a napkin and pins it over the range: 74. It stays there for the rest of the crossing.' }],
@@ -1221,6 +1225,9 @@ export const CROSSING_EXAMINES: Record<string, ExamineArm[]> = {
   galleycounter: [{ node: 'c3.ex.counter' }],
   karaoke: [
     { when: { has: ['c3.cook.done'], not: ['c3.karaoke.done'] }, node: 'c3.karaoke.call' },
+    // Your turn, still owed (set aside, or a reload mid-song): the night
+    // has no host to go back to, so the machine offers it again.
+    { when: { has: ['c3.sing.start'], not: ['replay.mode'] }, node: 'c3.karaoke.again' },
     { node: 'c3.ex.karaoke' },
   ],
   trayrack: [{ node: 'c3.ex.trayrack' }],
