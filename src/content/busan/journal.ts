@@ -236,7 +236,8 @@ export const BUSAN_TASKS: TaskDef[] = [
   {
     // A regular by the extra fish: no longer a stranger to anyone here.
     when: { has: ['c5.arrived'], not: ['c5.deom', 'c5.berth', 'c5.complete'] },
-    text: 'Nobody on this lane has time for a stranger yet. Keep turning up at the same stalls; a regular gets treated differently.',
+    text: 'Nobody on this lane has time for a stranger yet ({tally} met). Keep turning up at the same stalls; a regular gets treated differently.',
+    tally: ['c5.met.sunhee', 'c5.met.cook', 'c5.met.mija', 'c5.met.cho', 'c5.met.gong', 'c5.met.daeho'],
     // Not Mr. Bak: he finds you, at ramming speed, and never stands still
     // long enough to be a destination.
     who: ['sunhee', 'byeongok', 'mija', 'cho', 'gong', 'daeho'],

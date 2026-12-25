@@ -308,7 +308,8 @@ export const SHIONOURA_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c4.arrived'], not: ['c4.complete'] },
-    text: 'Everyone in Shionoura has a job before the seventh night: fish to land, bamboo to dress, a goldfish stall to guard. Find out whose job could use you.',
+    text: 'Everyone in Shionoura has a job before the seventh night ({tally} met): fish to land, bamboo to dress, a goldfish stall to guard. Find out whose job could use you.',
+    tally: ['met.hana', 'met.fumi', 'met.daisuke', 'met.sachiko', 'met.genji', 'met.taro', 'met.captain'],
     who: ['hana', 'fumi', 'daisuke', 'sachiko', 'genji', 'taro', 'isao'],
   },
   {

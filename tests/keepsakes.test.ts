@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CHAPTERS, DIG_SPOTS, EXAMINES, REGION_MAPS, TASKS } from '../src/content/world';
-import { taskText } from '../src/content/guide';
+import { CHAPTERS, DIG_SPOTS, EXAMINES, NODES, NPCS, REGION_MAPS, TASKS } from '../src/content/world';
+import { taskText, whoOf } from '../src/content/guide';
 import { papasOwed, shelfCell, shelfFlag } from '../src/ui/papapop';
 import { PAPA_LOOKS } from '../src/art/papas';
 import { passport, stampName } from '../src/ui/passport';
@@ -74,6 +74,61 @@ describe('potatoes you can see', () => {
     const t = TASKS.find((x) => !x.tally);
     assert.ok(t);
     assert.equal(taskText(t, flagsOf()), t.text);
+  });
+
+  // "Once you have met her village" and "walk the rail all the way round"
+  // once read the same after the fifth villager as before the first. Every
+  // open hub, a task that names a crowd, counts the way the dig does.
+  it('every task that names a crowd counts it, and counts flags the game raises', () => {
+    const raised = new Set<string>();
+    const visit = (v: unknown): void => {
+      if (typeof v === 'string') {
+        if (v.startsWith('set:')) raised.add(v.slice(4));
+      } else if (v && typeof v === 'object') for (const x of Object.values(v)) visit(x);
+    };
+    visit(CHAPTERS);
+    const crowds = TASKS.filter((t) => whoOf(t).length >= 3);
+    assert.ok(crowds.length >= 10, 'the hubs are found');
+    for (const t of crowds) {
+      const name = `"${t.text.slice(0, 50)}..."`;
+      assert.ok(t.tally?.length, `${name} names ${whoOf(t).length} people and counts nothing`);
+      assert.ok(t.text.includes('{tally}'), `${name} has a tally but never shows it`);
+      for (const f of t.tally ?? []) assert.ok(raised.has(f), `${name} counts ${f}, which nothing raises`);
+    }
+  });
+
+  it('a hub that counts meetings counts everyone it names', () => {
+    // The flags a person's first conversation raises: met.pan for Tacho.
+    const metBy = (id: string): string[] => {
+      const out: string[] = [];
+      const seen = new Set<string>();
+      const walk = (nid: string | undefined): void => {
+        if (!nid || seen.has(nid)) return;
+        seen.add(nid);
+        const n = NODES[nid];
+        for (const e of n?.effects ?? []) if (/^set:(.*\.)?met\./.test(e)) out.push(e.slice(4));
+        walk(n?.next);
+        for (const c of n?.choices ?? []) walk(c.goto);
+      };
+      for (const e of NPCS.find((n) => n.id === id)?.entry ?? []) walk(e.node);
+      return out;
+    };
+    for (const t of TASKS) {
+      if (!t.tally?.some((f) => /(^|\.)met\./.test(f))) continue;
+      for (const id of whoOf(t)) {
+        assert.ok(
+          metBy(id).some((f) => t.tally!.includes(f)),
+          `"${t.text.slice(0, 50)}..." counts meetings but not ${id}'s (${metBy(id).join(', ') || 'none found'})`,
+        );
+      }
+    }
+  });
+
+  it('a hub reads its count where the chip shows it', () => {
+    const t = TASKS.find((x) => x.text.startsWith('A valley village'));
+    assert.ok(t);
+    const s = flagsOf('c9.arrived', 'met.refugio', 'met.elias');
+    assert.match(taskText(t, s), /^A valley village dressed for its biggest week \(2 of 6 met\)/);
   });
 });
 

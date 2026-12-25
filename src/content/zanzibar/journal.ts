@@ -315,7 +315,8 @@ export const ZANZIBAR_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c7.arrived'], not: ['c7.complete'] },
-    text: 'The village runs at the tide’s pace: an elder on his bench, a shop of talking cloth, cloves drying by the lane, and a sea floor to walk at low tide.',
+    text: 'The village runs at the tide’s pace ({tally} met): an elder on his bench, a shop of talking cloth, cloves drying by the lane, and a sea floor to walk at low tide.',
+    tally: ['c7.met.rashid', 'c7.met.amina', 'c7.met.juma', 'c7.met.bakari', 'c7.met.salma', 'c7.met.zuberi', 'c7.met.issa', 'c7.met.ali'],
     who: ['rashid', 'amina', 'juma', 'bakari', 'salma', 'zuberi', 'issa', 'ali'],
   },
 ];

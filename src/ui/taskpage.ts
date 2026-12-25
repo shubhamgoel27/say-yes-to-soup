@@ -100,7 +100,9 @@ function leaf(i: number, tasks: WorldTask[], open: Set<WorldTask>, s: TaskPageSt
     .map((x) => ({ ...x, at: closedAt(x.t) }))
     .sort((a, b) => a.at - b.at || a.k - b.k);
   for (const { t } of mine) {
-    const line = firstSentence(taskText(t, s));
+    // Crossed off, a thread reads without its count: "(4 of 6 met)" on a
+    // closed line looks like work left undone.
+    const line = firstSentence(t.text.replace(/\s*\(\{tally\}[^)]*\)/, ''));
     if (seen.has(line)) continue;
     seen.add(line);
     done.push(line);

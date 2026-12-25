@@ -345,7 +345,8 @@ export const OAXACA_TASKS: TaskDef[] = [
   },
   {
     when: { has: ['c9.arrived'], not: ['c9.complete'] },
-    text: 'A valley village dressed for its biggest week: the market lane, the portales, a tejatera who wants to see your book once you have met her village.',
+    text: 'A valley village dressed for its biggest week ({tally} met): the market lane, the portales, a tejatera who wants to see your book once you have met her village.',
+    tally: ['met.refugio', 'met.chela', 'met.elias', 'met.eugenia', 'met.pan', 'met.caretaker'],
     who: ['refugio', 'chela', 'elias', 'eugenia', 'tacho', 'meliton'],
   },
 ];
