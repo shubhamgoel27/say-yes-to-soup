@@ -541,7 +541,9 @@ export class WavePanel {
         else this.audio.served('crowd');
         // "The village whoops": the village, on the sand behind the horse.
         if (this.scene && (this.hard || this.set !== 1)) {
-          crowd(this.scene, { x0: 558, x1: 638, y: 250, n: 5, height: 30, delay: 0.3 });
+          // Two rows up the sand, clear of the frame's edge: the far ones smaller.
+          crowd(this.scene, { x0: 566, x1: 622, y: 243, n: 3, height: 22, delay: 0.42 });
+          crowd(this.scene, { x0: 560, x1: 618, y: 258, n: 3, height: 29, delay: 0.3 });
         }
         this.hint =
           !this.hard && this.set === 1
@@ -937,6 +939,14 @@ const NET_LEGEND = [
  * KNOT_NUDGES presses, so no hand is ever stuck holding a loose loop.
  */
 const AROUND: Dir[] = ['right', 'down', 'left', 'up'];
+/** A knot pulled home, said a little differently each time round the circle. */
+const CINCHED: ((left: number) => string)[] = [
+  (n) => `Cinched, square and snug. ${n} to go.`,
+  (n) => `Tight. The mesh squares up as if it was never torn. ${n} to go.`,
+  (n) => `Pulled round and home. Don Simón's eyes flick over it and back to his own. ${n} to go.`,
+  (n) => `A hard little knot; no fish will argue with it. ${n} to go.`,
+  (n) => `Snug. The twine hums once against your finger. ${n} to go.`,
+];
 const KNOT_NUDGES = 3;
 
 /** The circle's talk, one line per knot, never the instruction. */
@@ -1100,7 +1110,7 @@ export class NetPanel {
         // The twine slips; the loop is still round the mesh, waiting.
         this.audio.blip();
         this.scene?.wobble(1.5);
-        this.hint = `The twine slips. The loop points ${this.knotDir}: pull it round that way.`;
+        this.hint = 'The twine slips. Follow the loose end: pull the way it runs.';
       }
       return;
     }
@@ -1142,7 +1152,7 @@ export class NetPanel {
       // Space again on a loose loop: Don Simón watches, then reaches over.
       this.nudges++;
       if (this.nudges >= KNOT_NUDGES) this.cinch(true);
-      else this.hint = `The loop is round; Space will not tighten it. Pull it ${this.knotDir} with the arrow.`;
+      else this.hint = 'The loop is round; Space will not tighten it. Pull the loose end the way it runs.';
       return;
     }
     if (this.holes.has(this.cur)) {
@@ -1154,7 +1164,7 @@ export class NetPanel {
       this.tieT = 0.55;
       this.tieCell = this.cur;
       this.audio.blip();
-      this.hint = `Round it goes. Now pull it ${this.knotDir}.`;
+      this.hint = 'Round it goes, and the loose end hangs off the mesh.';
     } else {
       this.misties++;
       this.blind++;
@@ -1217,7 +1227,7 @@ export class NetPanel {
         ? `Don Simón reaches over and pulls it tight for you. “Around, mija. Always around.” ${left} to go.`
         : left === 1
           ? 'Cinched. One gap left in this stretch.'
-          : `Cinched, square and snug. ${left} to go.`;
+          : CINCHED[(this.knots - 1) % CINCHED.length]!(left);
       if (this.holes.size === 0 && !this.hard && this.stretch === 1) {
         // Whole, for now. The story circle hands you the next stretch.
         this.between = true;
@@ -1443,7 +1453,25 @@ export class NetPanel {
       g.stroke();
       const v: Record<Dir, [number, number]> = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
       const [vx, vy] = v[this.knotDir];
-      keyCap(g, c[0] + vx * 34, c[1] + vy * 30, this.knotDir, 0.95, 0.9 + 0.06 * wobble(t, 5));
+      // The loose end: the twine itself runs off the loop the way it pulls,
+      // with a frayed tip, so the second move is read off the net, not the caption.
+      const sway = wobble(t, 4) * 2;
+      const x0 = c[0] + vx * 12;
+      const y0 = c[1] + vy * 12;
+      const x1 = c[0] + vx * 30 - vy * sway;
+      const y1 = c[1] + vy * 26 + vx * sway;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo((x0 + x1) / 2 + vy * 5, (y0 + y1) / 2 - vx * 5, x1, y1);
+      g.stroke();
+      g.lineWidth = 1.4;
+      for (const f of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(x1, y1);
+        g.lineTo(x1 + vx * 5 + vy * f * 3, y1 + vy * 5 + vx * f * 3);
+        g.stroke();
+      }
+      keyCap(g, c[0] + vx * 46, c[1] + vy * 40, this.knotDir, 0.95, 0.9 + 0.06 * wobble(t, 5));
     }
     // A knot just pulled: the mesh squares up, squash and back.
     if (this.cinchT > 0 && this.tieCell >= 0) {
