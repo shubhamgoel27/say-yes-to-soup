@@ -733,6 +733,7 @@ export const CALETA_NODES: NodeMap = {
       { text: 'In past the pots: steam, ají, one long table half full of strangers not being strangers.' },
       { text: 'A woman at the stove takes Marisol’s parcel out of your hands before you can explain it.' },
       { text: 'In it goes, with onion, tomato, ají, and a splash of chicha that hisses like gossip.' },
+      { text: 'The pot talks for a while. Then a bowl of it lands in front of you, red and steaming: the parcel, now your lunch.' },
       { who: 'Doña Petro', text: 'Petro. Sudado. If that captain needs a galley hand, tell her Petro says your hands are clean.' },
     ],
     effects: [
@@ -742,13 +743,14 @@ export const CALETA_NODES: NodeMap = {
       'set:c2.vouch',
       'errand.done',
       'clear:errand.petro-lisa',
-      'bowl:dishes.sudado@2',
+      'bowl:dishes.sudado@3',
       'journal:dishes.sudado',
     ],
   },
   'mar.petro.sudado': {
     lines: [
       { text: 'Petro has the parcel out of your hands before you can explain it. Onion, tomato, ají, and a splash of chicha that hisses like gossip.' },
+      { text: 'The pot talks for a while. Then a bowl of it lands in front of you, red and steaming: the parcel, now your lunch.' },
       { who: 'Doña Petro', text: 'Sudado. If that captain needs a galley hand, tell her Petro says your hands are clean.' },
     ],
     effects: [
@@ -758,7 +760,7 @@ export const CALETA_NODES: NodeMap = {
       'set:c2.vouch',
       'errand.done',
       'clear:errand.petro-lisa',
-      'bowl:dishes.sudado@0',
+      'bowl:dishes.sudado@1',
       'journal:dishes.sudado',
     ],
   },

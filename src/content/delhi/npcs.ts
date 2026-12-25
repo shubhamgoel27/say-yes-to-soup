@@ -404,7 +404,7 @@ export const DELHI_NODES: NodeMap = {
   'c11.bantu.nashta': {
     lines: [
       { who: 'Bantu', text: 'Nashta time. Do not argue; the city has decided.' },
-      { text: 'Bedmi puri and aloo for two, ordered without asking.' },
+      { text: 'Bedmi puri and aloo for two, ordered without asking, already steaming on the bench between you.' },
       { who: 'Bantu', text: 'I told my uncle I would be back abhi, right now. He will see me at lunch. He knows.' },
     ],
     effects: ['set:c11.nashta', 'bowl:dishes.bedmi@1', 'journal:dishes.bedmi', 'journal:words.abhi'],

@@ -4,13 +4,17 @@ import { makeDishArt } from '../art/dishes';
  * The small ceremonies of saying yes. Two of them, sharing one clock:
  *
  * - The bowl lands. Someone feeds you, the words pause, the dish the journal
- *   already paints drops into the lower third with a squash and a tok, steam
- *   writes its name in Nani's hand, one note holds in the region's instrument,
- *   and the prompt asks you to say yes. On yes the traveler bows with both
- *   hands and the page stamps into the journal. About three seconds; one press.
+ *   already paints drops in front of the traveler with a squash and a tok,
+ *   steam writes its name in Nani's hand, one note holds in the region's
+ *   instrument, and the prompt asks you to say yes. On yes the traveler takes
+ *   the bowl up in both hands and drinks (or bites), a small thought rises,
+ *   whoever fed you answers in their own way, and only then does the page
+ *   fly to the journal. About three seconds; one press. Each dish is taken a
+ *   little differently (SERVINGS), so the tenth is not a stamp.
  * - A page is learned. A word lifts out of the words in her handwriting, the
  *   speaker says it, and it floats off into the ✎; a dish or a keepsake does
  *   the same with its own painting. The box holds about 1.2 s; Space goes on.
+ *   A second word close behind the first lifts without holding the box.
  *
  * Both are played from the game loop's dt, not CSS keyframes or timers, so a
  * paused game pauses them and a capture rig steps them frame by frame. Both
@@ -52,11 +56,17 @@ export type CeremonyHost = {
     chime(): void;
     heldNote(): void;
     sayWord(word: string, who?: string): void;
+    /** The first taste: a sip or a bite, and a satisfied "mm". */
+    savor(bite: boolean): void;
   };
-  /** The traveler bows (with both hands). */
-  bow(): void;
-  /** Whoever fed you answers the bow. */
-  nod(): void;
+  /** The traveler's hands: the bowl held at the chest, at the lips, or put down. */
+  pose(p: 'hold' | 'sip' | null): void;
+  /** Whoever fed you answers the yes. */
+  answer(g: Gesture): void;
+  /** Which way the traveler faces (the bowl is held on that side). */
+  facing(): 'up' | 'down' | 'left' | 'right';
+  /** Seated, the hands are lower. */
+  seated(): boolean;
   /** A page's spark at the traveler's feet, as the old toast had. */
   sparkle(): void;
   reduceMotion(): boolean;
@@ -88,13 +98,71 @@ export const BOWL = {
   written: 1.4,
   /** The prompt is up. */
   prompt: 1.3,
-  /** After yes: the bow, then the bowl lifts off toward the journal. */
-  lift: 0.45,
-  /** After yes: the page takes the stamp. */
-  stamp: 0.9,
-  /** After yes: all gone, the words go on. */
-  done: 1.15,
 } as const;
+
+/** After yes, seconds from the press: taken, tasted, answered, filed. */
+export const YES = {
+  /** The bowl is up in both hands, at the chest. */
+  take: 0.32,
+  /** Up to the lips. */
+  sip: 0.36,
+  /** The taste: the sound, the steam across the face. */
+  savor: 0.5,
+  /** The thought rises over the head. */
+  think: 0.55,
+  /** Back down to the chest. */
+  lower: 0.8,
+  /** Whoever fed you answers. */
+  answer: 0.85,
+  /** The empty bowl lifts off toward the journal. */
+  fly: 1.15,
+  /** The page takes the stamp. */
+  stamp: 1.55,
+  /** All gone, the words go on. */
+  done: 1.7,
+} as const;
+
+/** How long the thought over the head lives. */
+const THINK_LIFE = 1.3;
+
+export type Gesture = 'nod' | 'wave' | 'hop';
+
+/** How a dish is taken, so no two chapters say yes quite alike. */
+export type Serving = {
+  /** Drunk from the rim, or bitten. */
+  eat: 'sip' | 'bite';
+  /** The thought after the first taste, in her hand over the traveler's head. */
+  thought: string;
+  /** Whoever fed you answers the yes their own way. */
+  answer: Gesture;
+  /** Hot food steams across the face; a cold glass and dry bread do not. */
+  temp: 'hot' | 'cold' | 'dry';
+  /** Set down by a hand, not dropped from a height (a glass, a gourd, a bundle). */
+  set?: boolean;
+};
+
+export const SERVINGS: Record<string, Serving> = {
+  'dishes.rosasoup': { eat: 'sip', thought: 'mm.', answer: 'nod', temp: 'hot' },
+  'dishes.sudado': { eat: 'sip', thought: 'mm! ají.', answer: 'hop', temp: 'hot' },
+  'dishes.galleycoffee': { eat: 'sip', thought: 'ah. strong.', answer: 'wave', temp: 'hot', set: true },
+  'dishes.onigiri': { eat: 'bite', thought: 'mm! sour.', answer: 'nod', temp: 'dry', set: true },
+  'dishes.gukbap': { eat: 'sip', thought: 'mmm.', answer: 'nod', temp: 'hot' },
+  'dishes.meencurry': { eat: 'bite', thought: 'hah. hot.', answer: 'wave', temp: 'hot' },
+  'dishes.mandazi': { eat: 'bite', thought: 'mm. ginger.', answer: 'hop', temp: 'dry' },
+  'dishes.bedmi': { eat: 'bite', thought: 'wah.', answer: 'wave', temp: 'hot' },
+  'dishes.granitabrioche': { eat: 'sip', thought: 'brr. mm.', answer: 'hop', temp: 'cold', set: true },
+  'dishes.tejate': { eat: 'sip', thought: 'mm.', answer: 'nod', temp: 'cold', set: true },
+};
+
+/** The same dish another time: the Return's bowl of Rosa's soup is not the first. */
+export const SERVING_AT: Record<string, Partial<Serving>> = {
+  'c10.rosa.reunion': { thought: 'mm. still.', answer: 'hop' },
+};
+
+/** How this bowl, on these words, is taken. */
+export function servingFor(dish: string, node: string): Serving {
+  return { ...(SERVINGS[dish] ?? { eat: 'sip', thought: 'mm.', answer: 'nod', temp: 'hot' }), ...SERVING_AT[node] };
+}
 
 /** Page-lift beats, seconds from the start. */
 export const LIFT = {
@@ -110,6 +178,7 @@ export const LIFT = {
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeOut = (k: number) => 1 - (1 - k) * (1 - k) * (1 - k);
 const easeIn = (k: number) => k * k;
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /**
  * The bowl's body at time t: how far above its rest it is (as a fraction of
@@ -117,16 +186,32 @@ const easeIn = (k: number) => k * k;
  * squashes wide and short, rebounds a touch tall, settles by BOWL.settled.
  * With reduced motion it is simply there, fading in.
  */
-export function bowlBody(t: number, calm: boolean): { y: number; sx: number; sy: number; a: number } {
+export function bowlBody(t: number, calm: boolean, set = false): { y: number; sx: number; sy: number; a: number } {
   if (calm) return { y: 0, sx: 1, sy: 1, a: clamp01(t / 0.2) };
+  // Set down by a hand: from just above, and it barely gives.
+  const drop = set ? 0.35 : 1.4;
+  const give = set ? 0.45 : 1;
   if (t < BOWL.land) {
     const k = t / BOWL.land;
-    return { y: -1.4 * (1 - easeIn(k)), sx: 1, sy: 1.04, a: clamp01(k * 3) };
+    return { y: -drop * (1 - easeIn(k)), sx: 1, sy: 1.04, a: clamp01(k * 3) };
   }
   const k = clamp01((t - BOWL.land) / (BOWL.settled - BOWL.land));
   // Three beats: flat on the landing, a little tall, then home.
-  const s = k < 1 / 3 ? 0.13 * Math.sin(Math.PI * k * 3) : -0.04 * Math.sin(Math.PI * (k - 1 / 3) * 1.5) * (1 - k);
+  const s = give * (k < 1 / 3 ? 0.13 * Math.sin(Math.PI * k * 3) : -0.04 * Math.sin(Math.PI * (k - 1 / 3) * 1.5) * (1 - k));
   return { y: 0, sx: 1 + s * 0.7, sy: 1 - s, a: 1 };
+}
+
+/**
+ * Where the bowl is after yes, at yesT: 0 on the table, 1 at the chest, 2 at
+ * the lips (fractions between are on the way). Reduced motion does not
+ * travel: it is in one place, then the next.
+ */
+export function bowlHeld(y: number, calm: boolean): number {
+  const ease = (k: number) => (calm ? (k < 0.5 ? 0 : 1) : easeOut(clamp01(k)));
+  if (y < YES.take) return ease(y / YES.take);
+  if (y < YES.sip) return 1;
+  if (y < YES.lower) return 1 + ease((y - YES.sip) / 0.12);
+  return 2 - ease((y - YES.lower) / 0.12);
 }
 
 /**
@@ -216,22 +301,29 @@ function keepsakeArt(id: string): HTMLCanvasElement | null {
 const CSS = `
 .cer-veil { position: absolute; inset: 0; pointer-events: none; opacity: 0;
   background: radial-gradient(120% 70% at 50% 100%, rgba(31,22,12,0.55), rgba(31,22,12,0) 70%); }
-.cer-bowl { position: absolute; left: 50%; bottom: 13%; width: 264px; height: 300px;
-  transform: translateX(-50%) scale(calc(var(--ui-k, 1) * 0.7)); transform-origin: 50% 100%; pointer-events: none; }
+.cer-bowl { position: absolute; left: 50%; bottom: 13%; width: 264px; height: 192px;
+  transform: translateX(-50%) scale(calc(var(--ui-k, 1) * 0.35)); transform-origin: 50% 100%; pointer-events: none; }
 .cer-bowl canvas.cer-dish { position: absolute; left: 0; bottom: 0; width: 264px; height: 192px;
   transform-origin: 50% 85%; }
 .cer-bowl canvas.cer-steam { position: absolute; left: 32px; bottom: 120px; width: 200px; height: 70px; }
 .cer-shadow { position: absolute; left: 50%; bottom: 10px; width: 170px; height: 26px; margin-left: -85px;
   border-radius: 50%; background: radial-gradient(closest-side, rgba(20,12,6,0.45), rgba(20,12,6,0)); }
-.cer-name { position: absolute; left: -60px; right: -60px; bottom: 214px; text-align: center; white-space: nowrap;
-  font-family: var(--hand, 'Caveat', cursive); font-weight: 600; font-size: 60px; line-height: 1;
+.cer-name, .cer-yes, .cer-mm { position: absolute; transform: translateX(-50%); white-space: nowrap; text-align: center;
+  pointer-events: none; }
+.cer-name { font-family: var(--hand, 'Caveat', cursive); font-weight: 600; font-size: calc(38px * var(--ui-k, 1)); line-height: 1;
   color: var(--ink, #2b2118); text-shadow: 0 0 3px #f4ead6, 0 0 8px #f4ead6, 0 0 16px rgba(244,234,214,0.9); }
 .cer-name span { display: inline-block; }
-.cer-yes { position: absolute; left: -80px; right: -80px; bottom: -34px; text-align: center; white-space: nowrap;
-  font: italic 600 15px/1.2 Literata, Georgia, serif; letter-spacing: 0.06em; color: #f4ead6;
+.cer-yes { font: italic 600 calc(15px * var(--ui-k, 1))/1.2 Literata, Georgia, serif; letter-spacing: 0.06em; color: #f4ead6;
   text-shadow: 0 1px 3px rgba(20,12,6,0.9); opacity: 0; }
 .cer-yes b { font-style: normal; font-family: var(--display, Fraunces, serif); padding: 1px 7px; margin-right: 6px;
   border: 1px solid rgba(244,234,214,0.8); border-radius: 3px; background: rgba(43,33,24,0.55); }
+.cer-mm { transform: translate(-50%, -100%); font-family: var(--hand, 'Caveat', cursive); font-weight: 600;
+  font-size: calc(36px * var(--ui-k, 1)); line-height: 1; color: var(--ink, #2b2118); opacity: 0;
+  text-shadow: 0 0 3px #f4ead6, 0 0 8px #f4ead6, 0 0 14px rgba(244,234,214,0.85); }
+.cer-puff { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: none;
+  opacity: 0; background: radial-gradient(closest-side, rgba(255,250,240,0.85), rgba(255,250,240,0)); }
+.cer-puff.crumbs { background: radial-gradient(circle at 30% 40%, #b0793f 0 1.6px, transparent 2px),
+  radial-gradient(circle at 68% 55%, #c98a4a 0 1.4px, transparent 1.8px), radial-gradient(circle at 48% 75%, #a46a34 0 1.2px, transparent 1.6px); }
 #textbox.cer-away { opacity: 0; transform: translateX(-50%) translateY(16px); transition: opacity 0.2s ease, transform 0.2s ease; }
 #textbox.cer-back { transition: opacity 0.2s ease, transform 0.2s ease; }
 body.reduce-motion #textbox.cer-away { transform: translateX(-50%); }
@@ -245,7 +337,7 @@ body.reduce-motion #textbox.cer-away { transform: translateX(-50%); }
 .cer-lift .cer-script { font: italic 17px/1.2 Literata, Georgia, serif; color: var(--ink, #2b2118);
   text-shadow: 0 0 4px #f4ead6, 0 0 10px #f4ead6; }
 .cer-lift canvas { display: block; margin: 0 auto -6px; width: 198px; height: 144px; }
-.cer-quill { position: absolute; top: 16px; right: 16px; pointer-events: none; opacity: 0; display: flex;
+.cer-quill { position: absolute; top: calc(16px + env(safe-area-inset-top, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); pointer-events: none; opacity: 0; display: flex;
   align-items: center; gap: 6px; transform-origin: 100% 0; }
 .cer-quill i { font-style: normal; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
   background: rgba(244,234,214,0.95); border: 1px solid var(--ink, #2b2118); color: var(--ink, #2b2118); font-size: 17px;
@@ -281,6 +373,7 @@ class BowlRun {
   /** Seconds since yes, or -1 before it. */
   yesT = -1;
   done = false;
+  readonly serving: Serving;
   private root: HTMLElement;
   private veil: HTMLElement;
   private dish: HTMLCanvasElement | null;
@@ -289,18 +382,31 @@ class BowlRun {
   private name: HTMLElement;
   private letters: HTMLElement[] = [];
   private yes: HTMLElement;
+  private mm: HTMLElement;
+  private puff: HTMLElement;
   private toked = false;
   private noted = false;
+  private savored = false;
+  private answered = false;
+  private flew = false;
   private stamped = false;
-  private flight: { dx: number; dy: number } | null = null;
+  private posed: 'hold' | 'sip' | null = null;
+  /** The bowl's anchor (its foot) as it leaves the hands, and the way to the ✎. */
+  private flight: { x: number; y: number; dx: number; dy: number } | null = null;
   /** The UI scale the bowl is drawn at (it is scaled from its bottom edge). */
   private uiK = 1;
+  /** The table: where the bowl sits, in layer pixels, at its anchor. */
+  private rest: [number, number] = [0, 0];
+  /** Layer pixels per logical pixel of the traveler, read off their height. */
+  private px = 2;
 
   constructor(
     private host: CeremonyHost,
     readonly req: BowlReq,
     private quill: () => DOMRect,
+    private showQuill: () => void,
   ) {
+    this.serving = servingFor(req.dish, req.node);
     const layer = host.layer;
     this.veil = el('div', 'cer-veil', layer);
     this.root = el('div', 'cer-bowl', layer);
@@ -316,36 +422,44 @@ class BowlRun {
       this.dish.className = 'cer-dish';
       this.root.appendChild(this.dish);
     }
-    this.name = el('div', 'cer-name', this.root);
+    this.name = el('div', 'cer-name', layer);
     for (const ch of req.title) {
       const s = document.createElement('span');
-      s.textContent = ch === ' ' ? ' ' : ch;
+      s.textContent = ch === ' ' ? '\u00a0' : ch;
       this.name.appendChild(s);
       this.letters.push(s);
     }
-    this.yes = el('div', 'cer-yes', this.root);
+    this.yes = el('div', 'cer-yes', layer);
     const [key, ...rest] = host.yesPrompt().split(':');
     const b = document.createElement('b');
     b.textContent = key ?? '';
     this.yes.append(b, (rest.join(':') || '').trim());
+    this.mm = el('div', 'cer-mm', layer);
+    this.mm.textContent = this.serving.thought;
+    this.puff = el('div', this.serving.eat === 'bite' ? 'cer-puff crumbs' : 'cer-puff', layer);
     host.textboxEl.classList.remove('cer-back');
     host.textboxEl.classList.add('cer-away');
-    // The bowl is held at 0.7 of the UI scale: a bowl handed to you, not a pot.
-    this.uiK = 0.7 * (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-k')) || 1);
+    // A bowl handed to you, at the scale of the people in the picture, not a pot.
+    this.uiK = 0.35 * (Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-k')) || 1);
     this.paint();
   }
 
-  /** The one press: say yes (or, mid-landing, skip to it). */
+  /**
+   * The press. Before yes it is the yes (mid-landing, it skips to it); after
+   * yes it skips what is left, so the box is never held by a second press.
+   */
   action() {
-    if (this.yesT >= 0) return;
+    if (this.yesT >= 0) {
+      this.finish();
+      return;
+    }
     this.t = Math.max(this.t, BOWL.written);
     if (!this.toked) {
       this.toked = true;
       this.host.audio.tok();
     }
     this.yesT = 0;
-    this.host.bow();
-    this.host.nod();
+    this.setPose('hold');
   }
 
   tick(dt: number) {
@@ -360,97 +474,198 @@ class BowlRun {
       this.noted = true;
       this.host.audio.heldNote();
     }
-    if (this.yesT >= BOWL.stamp && !this.stamped) {
-      this.stamped = true;
-      this.host.audio.stamp();
-      if (this.req.fresh) {
-        this.host.audio.chime();
-        this.host.sparkle();
+    const y = this.yesT;
+    if (y >= 0) {
+      this.setPose(y < YES.sip ? 'hold' : y < YES.lower ? 'sip' : y < YES.fly ? 'hold' : null);
+      if (!this.savored && y >= YES.savor) {
+        this.savored = true;
+        this.host.audio.savor(this.serving.eat === 'bite');
       }
+      if (!this.answered && y >= YES.answer) {
+        this.answered = true;
+        this.host.answer(this.serving.answer);
+      }
+      if (!this.flew && y >= YES.fly) {
+        this.flew = true;
+        this.showQuill();
+      }
+      if (!this.stamped && y >= YES.stamp) this.stampPage();
     }
-    if (this.yesT >= BOWL.done) this.finish();
+    if (y >= YES.done) this.finish();
     else this.paint();
   }
 
-  /** Set down in front of the traveler, so the bowl and the bow share the frame. */
-  private place() {
-    if (this.flight) return;
-    const f = this.host.feet();
-    if (!f) return;
+  private setPose(p: 'hold' | 'sip' | null) {
+    if (p === this.posed) return;
+    this.posed = p;
+    this.host.pose(p);
+  }
+
+  private stampPage() {
+    this.stamped = true;
+    this.host.audio.stamp();
+    if (this.req.fresh) {
+      this.host.audio.chime();
+      this.host.sparkle();
+    }
+  }
+
+  /** Set down in front of the traveler, so the bowl and the hands share the frame. */
+  private place(): { head: [number, number] | null } {
     const h = this.host.layer.getBoundingClientRect().height;
-    this.root.style.left = `${f[0].toFixed(1)}px`;
-    const bottom = Math.max(8, h - (f[1] + 2 + 150 * this.uiK));
+    const f = this.host.feet();
+    const head = this.host.head();
+    if (f && head && f[1] > head[1]) this.px = (f[1] - head[1]) / 29;
+    if (!f) return { head };
+    // On the ground just in front of them: toward the side they face, or
+    // toward the picture when they face it.
+    const dir = this.host.facing();
+    const side = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+    const x = f[0] + side * 7 * this.px;
+    // The anchor is the bowl's foot: the dish's transform origin (50% 85%).
+    const foot = f[1] + (side ? 3 : 6) * this.px;
+    this.root.style.left = `${x.toFixed(1)}px`;
+    const bottom = Math.max(8, h - foot - 29 * this.uiK);
     this.root.style.bottom = `${bottom.toFixed(1)}px`;
+    this.rest = [x, h - bottom - 29 * this.uiK];
+    // The prompt sits just under the bowl, and never in a phone's home strip.
+    const under = Math.max(0, bottom - 26 * (this.uiK / 0.35));
+    this.yes.style.left = `${x.toFixed(1)}px`;
+    this.yes.style.bottom = `max(calc(12px + env(safe-area-inset-bottom, 0px)), ${under.toFixed(1)}px)`;
     // The name is written in the air over the traveler's head, not across them.
-    const hd = this.host.head();
-    if (hd) this.name.style.bottom = `${Math.max(150, (h - bottom - hd[1] + 6) / this.uiK).toFixed(1)}px`;
+    if (head) {
+      this.name.style.left = `${head[0].toFixed(1)}px`;
+      this.name.style.bottom = `${Math.max(bottom + 40, h - head[1] + 6).toFixed(1)}px`;
+    }
+    return { head };
+  }
+
+  /**
+   * The hands, in layer pixels: at the chest to hold the bowl, at the lips to
+   * drink, on the side the traveler faces. Read off the rig's own cells
+   * (art/character.ts): hands at art y 75 standing, 51 at the lips, 14 lower
+   * seated, in a 128-high cell whose bottom is the traveler's feet.
+   */
+  private hands(lips: boolean): [number, number] {
+    const f = this.host.feet() ?? this.rest;
+    const artY = (lips ? 51 : 75) + (this.host.seated() ? 14 : 0);
+    const dir = this.host.facing();
+    // Seen from behind, the bowl in front of them would be hidden by their
+    // back: it is shown tipped up past the shoulder instead.
+    if (dir === 'up') return [f[0] + 6 * this.px, f[1] - ((128 - artY + (lips ? 6 : 2)) / 4) * this.px];
+    const side = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+    return [f[0] + side * 3.6 * this.px, f[1] - ((128 - artY) / 4) * this.px];
   }
 
   private paint() {
     const calm = this.host.reduceMotion();
     const t = this.t;
-    const b = bowlBody(t, calm);
-    this.place();
-    // After yes: a small lift as the bowl is taken, then off to the journal.
+    const s = this.serving;
+    const b = bowlBody(t, calm, s.set);
+    const { head } = this.place();
+    const k = this.uiK;
+    // In the hands the bowl is about as wide as the traveler's shoulders.
+    const held = (18 * this.px) / (264 * k);
     let ox = 0;
     let oy = b.y * 192;
     let sc = 1;
+    let rot = 0;
     let a = b.a;
-    if (this.yesT >= 0) {
-      const y = this.yesT;
-      if (y < BOWL.lift) {
-        oy -= calm ? 0 : Math.sin((Math.PI / 2) * (y / BOWL.lift)) * 8;
+    const y = this.yesT;
+    if (y >= 0 && y < YES.fly) {
+      const p = bowlHeld(y, calm);
+      const chest = this.hands(false);
+      const lips = this.hands(true);
+      const at: [number, number] =
+        p <= 1
+          ? [lerp(this.rest[0], chest[0], p), lerp(this.rest[1], chest[1], p)]
+          : [lerp(chest[0], lips[0], p - 1), lerp(chest[1], lips[1], p - 1)];
+      // A bowl tips toward the mouth; bread is just lifted to it.
+      const dir = this.host.facing();
+      if (s.eat === 'sip' && p > 1) rot = (p - 1) * (dir === 'left' ? -16 : dir === 'right' ? 16 : 0);
+      ox = (at[0] - this.rest[0]) / k;
+      // The painting stands above its foot; the foot sits a little under the hands.
+      oy = (at[1] + 3 * this.px * Math.min(1, p) - this.rest[1]) / k;
+      sc = lerp(1, held, Math.min(1, p));
+      // Reduced motion moves it in steps; it dips out and back at each one.
+      if (calm) a = Math.min(...[YES.take / 2, YES.sip + 0.06, YES.lower + 0.06].map((j) => clamp01(Math.abs(y - j) / 0.08)));
+    } else if (y >= YES.fly) {
+      const kf = clamp01((y - YES.fly) / (YES.stamp - YES.fly));
+      if (!this.flight) {
+        const from = this.hands(false);
+        const q = this.quill();
+        const hud = this.host.layer.getBoundingClientRect();
+        this.flight = { x: from[0], y: from[1], dx: q.left + q.width / 2 - hud.left - from[0], dy: q.top + q.height / 2 - hud.top - from[1] };
+      }
+      const fl = this.flight;
+      if (calm) {
+        ox = (fl.x - this.rest[0]) / k;
+        oy = (fl.y - this.rest[1]) / k;
+        sc = held;
+        a = 1 - kf;
       } else {
-        const k = clamp01((y - BOWL.lift) / (BOWL.stamp - BOWL.lift));
-        if (calm) {
-          oy -= 0;
-          a = 1 - k;
-        } else {
-          if (!this.flight) {
-            const q = this.quill();
-            const r = this.root.getBoundingClientRect();
-            const zoom = this.root.offsetWidth ? r.width / this.root.offsetWidth : 1;
-            this.flight = {
-              dx: (q.left + q.width / 2 - (r.left + r.width / 2)) / zoom,
-              dy: (q.top + q.height / 2 - (r.bottom - 96)) / zoom,
-            };
-          }
-          const e = easeOut(k);
-          ox = this.flight.dx * e;
-          oy = -8 + (this.flight.dy + 8) * e;
-          sc = 1 - 0.85 * e;
-          a = k < 0.8 ? 1 : 1 - (k - 0.8) / 0.2;
-        }
+        const e = easeOut(kf);
+        // A slight arc up on the way, like a page lifted, not a thing thrown.
+        const arc = Math.sin(Math.PI * kf) * -30;
+        ox = (fl.x + fl.dx * e - this.rest[0]) / k;
+        oy = (fl.y + fl.dy * e + arc - this.rest[1]) / k;
+        sc = held * (1 - 0.6 * e);
+        a = kf < 0.8 ? 1 : 1 - (kf - 0.8) / 0.2;
       }
     }
     if (this.dish) {
-      this.dish.style.transform = `translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px) scale(${(b.sx * sc).toFixed(3)}, ${(b.sy * sc).toFixed(3)})`;
+      this.dish.style.transform = `translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${(b.sx * sc).toFixed(3)}, ${(b.sy * sc).toFixed(3)})`;
       this.dish.style.opacity = a.toFixed(3);
     }
-    // The shadow waits on the table and firms up as the bowl comes down.
-    const near = calm ? b.a : clamp01(1 + b.y / 1.4);
-    this.shadow.style.opacity = (this.yesT >= BOWL.lift ? a * 0.6 : near * 0.9).toFixed(3);
+    // The shadow waits on the table, firms up as the bowl comes down, and
+    // goes when it is taken up.
+    const near = calm ? b.a : clamp01(1 + b.y / (s.set ? 0.35 : 1.4));
+    const taken = y >= 0 ? clamp01(y / YES.take) : 0;
+    this.shadow.style.opacity = (near * 0.9 * (1 - taken)).toFixed(3);
     this.shadow.style.transform = `scale(${(0.6 + near * 0.4).toFixed(3)})`;
-    // The veil and the textbox's leave.
-    const out = this.yesT >= 0 ? clamp01((this.yesT - BOWL.stamp) / (BOWL.done - BOWL.stamp)) : 0;
+    // The veil leaves with the bowl.
+    const out = y >= 0 ? clamp01((y - YES.fly) / (YES.done - YES.fly)) : 0;
     this.veil.style.opacity = (clamp01(t / 0.3) * (1 - out) * 0.85).toFixed(3);
     // Steam writes the name, a letter at a time, each rising as it arrives.
     const wk = clamp01((t - BOWL.write) / (BOWL.written - BOWL.write));
-    const fade = this.yesT >= 0 ? 1 - clamp01(this.yesT / BOWL.lift) : 1;
+    const fade = y >= 0 ? 1 - clamp01(y / YES.take) : 1;
     const n = this.letters.length;
-    this.letters.forEach((s, i) => {
+    this.letters.forEach((el, i) => {
       const lk = clamp01(wk * (n + 2) - i);
       const sway = calm ? 0 : Math.sin(t * 2.2 + i * 0.7) * 1.6;
-      const rise = calm ? 0 : (1 - easeOut(lk)) * 10 + (this.yesT >= 0 ? this.yesT * 30 : 0);
-      s.style.opacity = (lk * fade).toFixed(3);
-      s.style.transform = `translate(${sway.toFixed(1)}px, ${rise.toFixed(1)}px)`;
-      s.style.filter = lk < 1 && !calm ? `blur(${((1 - lk) * 3).toFixed(1)}px)` : '';
+      const rise = calm ? 0 : (1 - easeOut(lk)) * 10 - (y >= 0 ? y * 30 : 0);
+      el.style.opacity = (lk * fade).toFixed(3);
+      el.style.transform = `translate(${sway.toFixed(1)}px, ${rise.toFixed(1)}px)`;
+      el.style.filter = lk < 1 && !calm ? `blur(${((1 - lk) * 3).toFixed(1)}px)` : '';
     });
-    this.yes.style.opacity = (this.yesT >= 0 ? 0 : clamp01((t - BOWL.prompt) / 0.25)).toFixed(3);
+    this.yes.style.opacity = (y >= 0 ? 0 : clamp01((t - BOWL.prompt) / 0.25)).toFixed(3);
     this.paintSteam(calm, fade);
+    // The taste: steam across the face (or crumbs), then the thought.
+    const lips = this.hands(true);
+    const pk = y >= YES.savor ? (y - YES.savor) / 0.5 : -1;
+    const puffs = s.temp === 'hot' || s.eat === 'bite';
+    if (puffs && pk >= 0 && pk < 1) {
+      const up = calm ? 0 : pk * (s.eat === 'bite' ? -10 : 14);
+      this.puff.style.left = `${lips[0].toFixed(1)}px`;
+      this.puff.style.top = `${(lips[1] - 3 * this.px - up).toFixed(1)}px`;
+      this.puff.style.opacity = (Math.sin(Math.PI * pk) * 0.9).toFixed(3);
+      this.puff.style.transform = `scale(${((calm ? 1 : 0.6 + pk * 0.9) * (this.px / 2)).toFixed(3)})`;
+    } else {
+      this.puff.style.opacity = '0';
+    }
+    const mk = y >= YES.think ? (y - YES.think) / THINK_LIFE : -1;
+    if (head && mk >= 0 && mk < 1) {
+      const dir = this.host.facing();
+      const side = dir === 'left' ? -1 : dir === 'right' ? 1 : 0.6;
+      this.mm.style.left = `${(head[0] + side * 6 * this.px).toFixed(1)}px`;
+      this.mm.style.top = `${(head[1] - 2 - (calm ? 0 : easeOut(mk) * 16)).toFixed(1)}px`;
+      this.mm.style.opacity = (mk < 0.2 ? mk / 0.2 : mk > 0.7 ? (1 - mk) / 0.3 : 1).toFixed(3);
+    } else {
+      this.mm.style.opacity = '0';
+    }
   }
 
-  /** Three curls off the bowl, rising and leaning. */
+  /** Three curls off a hot bowl, rising and leaning; a cold glass glints instead. */
   private paintSteam(calm: boolean, a: number) {
     const g = this.steam.getContext('2d');
     if (!g) return;
@@ -458,18 +673,30 @@ class BowlRun {
     const H = this.steam.height;
     g.clearRect(0, 0, W, H);
     const on = clamp01((this.t - BOWL.land) / 0.4) * a;
-    if (on <= 0.01) return;
+    if (on <= 0.01 || this.serving.temp === 'dry') return;
     const clock = calm ? 0 : this.t;
+    if (this.serving.temp === 'cold') {
+      // Frost on the glass: a few points of light that come and go.
+      for (let c = 0; c < 4; c++) {
+        const tw = calm ? 0.7 : 0.5 + 0.5 * Math.sin(clock * 3.1 + c * 1.9);
+        g.fillStyle = `rgba(255,255,255,${(0.8 * on * tw).toFixed(3)})`;
+        const x = W * (0.3 + c * 0.14);
+        const yy = H - 6 - (c % 2) * 14;
+        g.fillRect(x - 0.8, yy - 4, 1.6, 8);
+        g.fillRect(x - 4, yy - 0.8, 8, 1.6);
+      }
+      return;
+    }
     g.lineCap = 'round';
     for (let c = 0; c < 3; c++) {
       const x0 = W * (0.32 + c * 0.18);
       g.beginPath();
-      for (let s = 0; s <= 24; s++) {
-        const k = s / 24;
+      for (let st = 0; st <= 24; st++) {
+        const k = st / 24;
         const x = x0 + Math.sin(k * 5 + clock * 1.6 + c * 2) * (4 + k * 12);
-        const y = H - k * (H - 8);
-        if (s === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
+        const yy = H - k * (H - 8);
+        if (st === 0) g.moveTo(x, yy);
+        else g.lineTo(x, yy);
       }
       const grad = g.createLinearGradient(0, H, 0, 0);
       grad.addColorStop(0, `rgba(255,250,240,${(0.55 * on).toFixed(3)})`);
@@ -483,12 +710,14 @@ class BowlRun {
   finish() {
     if (this.done) return;
     this.done = true;
-    if (!this.stamped && this.req.fresh) {
+    // Skipped after yes: the page is still filed, with its sound.
+    if (!this.stamped && this.yesT >= 0) this.stampPage();
+    else if (!this.stamped && this.req.fresh) {
       this.host.audio.chime();
       this.host.sparkle();
     }
-    this.root.remove();
-    this.veil.remove();
+    this.setPose(null);
+    for (const e of [this.root, this.veil, this.name, this.yes, this.mm, this.puff]) e.remove();
     this.host.textboxEl.classList.remove('cer-away');
     this.host.textboxEl.classList.add('cer-back');
   }
@@ -505,11 +734,14 @@ class LiftRun {
   private chimed = false;
   private flight: { dx: number; dy: number } | null = null;
 
+  private flying = false;
+
   constructor(
     private host: CeremonyHost,
     readonly req: PageReq,
     private quill: () => DOMRect,
     private showQuill: () => void,
+    private popQuill: () => void,
   ) {
     this.root = el('div', 'cer-lift', host.layer);
     this.root.dataset.page = req.id;
@@ -545,11 +777,16 @@ class LiftRun {
       this.spoke = true;
       if (this.req.kind === 'word') this.host.audio.sayWord(this.req.title, this.req.who);
     }
+    if (!this.flying && this.t >= LIFT.hold) {
+      // The pen it flies to is on screen before it gets there.
+      this.flying = true;
+      this.showQuill();
+    }
     if (!this.chimed && this.t >= LIFT.arrive) {
       this.chimed = true;
       this.host.audio.chime();
       this.host.sparkle();
-      this.showQuill();
+      this.popQuill();
     }
     if (this.t >= LIFT.done) this.finish();
     else this.paint();
@@ -595,7 +832,7 @@ class LiftRun {
       this.chimed = true;
       this.host.audio.chime();
       this.host.sparkle();
-      this.showQuill();
+      this.popQuill();
     }
     this.root.remove();
   }
@@ -603,15 +840,26 @@ class LiftRun {
 
 // ----------------------------------------------------------- the conductor
 
+/** A word lifted this soon after the last one does not hold the box again. */
+export const LIFT_COALESCE = 6;
+
 export class Ceremonies {
   private bowls: BowlReq[] = [];
   private pages: PageReq[] = [];
   private bowl: BowlRun | null = null;
   private lifts: LiftRun[] = [];
+  /** Pages waiting their turn to lift, one after another. */
+  private waiting: PageReq[] = [];
   /** The textbox is ours until these runs let it go. */
   private holding = false;
   private quillEl: HTMLElement;
+  /** The corner pen: seconds since it showed (-1 hidden), seconds it stays, its pop. */
   private quillT = -1;
+  private quillLeft = 0;
+  private popT = -1;
+  /** This conductor's own clock, and when the last word lifted on it. */
+  private clock = 0;
+  private lastLiftAt = -Infinity;
 
   constructor(private host: CeremonyHost) {
     const style = document.createElement('style');
@@ -651,14 +899,17 @@ export class Ceremonies {
     return !!this.bowl;
   }
 
-  /** What is waiting, for the dev snapshot. */
-  snapshot(): { bowl: string | null; t: number; yes: number; lifts: string[]; queued: number } {
+  /** What is waiting, for the dev snapshot (and a capture rig's crop). */
+  snapshot(): { bowl: string | null; t: number; yes: number; lifts: string[]; queued: number; held: boolean; feet: number[] | null } {
+    const f = this.bowl ? this.host.feet() : null;
     return {
       bowl: this.bowl ? this.bowl.req.dish : null,
       t: this.bowl ? +this.bowl.t.toFixed(3) : this.lifts[0] ? +this.lifts[0].t.toFixed(3) : -1,
       yes: this.bowl ? +this.bowl.yesT.toFixed(3) : -1,
       lifts: this.lifts.map((l) => l.req.id),
       queued: this.bowls.length + this.pages.length,
+      held: this.holding,
+      feet: f ? [Math.round(f[0]), Math.round(f[1])] : null,
     };
   }
 
@@ -672,20 +923,26 @@ export class Ceremonies {
     if (!bowl && pages.length === 0) return false;
     this.bowls = this.bowls.filter((b) => b !== bowl);
     this.pages = this.pages.filter((p) => !pages.includes(p));
-    if (bowl) this.bowl = new BowlRun(this.host, bowl, () => this.quillRect());
     // Pages on the same line as a bowl wait for it, then go one after another.
-    this.waiting = pages;
-    if (!bowl) this.nextLift();
+    this.waiting.push(...pages);
+    if (bowl) {
+      this.bowl = new BowlRun(this.host, bowl, () => this.quillRect(), () => this.showQuill());
+    } else {
+      // A word close behind the last one lifts as the words go on: three in
+      // a row at Carmen's loom were three stops, not one ceremony.
+      const free = this.clock - this.lastLiftAt < LIFT_COALESCE;
+      if (!this.lifts.length) this.nextLift();
+      if (free) return false;
+    }
     this.holding = true;
     return true;
   }
 
-  private waiting: PageReq[] = [];
-
   private nextLift() {
     const req = this.waiting.shift();
     if (!req) return;
-    this.lifts.push(new LiftRun(this.host, req, () => this.quillRect(), () => this.pulseQuill()));
+    this.lastLiftAt = this.clock;
+    this.lifts.push(new LiftRun(this.host, req, () => this.quillRect(), () => this.showQuill(), () => this.popQuill()));
   }
 
   /** The action button while the box is held. */
@@ -713,6 +970,7 @@ export class Ceremonies {
   }
 
   tick(dt: number) {
+    this.clock += dt;
     if (this.bowl) {
       this.bowl.tick(dt);
       if (this.bowl.done) {
@@ -729,15 +987,7 @@ export class Ceremonies {
       else this.letGo();
     }
     this.lifts = this.lifts.filter((l) => !l.done);
-    if (this.quillT >= 0) {
-      this.quillT += dt;
-      const k = this.quillT;
-      const a = k < 0.15 ? k / 0.15 : k < 1.3 ? 1 : Math.max(0, 1 - (k - 1.3) / 0.4);
-      this.quillEl.style.opacity = a.toFixed(3);
-      const pop = this.host.reduceMotion() ? 1 : 1 + 0.18 * Math.max(0, 1 - k / 0.25) * Math.sin(Math.min(1, k / 0.25) * Math.PI);
-      this.quillEl.style.transform = `scale(${pop.toFixed(3)})`;
-      if (a <= 0 && k > 1) this.quillT = -1;
-    }
+    this.tickQuill(dt);
   }
 
   /** Drop everything, on screen and waiting (a journey switched, a reload). */
@@ -752,8 +1002,33 @@ export class Ceremonies {
     this.letGo();
   }
 
-  private pulseQuill() {
-    this.quillT = 0;
+  /** Something is on its way to the pen: show it, if it is not already up. */
+  private showQuill() {
+    if (this.quillT < 0) this.quillT = 0;
+    this.quillLeft = Math.max(this.quillLeft, 1.1);
+  }
+
+  /** It arrived: the pen pops, and stays a moment. */
+  private popQuill() {
+    if (this.quillT < 0) this.quillT = 0.15;
+    this.popT = 0;
+    this.quillLeft = Math.max(this.quillLeft, 1);
+  }
+
+  private tickQuill(dt: number) {
+    if (this.quillT < 0) return;
+    this.quillT += dt;
+    this.quillLeft -= dt;
+    const a = Math.min(1, this.quillT / 0.15) * (this.quillLeft > 0 ? 1 : Math.max(0, 1 + this.quillLeft / 0.4));
+    this.quillEl.style.opacity = a.toFixed(3);
+    let pop = 1;
+    if (this.popT >= 0) {
+      this.popT += dt;
+      if (!this.host.reduceMotion() && this.popT < 0.25) pop = 1 + 0.18 * Math.sin((this.popT / 0.25) * Math.PI);
+      if (this.popT >= 0.25) this.popT = -1;
+    }
+    this.quillEl.style.transform = `scale(${pop.toFixed(3)})`;
+    if (a <= 0 && this.quillLeft < 0) this.quillT = -1;
   }
 
   /** Where a page flies: the pad's ✎, else the corner where the pen sigil shows. */

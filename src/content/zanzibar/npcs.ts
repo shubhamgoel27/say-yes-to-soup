@@ -494,7 +494,7 @@ export const ZANZIBAR_NODES: NodeMap = {
     effects: ['bowl:dishes.mandazi@0', 'journal:dishes.mandazi', 'journal:dishes.chaitangawizi'],
     choices: [
       { text: 'Ask why the cloths have writing on them', goto: 'c7.amina.speaks' },
-      { text: 'Eat first. Talk after.', goto: 'c7.amina.eatfirst' },
+      { text: 'Lick the sugar off your fingers first', goto: 'c7.amina.eatfirst' },
     ],
   },
   'c7.amina.speaks': {
@@ -504,7 +504,7 @@ export const ZANZIBAR_NODES: NodeMap = {
     ],
   },
   'c7.amina.eatfirst': {
-    lines: [{ who: 'Bi Amina', text: 'A guest who eats first was raised properly. The cloth is patient.' }],
+    lines: [{ who: 'Bi Amina', text: 'A guest who finishes the mandazi first was raised properly. The cloth is patient.' }],
   },
   'c7.amina.game0': {
     lines: [

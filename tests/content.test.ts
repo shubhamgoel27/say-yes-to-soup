@@ -562,7 +562,8 @@ describe('every journal page is reachable by play', () => {
 
   it('the ayni errand loop opens and closes', () => {
     const state = new GameState();
-    // Rosa's first conversation, coins branch, then the bundle ask.
+    // Rosa's first conversation: the bowl, her thanks, the coins, then the bundle ask.
+    state.apply(NODES['rosa.thanks']?.effects);
     state.apply(NODES['rosa.coins']?.effects);
     state.apply(NODES['rosa.bundle']?.effects);
     assert.equal(state.errand, 'rosa-bundle');

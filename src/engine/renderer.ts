@@ -386,8 +386,9 @@ export type Sprite = {
   species?: 'dog' | 'llama' | 'llamaBrown';
   /** Roster id for the greeting nod; paired with the met-check from setMet. */
   greetId?: string;
-  /** The two-handed bow, one cell per direction (the player's yes). */
-  bowSheet?: HTMLCanvasElement;
+  /** The traveler's own cells (art/character.ts makeYesSheet): a bowl held
+   * and sipped, standing and seated, and sitting on the floor. */
+  yesSheet?: HTMLCanvasElement;
 };
 
 /** See Renderer.setOverlay. */
@@ -506,8 +507,9 @@ const SIT_SETTLE: [number, number, number][] = [
   [0.17, 1.01, 0.98],
   [0.24, 1, 1],
 ];
-/** The bow of a yes: down, a held beat, up. */
-const BOW_DUR = 0.8;
+/** The yes sheet's columns (art/character.ts YES_FRAMES): seated is one to the right. */
+const YES_COL = { hold: 0, sip: 2, floor: 4 } as const;
+export type YesPose = 'hold' | 'sip';
 const POT_STEAM_KINDS = new Set(['olla', 'stove']);
 
 /** What a map offers its set-pieces to hang from, scanned once per map. */
@@ -632,8 +634,10 @@ export class Renderer {
   private spriteXY = new Float64Array(64);
   /** Greeting waves and happy hops, keyed by actor, counted down in tick. */
   private waves = new Map<Actor, number>();
-  /** Bows in progress, seconds remaining of BOW_DUR. */
-  private bows = new Map<Actor, number>();
+  /** The traveler with a bowl in both hands, held or at the lips (ui/ceremony.ts). */
+  private yesPoses = new Map<Actor, YesPose>();
+  /** Sat on bare floor, not a seat: the legs cross on the ground. */
+  private floorSitters = new Set<Actor>();
   private bounces = new Map<Actor, number>();
   /** Whoever is mid-sentence bobs gently. */
   private speaker: Actor | null = null;
@@ -676,6 +680,8 @@ export class Renderer {
   private greetsAt = new Map<Actor, number>();
   /** Active greeting-nod countdowns. */
   private nods = new Map<Actor, number>();
+  /** Nods that answer (deeper, twice), until they end. */
+  private answers = new Set<Actor>();
   /** Asks main whether a roster id carries a met.* flag; set once at boot. */
   private metCheck: ((id: string) => boolean) | null = null;
   /** The player's facing and tile this frame, for the dog's play-bow. */
@@ -1422,10 +1428,6 @@ export class Renderer {
       }
     }
     this.party = this.party.filter((p) => p.t < p.life);
-    for (const [a, t] of this.bows) {
-      if (t - dt <= 0) this.bows.delete(a);
-      else this.bows.set(a, t - dt);
-    }
     for (const [a, t] of this.waves) {
       if (t - dt <= 0) this.waves.delete(a);
       else this.waves.set(a, t - dt);
@@ -1435,8 +1437,10 @@ export class Renderer {
       else this.bounces.set(a, t - dt);
     }
     for (const [a, t] of this.nods) {
-      if (t - dt <= 0) this.nods.delete(a);
-      else this.nods.set(a, t - dt);
+      if (t - dt <= 0) {
+        this.nods.delete(a);
+        this.answers.delete(a);
+      } else this.nods.set(a, t - dt);
     }
     // The celebration two-hop: each landing kicks a little dust, then done.
     for (const [a, t] of this.hops) {
@@ -1465,14 +1469,23 @@ export class Renderer {
     this.waves.set(actor, 0.9);
   }
 
-  /** The small two-handed bow of saying yes to a bowl. */
-  bow(actor: Actor) {
-    this.bows.set(actor, BOW_DUR);
+  /** A bowl in both hands: held at the chest, or at the lips; null puts it down. */
+  yesPose(actor: Actor, pose: YesPose | null) {
+    if (pose) this.yesPoses.set(actor, pose);
+    else this.yesPoses.delete(actor);
   }
 
-  /** True while a bow is being made. */
-  isBowing(actor: Actor): boolean {
-    return (this.bows.get(actor) ?? 0) > 0;
+  /** Sat on the floor where they stand (no seat): drawn cross-legged. */
+  sitOnFloor(actor: Actor, on: boolean) {
+    if (on) this.floorSitters.add(actor);
+    else this.floorSitters.delete(actor);
+  }
+
+  /** Two deep nods toward the traveler: someone answering a yes, not a passing hello. */
+  nod(actor: Actor) {
+    this.nods.set(actor, 0.9);
+    this.answers.add(actor);
+    this.greetsAt.set(actor, this.time);
   }
 
   /** A happy little hop (petting, gifts, good news). */
@@ -3594,17 +3607,13 @@ export class Renderer {
       col = 6; // blink
     }
     if (idle && (this.waves.get(s.actor) ?? 0) > 0) col = 8;
-    const bowT = this.bows.get(s.actor) ?? 0;
-    if (bowT > 0 && s.bowSheet) {
-      // Down into the bow, a held beat, and up: the dip rides on the bow cell
-      // itself, so the joined hands stay where they are while the head goes.
-      const k = 1 - bowT / BOW_DUR;
-      const dip = this.reduceMotion ? 0 : Math.sin(Math.PI * Math.min(1, k * 1.25)) * 4;
-      const split = 18 * A;
-      const sheet = s.bowSheet;
-      const bx = s.actor.pose === 'sit' ? AW : 0;
-      ctx.drawImage(sheet, bx, row * AH, AW, split, dx, dy + lift + dip, AW, split);
-      ctx.drawImage(sheet, bx, row * AH + split, AW, AH - split, dx, dy + lift + split, AW, AH - split);
+    const yesPose = this.yesPoses.get(s.actor);
+    const floor = s.actor.pose === 'sit' && this.floorSitters.has(s.actor);
+    if ((yesPose || floor) && s.yesSheet) {
+      // The traveler's own cells: the bowl taken in both hands, or the floor.
+      const seated = s.actor.pose === 'sit' && !floor;
+      const c = yesPose ? YES_COL[yesPose] + (seated ? 1 : 0) : YES_COL.floor;
+      ctx.drawImage(s.yesSheet, c * AW, row * AH, AW, AH, dx, dy + lift, AW, AH);
       return;
     }
     if (s.actor.pose === 'sit') {
@@ -3614,11 +3623,12 @@ export class Renderer {
     }
     mirror(col);
     // The greeting head-dip: the head slice bows and returns, the body stays.
-    if (nodT > 0 && idle && lift === 0 && col !== 8) {
+    if (nodT > 0 && idle && hop === 0 && col !== 8) {
       const split = 18 * A;
-      const dip = Math.sin(Math.PI * Math.min(1, (0.9 - nodT) / 0.9)) * 4;
-      ctx.drawImage(s.sheet, col * AW, row * AH, AW, split, dx, dy + dip, AW, split);
-      ctx.drawImage(s.sheet, col * AW, row * AH + split, AW, AH - split, dx, dy + split, AW, AH - split);
+      const k = Math.min(1, (0.9 - nodT) / 0.9);
+      const dip = this.answers.has(s.actor) ? Math.abs(Math.sin(2 * Math.PI * k)) * 9 : Math.sin(Math.PI * k) * 4;
+      ctx.drawImage(s.sheet, col * AW, row * AH, AW, split, dx, dy + lift + dip, AW, split);
+      ctx.drawImage(s.sheet, col * AW, row * AH + split, AW, AH - split, dx, dy + lift + split, AW, AH - split);
       return;
     }
     if (idle && lift === 0 && col !== 8) {

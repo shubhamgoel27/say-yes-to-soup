@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { BOWL, bowlBody, lineNaming, parseBowl } from '../src/ui/ceremony';
+import { BOWL, Ceremonies, LIFT, LIFT_COALESCE, SERVINGS, YES, bowlBody, bowlHeld, lineNaming, parseBowl, servingFor, type CeremonyHost } from '../src/ui/ceremony';
+import { seatOnto, SEAT_REACH } from '../src/engine/seat';
 import { THOUGHT, thoughtAt } from '../src/ui/thoughts';
 import { callPlace } from '../src/ui/call';
 import { syllablesOf } from '../src/engine/audio';
@@ -13,8 +14,9 @@ import type { NodeMap } from '../src/content/schema';
 
 /**
  * Saying yes is the game's signature gesture: the bowl lands, the traveler
- * bows, a word lifts out of the words. These pin the timing those beats are
- * built on and the content that calls them.
+ * takes it up in both hands and tastes it, the feeder answers, and only then
+ * the page is filed; a word lifts out of the words. These pin the timing
+ * those beats are built on and the content that calls them.
  */
 
 describe('the bowl lands', () => {
@@ -36,8 +38,28 @@ describe('the bowl lands', () => {
   });
 
   it('keeps the whole beat to about three seconds', () => {
-    // Landing to prompt, then the yes: the bow, the stamp, gone.
-    assert.ok(BOWL.prompt + BOWL.done <= 3, `${BOWL.prompt + BOWL.done}s`);
+    // Landing to prompt, then the yes: taken, tasted, answered, filed.
+    assert.ok(BOWL.prompt + YES.done <= 3, `${BOWL.prompt + YES.done}s`);
+  });
+
+  it('is eaten before it is filed: take, sip, thought, answer, and only then the page', () => {
+    const order = [YES.take, YES.savor, YES.think, YES.lower, YES.fly, YES.stamp, YES.done];
+    for (let i = 1; i < order.length; i++) assert.ok(order[i]! > order[i - 1]!, `beat ${i} after beat ${i - 1}`);
+    assert.ok(YES.sip >= YES.take && YES.answer > YES.savor && YES.answer < YES.fly);
+  });
+
+  it('goes from the table to the chest to the lips and back down', () => {
+    assert.equal(bowlHeld(0, false), 0);
+    assert.equal(bowlHeld(YES.take, false), 1);
+    assert.equal(bowlHeld(YES.sip + 0.2, false), 2);
+    assert.equal(bowlHeld(YES.lower + 0.2, false), 1);
+    // Reduced motion: in one place, then the next, never between.
+    for (let y = 0; y < YES.fly; y += 0.05) assert.ok(Number.isInteger(bowlHeld(y, true)), `calm at ${y}`);
+  });
+
+  it('a glass set down by a hand falls a shorter way and gives less', () => {
+    assert.ok(bowlBody(0, false, true).y > bowlBody(0, false).y);
+    assert.ok(bowlBody(BOWL.land + 0.04, false, true).sx < bowlBody(BOWL.land + 0.04, false).sx);
   });
 
   it('reads its line from the effect, the last line when none is given', () => {
@@ -83,6 +105,179 @@ describe('every chapter says yes to a bowl', () => {
     assert.ok(SEATS.some((s) => s.nodes.includes('c7.rashid.sat')));
     assert.ok(SEATS.some((s) => s.nodes.includes('teofilo.first')));
   });
+
+  it('every later sitting on the baraza is sat, not stood on the bench', () => {
+    for (const n of ['c7.rashid.coffee', 'c7.rashid.her', 'c7.rashid.her2', 'c7.rashid.idle']) {
+      assert.ok(SEATS.some((s) => s.map === 'zanzibar' && s.nodes.includes(n)), n);
+    }
+  });
+});
+
+describe('yes is asked once', () => {
+  const bowlNodes = Object.entries(NODES).filter(([, n]) => (n.effects ?? []).some((e) => e.startsWith('bowl:')));
+
+  it('no bowl asks again: no thank-you, no "eat first", no coins on its own words', () => {
+    for (const [id, n] of bowlNodes) {
+      for (const c of n.choices ?? []) assert.doesNotMatch(c.text, /thank you|eat first|coins|say yes/i, `${id}: "${c.text}"`);
+    }
+  });
+
+  it('Rosa’s bowl is the thank-you; the coins come after it, if at all', () => {
+    assert.equal(NODES['rosa.first']!.choices, undefined);
+    assert.equal(NODES['rosa.first']!.next, 'rosa.thanks');
+    assert.ok(NODES['rosa.thanks']!.choices!.some((c) => c.goto === 'rosa.coins'));
+    assert.ok(NODES['rosa.coins']!.effects!.includes('journal:customs.ayni'), 'ayni still has its scene');
+  });
+
+  it('the sudado lands once it is cooked, not as the fish goes in', () => {
+    for (const id of ['mar.petro.sudado.first', 'mar.petro.sudado']) {
+      const n = NODES[id]!;
+      const eff = n.effects!.find((e) => e.startsWith('bowl:'))!;
+      const { line } = parseBowl(eff.slice(5), n.lines.length);
+      const cooked = n.lines.findIndex((l) => /hisses like gossip/.test(l.text));
+      assert.ok(cooked >= 0 && line > cooked, `${id}: lands on line ${line}, cooked on ${cooked}`);
+      assert.match(n.lines[line]!.text, /bowl/);
+    }
+  });
+});
+
+describe('each dish is taken its own way', () => {
+  const dishes = Object.entries(NODES).flatMap(([id, n]) =>
+    (n.effects ?? []).filter((e) => e.startsWith('bowl:')).map((e) => ({ id, dish: parseBowl(e.slice(5), n.lines.length).dish })),
+  );
+
+  it('every bowl in the game has a way of being taken', () => {
+    for (const d of dishes) assert.ok(SERVINGS[d.dish], `${d.id}: ${d.dish} has no serving`);
+  });
+
+  it('the eleven are not one stamp: sips and bites, nods, waves and hops, many thoughts', () => {
+    const ways = dishes.map((d) => servingFor(d.dish, d.id));
+    assert.deepEqual(new Set(ways.map((w) => w.eat)), new Set(['sip', 'bite']));
+    assert.deepEqual(new Set(ways.map((w) => w.answer)), new Set(['nod', 'wave', 'hop']));
+    assert.ok(new Set(ways.map((w) => w.thought)).size >= 8, 'thoughts repeat too much');
+    assert.ok(new Set(ways.map((w) => w.temp)).size === 3);
+  });
+
+  it('the Return’s bowl of Rosa’s soup is not the first one again', () => {
+    const first = servingFor('dishes.rosasoup', 'rosa.first');
+    const again = servingFor('dishes.rosasoup', 'c10.rosa.reunion');
+    assert.notEqual(first.thought + first.answer, again.thought + again.answer);
+  });
+});
+
+/** Just enough DOM for the conductor to build its overlays in node. */
+function fakeDom() {
+  const mk = (): Record<string, unknown> => {
+    const e: Record<string, unknown> = {
+      style: {},
+      dataset: {},
+      className: '',
+      textContent: '',
+      innerHTML: '',
+      offsetWidth: 0,
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      appendChild() {},
+      append() {},
+      remove() {},
+      querySelector: () => null,
+      getContext: () => null,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720, right: 1280, bottom: 720 }),
+    };
+    return e;
+  };
+  (globalThis as Record<string, unknown>).document = {
+    createElement: mk,
+    head: mk(),
+    body: mk(),
+    documentElement: mk(),
+  };
+  (globalThis as Record<string, unknown>).getComputedStyle = () => ({ getPropertyValue: () => '1' });
+  return mk;
+}
+
+function host(log: string[]): CeremonyHost {
+  const mk = fakeDom();
+  return {
+    layer: mk() as unknown as HTMLElement,
+    textboxEl: mk() as unknown as HTMLElement,
+    audio: {
+      tok: () => log.push('tok'),
+      stamp: () => log.push('stamp'),
+      chime: () => log.push('chime'),
+      heldNote: () => log.push('note'),
+      sayWord: () => log.push('word'),
+      savor: (bite) => log.push(bite ? 'bite' : 'sip'),
+    },
+    pose: (p) => log.push(`pose:${p}`),
+    answer: (g) => log.push(`answer:${g}`),
+    facing: () => 'right',
+    seated: () => true,
+    sparkle: () => {},
+    reduceMotion: () => false,
+    feet: () => [640, 500],
+    head: () => [640, 440],
+    quill: () => null,
+    yesPrompt: () => 'Space: say yes',
+    release: () => log.push('release'),
+    advance: () => log.push('advance'),
+  };
+}
+
+describe('the conductor', () => {
+  const run = (c: Ceremonies, s: number) => {
+    for (let t = 0; t < s; t += 1 / 60) c.tick(1 / 60);
+  };
+
+  it('one press: the bowl is taken, tasted, answered, filed, and the words go on', () => {
+    const log: string[] = [];
+    const c = new Ceremonies(host(log));
+    // A dish with no painting (node has no canvas); taken the default way: a sip and a nod.
+    c.queueBowl({ node: 'n', line: 0, dish: 'test.soup', title: 'Soup', fresh: true });
+    assert.equal(c.lineDone('n', 0), true);
+    run(c, BOWL.prompt + 0.2);
+    assert.ok(!log.includes('release'), 'waits for the yes');
+    c.action();
+    run(c, YES.done + 0.1);
+    const beats = log.filter((l) => /^(pose|answer|sip|bite|stamp|release)/.test(l));
+    assert.deepEqual(beats, ['pose:hold', 'pose:sip', 'sip', 'pose:hold', 'answer:nod', 'pose:null', 'stamp', 'release']);
+    assert.equal(log.filter((l) => l === 'advance').length, 0, 'the yes does not also turn the line');
+  });
+
+  it('a second press after yes skips what is left, still filing the page', () => {
+    const log: string[] = [];
+    const c = new Ceremonies(host(log));
+    c.queueBowl({ node: 'n', line: 0, dish: 'test.rice', title: 'Rice', fresh: false });
+    c.lineDone('n', 0);
+    c.action();
+    run(c, 0.2);
+    c.action();
+    c.tick(1 / 60);
+    assert.ok(log.includes('stamp') && log.includes('release') && log.includes('pose:null'));
+  });
+
+  it('a word close behind the last one lifts without holding the box again', () => {
+    const log: string[] = [];
+    const c = new Ceremonies(host(log));
+    for (const [line, id] of [[2, 'w.lliclla'], [3, 'w.sumaq'], [5, 'w.later']] as const) {
+      c.queuePage({ node: 'n', line, id, kind: 'word', title: id.slice(2) });
+    }
+    assert.equal(c.lineDone('n', 2), true, 'the first word holds');
+    run(c, LIFT.hold + 0.1);
+    assert.equal(c.lineDone('n', 3), false, 'the next line’s word does not');
+    c.tick(1 / 60);
+    assert.ok(c.snapshot().lifts.includes('w.sumaq'), 'but it still lifts');
+    run(c, LIFT_COALESCE + 0.5);
+    assert.equal(c.lineDone('n', 5), true, 'a word long after holds again');
+  });
+});
+
+describe('a seat you face is sat on, not beside', () => {
+  it('drawn onto it and facing the picture', () => {
+    assert.deepEqual(seatOnto([5, 5], [5, 4], false), { nudge: [0, -SEAT_REACH], face: 'down' });
+    assert.deepEqual(seatOnto([5, 5], [6, 5], false).nudge, [SEAT_REACH, 0]);
+    assert.deepEqual(seatOnto([5, 5], [5, 6], true).nudge, [0, 16]);
+    assert.deepEqual(seatOnto([5, 5], [5, 6], false).nudge, [0, SEAT_REACH + 4]);
+  });
 });
 
 describe('Zoila is seeded in the first five minutes', () => {
@@ -90,6 +285,9 @@ describe('Zoila is seeded in the first five minutes', () => {
     for (const id of ['aurelio.first.echo', 'aurelio.first.business']) {
       assert.ok(NODES[id]!.lines.some((l) => /That stitch/.test(l.text)), id);
     }
+  });
+  it('met only after Carmen, he still looks at it before he tells it', () => {
+    assert.ok(NODES['aurelio.nani.meet']!.lines.some((l) => /red stitch/.test(l.text)));
   });
   it('Teófilo names the stool, and the epilogue still pays it off', () => {
     assert.ok(NODES['teofilo.first']!.lines.some((l) => l.who === 'Don Teófilo' && /Zoila/.test(l.text)));

@@ -141,18 +141,26 @@ export function makeSheet(look: Look): HTMLCanvasElement {
 }
 
 /**
- * The traveler's two-handed bow, standing and seated, one row per direction: hands together in
- * front, head dipped, eyes shut. Only the player says yes, so only the
- * player's look gets this little sheet (one column, not a tenth on every
- * villager's).
+ * The traveler's own cells, one row per direction: taking a bowl with both
+ * hands and holding it at the chest, the sip with the bowl at the chin and
+ * the eyes shut, each standing and from a seat, and sitting on bare floor
+ * with the legs crossed. Only the player eats a bowl on screen or sits on
+ * the ground, so only the player's look gets this little sheet (five
+ * columns, not five more on every villager's).
  */
-export const BOW_FRAME = 9;
-/** The same bow from a seat: the legs folded as frame 7 folds them. */
-export const SEATED_BOW_FRAME = 10;
-export function makeBowSheet(look: Look): HTMLCanvasElement {
-  const { cv, g } = surface(AW * 2, AH * 4);
+export const HOLD_FRAME = 9;
+/** The same, from a seat: the legs folded as frame 7 folds them. */
+export const SEATED_HOLD_FRAME = 10;
+export const SIP_FRAME = 11;
+export const SEATED_SIP_FRAME = 12;
+/** Sat down on the floor where you stand, no seat under you. */
+export const FLOOR_FRAME = 13;
+/** The yes sheet's columns, in order. */
+export const YES_FRAMES = [HOLD_FRAME, SEATED_HOLD_FRAME, SIP_FRAME, SEATED_SIP_FRAME, FLOOR_FRAME] as const;
+export function makeYesSheet(look: Look): HTMLCanvasElement {
+  const { cv, g } = surface(AW * YES_FRAMES.length, AH * 4);
   for (const dir of ['down', 'up', 'left', 'right'] as const) {
-    for (const [col, frame] of [[0, BOW_FRAME], [1, SEATED_BOW_FRAME]] as const) {
+    YES_FRAMES.forEach((frame, col) => {
       g.save();
       g.translate(col * AW, DIR_ROW[dir] * AH);
       g.beginPath();
@@ -166,7 +174,7 @@ export function makeBowSheet(look: Look): HTMLCanvasElement {
         drawPose(g, look, dir, frame);
       }
       g.restore();
-    }
+    });
   }
   const inked = outlineSheet(cv, AW, AH);
   release(cv);
@@ -196,18 +204,22 @@ function drawPose(g: CanvasRenderingContext2D, look: Look, dir: 'down' | 'up' | 
   }
   const garb = garbOf(look);
   const andean = garb === 'poncho' || garb === 'lliclla';
-  const bow = frame === BOW_FRAME || frame === SEATED_BOW_FRAME;
-  const blink = frame === 6 || bow;
-  const sit = frame === 7 || frame === SEATED_BOW_FRAME;
+  const hold = frame === HOLD_FRAME || frame === SEATED_HOLD_FRAME;
+  const sip = frame === SIP_FRAME || frame === SEATED_SIP_FRAME;
+  const floor = frame === FLOOR_FRAME;
+  const blink = frame === 6 || sip;
+  const sit = frame === 7 || frame === SEATED_HOLD_FRAME || frame === SEATED_SIP_FRAME;
   const wave = frame === 8;
   const f = frame >= 6 ? 0 : frame;
   const BOB = [0, -3, 0, 0, -3, 0] as const;
-  const bob = sit ? 4 : bow ? 2 : (BOB[f] ?? 0);
+  const bob = sit || floor ? 4 : (BOB[f] ?? 0);
   const SWING = [1, 0, -1, -1, 0, 1] as const;
-  const swing = sit || wave || bow ? 0 : (SWING[f] ?? 0);
+  const swing = sit || wave || hold || sip || floor ? 0 : (SWING[f] ?? 0);
 
-  // Sitting settles the whole figure toward the bench.
+  // Sitting settles the whole figure toward the bench; the floor takes it
+  // all the way down.
   if (sit) g.translate(0, 10);
+  if (floor) g.translate(0, 22);
 
   const cx = AW / 2;
   const clothDark = shade(look.cloth, -0.2);
@@ -243,32 +255,35 @@ function drawPose(g: CanvasRenderingContext2D, look: Look, dir: 'down' | 'up' | 
     g.lineTo(lx + fwd + 1.5, 121 - lift);
     g.stroke();
   };
-  if (sit) {
-    // Folded knees peeking out, shoes together: the international rest pose.
+  if (floor) {
+    // Crossed under the lap, drawn with it below.
+  } else if (sit) {
+    // Shins down to the ground, shoes a little apart: the knees and the lap
+    // come after the body, over its hem, where a seated body shows them.
     g.strokeStyle = leg;
     g.lineWidth = 9;
     g.lineCap = 'round';
     if (dir === 'left') {
       g.beginPath();
-      g.moveTo(cx - 2, legY + 4);
-      g.lineTo(cx + 9, legY + 6);
+      g.moveTo(cx - 22, legY + 3);
+      g.lineTo(cx - 23, legY + 10);
       g.stroke();
       g.strokeStyle = shoe;
       g.lineWidth = 8;
       g.beginPath();
-      g.moveTo(cx + 9, legY + 12);
-      g.lineTo(cx + 10.5, legY + 12);
+      g.moveTo(cx - 26, legY + 12);
+      g.lineTo(cx - 23, legY + 12);
       g.stroke();
     } else {
       for (const lx of [cx - 8, cx + 8]) {
         g.beginPath();
         g.moveTo(lx, legY + 4);
-        g.lineTo(lx, legY + 7);
+        g.lineTo(lx + Math.sign(lx - cx), legY + 8);
         g.stroke();
       }
       g.strokeStyle = shoe;
       g.lineWidth = 8;
-      for (const lx of [cx - 8, cx + 8]) {
+      for (const lx of [cx - 9, cx + 9]) {
         g.beginPath();
         g.moveTo(lx, legY + 12);
         g.lineTo(lx + 1.5, legY + 12);
@@ -356,6 +371,50 @@ function drawPose(g: CanvasRenderingContext2D, look: Look, dir: 'down' | 'up' | 
   }
   drawApron(g, look, dir, cx, bodyTop, bob);
 
+  // ---- the lap: what makes a seated body read as seated ----
+  // Standing and sitting share a torso, so the difference has to be below
+  // it: from a seat the thighs come forward over the hem and the knees
+  // show; on the floor they cross wide, past the body on both sides.
+  const lap = legTone(look) ?? look.skirt ?? clothDark;
+  const lapLight = shade(lap, 0.12);
+  if (floor) {
+    if (dir === 'left') {
+      g.strokeStyle = lap;
+      g.lineWidth = 11;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(cx + 8, 101);
+      g.lineTo(cx - 20, 100);
+      g.stroke();
+      oval(g, cx - 21, 98, 7, 5.5, lapLight);
+      rr(g, cx - 30, 99, 9, 5, 2.5, shoe);
+    } else if (dir === 'down') {
+      oval(g, cx, 101, 27, 7.5, lap);
+      oval(g, cx - 17, 98, 8, 5.5, lapLight);
+      oval(g, cx + 17, 98, 8, 5.5, lapLight);
+      rr(g, cx - 8, 100, 7, 5, 2.5, shoe);
+      rr(g, cx + 1, 100, 7, 5, 2.5, shoe);
+    } else {
+      oval(g, cx - 19, 100, 8, 5, lap);
+      oval(g, cx + 19, 100, 8, 5, lap);
+    }
+  } else if (sit) {
+    if (dir === 'left') {
+      g.strokeStyle = lap;
+      g.lineWidth = 11;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(cx + 4, 99 + bob - 2);
+      g.lineTo(cx - 20, 99 + bob - 2);
+      g.stroke();
+      oval(g, cx - 21, 99 + bob - 3, 6.5, 5.5, lapLight);
+    } else if (dir === 'down') {
+      rr(g, cx - 15, 96 + bob, 30, 9, 4, lap);
+      oval(g, cx - 8, 99 + bob, 7, 5.5, lapLight);
+      oval(g, cx + 8, 99 + bob, 7, 5.5, lapLight);
+    }
+  }
+
   // ---- arms: capsules that swing against the legs ----
   const armY = bodyTop + 6;
   const bare = shortSleeves(look);
@@ -380,19 +439,39 @@ function drawPose(g: CanvasRenderingContext2D, look: Look, dir: 'down' | 'up' | 
     dot(g, 0, 28, 4.4, skinShade); // hand
     g.restore();
   };
-  if (bow) {
-    // Both hands come together in front, the way a bowl is taken: with both.
+  // A bent arm, shoulder to elbow to hand, for things held up in front.
+  const drawBent = (ax: number, ex: number, ey: number, hx: number, hyy: number, tone: string) => {
+    g.lineWidth = 8;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.strokeStyle = tone;
+    g.beginPath();
+    g.moveTo(ax, armY + 2);
+    g.lineTo(ex, ey);
+    g.lineTo(hx, hyy);
+    g.stroke();
+    dot(g, hx, hyy, 4.4, skinShade);
+  };
+  if (hold || sip) {
+    // Both hands come up together, the way a bowl is taken: with both. At
+    // the chest to hold it, at the chin to drink.
+    const handY = sip ? 36 + bob + 15 : bodyTop + 17;
+    const tone = dir === 'up' ? clothDark : shade(look.cloth, -0.08);
     if (dir === 'left') {
-      drawArm(cx - 2, 0.75, clothDark);
+      drawBent(cx - 2, cx - 4, bodyTop + 22, cx - 15, handY, clothDark);
+    } else if (dir === 'up') {
+      // From behind: the elbows out, the hands hidden in front.
+      drawBent(cx - 17, cx - 23, bodyTop + 16, cx - 14, handY - 2, tone);
+      drawBent(cx + 17, cx + 23, bodyTop + 16, cx + 14, handY - 2, tone);
     } else {
-      const tone = dir === 'up' ? clothDark : shade(look.cloth, -0.08);
-      drawArm(cx - 19, -0.5, tone);
-      drawArm(cx + 19, 0.5, tone);
+      drawBent(cx - 18, cx - 20, bodyTop + 20, cx - 9, handY, tone);
+      drawBent(cx + 18, cx + 20, bodyTop + 20, cx + 9, handY, tone);
     }
   } else if (wave) {
-    // One arm up in greeting, palm open; the other rests.
+    // One arm up in greeting, palm open; the other rests. In profile the
+    // hand goes up in front of the face: straight up, the big head hid it.
     if (dir === 'left') {
-      drawArm(cx - 2, 2.6, clothDark);
+      drawArm(cx - 2, 2.15, clothDark);
     } else {
       drawArm(cx - 19, -0.1, dir === 'up' ? clothDark : shade(look.cloth, -0.08));
       drawArm(cx + 19, 2.7, dir === 'up' ? clothDark : shade(look.cloth, -0.08));
@@ -412,8 +491,8 @@ function drawPose(g: CanvasRenderingContext2D, look: Look, dir: 'down' | 'up' | 
   // Stooped: the head comes forward and down off the shoulders.
   const stoop = look.build === 'stooped';
   if (stoop) g.translate(dir === 'left' ? -4 : 0, 3);
-  // The bow is in the neck: the head dips forward over the joined hands.
-  if (bow) g.translate(dir === 'left' ? -5 : 0, 6);
+  // The sip is in the neck: the head tips back a little to meet the bowl.
+  if (sip) g.translate(dir === 'left' ? 2 : 0, -2);
   const hy = 36 + bob; // head center
   const hr = 21;
   const covered = coversHair(look);

@@ -11,7 +11,7 @@ import { DIR_VEC, Input, type Dir } from './engine/input';
 import { startLoop } from './engine/loop';
 import { Renderer, threadRunTime, type Sprite } from './engine/renderer';
 import { GameState, activeSlot, firstBlankSlot, peekSlot, setActiveSlot, type TalkKind } from './engine/state';
-import { PLAYER_LOOK, makeBowSheet, makeSheet, type Look } from './art/character';
+import { PLAYER_LOOK, makeYesSheet, makeSheet, type Look } from './art/character';
 import { lookFor } from './art/looks';
 import { cellHash } from './art/pix';
 import { GLOW_KINDS, WINDOW_OFFSETS } from './art/sets';
@@ -74,6 +74,7 @@ import { PETAL_LANE } from './content/oaxaca/map';
 import { BAJADA_NANI, BAJADA_SEAT, BAJADA_VIEW, bajadaDescent } from './content/dev/labajada';
 import { slideAround } from './engine/slide';
 import { claimPerches } from './engine/perch';
+import { seatOnto } from './engine/seat';
 import { ROUTE } from './content/route';
 import type { Cond, NpcDef } from './content/schema';
 import type { WorldTask } from './content/world';
@@ -485,10 +486,15 @@ const yes = wireYes({
   layer: $('hud'),
   textboxEl,
   audio,
-  bow: () => renderer.bow(player),
-  nod: () => {
-    if (talkingTo) renderer.bounce(talkingTo.actor);
+  pose: (p) => renderer.yesPose(player, p),
+  answer: (g) => {
+    if (!talkingTo) return;
+    if (g === 'wave') renderer.wave(talkingTo.actor);
+    else if (g === 'hop') renderer.bounce(talkingTo.actor);
+    else renderer.nod(talkingTo.actor);
   },
+  facing: () => player.dir,
+  seated: () => player.pose === 'sit',
   sparkle: () => {
     const [px, py] = player.renderPos();
     renderer.burst(px + TILE / 2, py + 2, 'sparkle', ['#f2e6d0', '#d9a441']);
@@ -3016,7 +3022,7 @@ function currentPlayerLook() {
 const playerSprite: Sprite = {
   actor: player,
   sheet: makeSheet(currentPlayerLook()),
-  bowSheet: makeBowSheet(currentPlayerLook()),
+  yesSheet: makeYesSheet(currentPlayerLook()),
   rig: 'human',
 };
 
@@ -3024,7 +3030,7 @@ function refreshPlayerSheet() {
   // The charms the road gave ride on the q'epi on the traveler's back.
   charmKey = charmsWorn(state.flagSet()).join(',');
   playerSprite.sheet = withCharms(makeSheet(currentPlayerLook()), charmKey ? (charmKey.split(',') as CharmKind[]) : []);
-  playerSprite.bowSheet = makeBowSheet(currentPlayerLook());
+  playerSprite.yesSheet = makeYesSheet(currentPlayerLook());
 }
 let charmKey = '';
 state.on('changed', () => {
@@ -4739,9 +4745,9 @@ const CREAKY_SEATS = new Set(['bench', 'charpai', 'stool']);
 /** Thoughts rise from the sitter's head, in Nani's hand (ui/thoughts.ts). */
 const sitThoughts = new SitThoughts($('hud'), () => calmFlash());
 
-/** `kind`: the seat sat on. `breath` (after the telegram): no seat, sat
- * down where you stand, and nothing rises for a long while. */
-function startSitting(kind = '', breath = false) {
+/** `kind`: the seat sat on, at `at`. `breath` (after the telegram): no seat,
+ * sat down on the floor where you stand, and nothing rises for a long while. */
+function startSitting(kind = '', breath = false, at?: [number, number]) {
   sitting = true;
   if (CREAKY_SEATS.has(kind)) audio.creak();
   sitT = breath ? -24 : 0;
@@ -4749,6 +4755,13 @@ function startSitting(kind = '', breath = false) {
   sitLineIdx = 0;
   player.frozen = true;
   player.pose = 'sit';
+  renderer.sitOnFloor(player, breath);
+  if (at) {
+    // Drawn on the seat, not beside it (engine/seat.ts).
+    const seat = seatOnto(player.occupies(), at, !map.solid(at[0], at[1]));
+    player.nudge = seat.nudge;
+    player.face(seat.face);
+  }
   audio.setSitting(true);
   toasts.show(
     breath
@@ -4762,6 +4775,8 @@ function standUp() {
   sitThoughts.clear();
   player.frozen = false;
   player.pose = 'none';
+  player.nudge = [0, 0];
+  renderer.sitOnFloor(player, false);
   audio.setSitting(false);
 }
 
@@ -4843,6 +4858,10 @@ function frameSitting(dt: number) {
       ty = want - camera.y;
     }
   }
+  // A seat with its own view (La Bajada's, toward the sea) frames itself:
+  // this framing gives way as that one comes in, or it undid the pan (r2).
+  tx *= 1 - seatK;
+  ty *= 1 - seatK;
   const k = 1 - Math.exp(-dt * 2.6);
   sitFrame = [sitFrame[0] + (tx - sitFrame[0]) * k, sitFrame[1] + (ty - sitFrame[1]) * k];
   if (!sitting && Math.abs(sitFrame[0]) < 0.05 && Math.abs(sitFrame[1]) < 0.05) sitFrame = [0, 0];
@@ -5008,7 +5027,7 @@ function tryInteract(aimFirst = true): boolean {
   }
   const kind = map.object(fx, fy)?.t ?? map.ground(fx, fy).t;
   if (sitKindsOn(map.id).has(kind)) {
-    startSitting(kind);
+    startSitting(kind, false, [fx, fy]);
     return true;
   }
   const arm = EXAMINES[kind]?.find(
@@ -7942,6 +7961,16 @@ function installCheats() {
     },
     warp: (mapId: string, x?: number, y?: number) =>
       jump(mapId, x !== undefined && y !== undefined ? [x, y] : undefined),
+    /** Open someone's talk on a given node, as if their entry had chosen it (capture rigs). */
+    talk(id: string, node: string) {
+      const v = villagersHere().find((x) => x.def.id === id);
+      if (!v || !NODES[node]) return `no ${id} here, or no node ${node}`;
+      const keep = v.def.visiting;
+      v.def.visiting = { ...keep, [v.def.map]: node };
+      startNpcDialogue(v);
+      v.def.visiting = keep;
+      return `${id}: ${node}`;
+    },
     flag(f: string, on = true) {
       if (on) state.set(f);
       else state.clearFlag(f);
