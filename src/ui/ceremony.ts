@@ -310,7 +310,7 @@ const CSS = `
   border-radius: 50%; background: radial-gradient(closest-side, rgba(20,12,6,0.45), rgba(20,12,6,0)); }
 .cer-name, .cer-yes, .cer-mm { position: absolute; transform: translateX(-50%); white-space: nowrap; text-align: center;
   pointer-events: none; }
-.cer-name { font-family: var(--hand, 'Caveat', cursive); font-weight: 600; font-size: calc(42px * var(--ui-k, 1)); line-height: 1;
+.cer-name { font-family: var(--hand, 'Caveat', cursive); font-weight: 600; font-size: calc(38px * var(--ui-k, 1)); line-height: 1;
   color: var(--ink, #2b2118); text-shadow: 0 0 3px #f4ead6, 0 0 8px #f4ead6, 0 0 16px rgba(244,234,214,0.9); }
 .cer-name span { display: inline-block; }
 .cer-yes { font: italic 600 calc(15px * var(--ui-k, 1))/1.2 Literata, Georgia, serif; letter-spacing: 0.06em; color: #f4ead6;
@@ -425,7 +425,7 @@ class BowlRun {
     this.name = el('div', 'cer-name', layer);
     for (const ch of req.title) {
       const s = document.createElement('span');
-      s.textContent = ch === ' ' ? ' ' : ch;
+      s.textContent = ch === ' ' ? '\u00a0' : ch;
       this.name.appendChild(s);
       this.letters.push(s);
     }
