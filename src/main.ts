@@ -4808,6 +4808,10 @@ function frameSitting(dt: number) {
       ty = want - camera.y;
     }
   }
+  // A seat with its own view (La Bajada's, toward the sea) frames itself:
+  // this framing gives way as that one comes in, or it undid the pan (r2).
+  tx *= 1 - seatK;
+  ty *= 1 - seatK;
   const k = 1 - Math.exp(-dt * 2.6);
   sitFrame = [sitFrame[0] + (tx - sitFrame[0]) * k, sitFrame[1] + (ty - sitFrame[1]) * k];
   if (!sitting && Math.abs(sitFrame[0]) < 0.05 && Math.abs(sitFrame[1]) < 0.05) sitFrame = [0, 0];
