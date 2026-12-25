@@ -30,6 +30,21 @@ export function callPlace(x: number, y: number, w: number, h: number, margin: nu
   return { x: cx + dx * s, y: cy + dy * s, edge: true, angle };
 }
 
+/** A rectangle in the layer's pixels. */
+export type Room = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * Keep a bubble whose bottom middle is at (x, y), `w` x `h`, wholly inside
+ * `room`. It used to be placed by its middle alone, so a speaker near the
+ * left edge had half her name cut off by the glass (r3, Rosa upright).
+ * A bubble wider than the room sits in its middle.
+ */
+export function clampCall(x: number, y: number, w: number, h: number, room: Room): [number, number] {
+  const cx = room.right - room.left <= w ? (room.left + room.right) / 2 : Math.min(Math.max(x, room.left + w / 2), room.right - w / 2);
+  const cy = Math.min(Math.max(y, room.top + h), room.bottom);
+  return [cx, cy];
+}
+
 const CSS = `
 .call-out { position: absolute; pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap;
   padding: 5px 12px 6px; border: 2px solid var(--ink, #2b2118); border-radius: 14px; background: #f8efdc;
@@ -50,6 +65,8 @@ export class CallOut {
   constructor(
     private layer: HTMLElement,
     private calm: () => boolean,
+    /** The safe part of the layer a bubble must stay inside; the whole layer if absent. */
+    private room?: () => Room,
   ) {
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -98,8 +115,9 @@ export class CallOut {
     const pop = calm ? 1 : t < 0.18 ? 0.85 + 0.15 * Math.sin((t / 0.18) * (Math.PI / 2)) * 1.08 : 1;
     const bob = calm ? 0 : Math.sin(t * 7) * 1.5;
     // On screen it rides over their head; at an edge it leans in from there.
-    const left = p.edge ? p.x : at[0];
-    const top = p.edge ? p.y + 14 : at[1] - 4;
+    // Either way the whole bubble stays on the glass, clear of the notch and the pad.
+    const room = this.room?.() ?? { left: 0, top: 0, right: r.width, bottom: r.height };
+    const [left, top] = clampCall(p.edge ? p.x : at[0], p.edge ? p.y + 14 : at[1] - 4, this.el.offsetWidth, this.el.offsetHeight, room);
     this.el.style.left = `${left.toFixed(1)}px`;
     this.el.style.top = `${(top + bob).toFixed(1)}px`;
     this.el.style.opacity = a.toFixed(3);
@@ -110,12 +128,15 @@ export class CallOut {
     const down = !p.edge || Math.sin(p.angle) > 0.5;
     const up = p.edge && Math.sin(p.angle) < -0.5;
     tail.left = tail.right = tail.top = tail.bottom = '';
+    // A bubble held in from the edge keeps its tail over the speaker.
+    const half = Math.max(0, this.el.offsetWidth / 2 - 16);
+    const tailX = `calc(50% - 7px + ${Math.max(-half, Math.min(half, at[0] - left)).toFixed(1)}px)`;
     if (down) {
-      tail.left = 'calc(50% - 7px)';
+      tail.left = tailX;
       tail.bottom = '-8px';
       tail.transform = 'rotate(45deg)';
     } else if (up) {
-      tail.left = 'calc(50% - 7px)';
+      tail.left = tailX;
       tail.top = '-8px';
       tail.transform = 'rotate(-135deg)';
     } else if (Math.cos(p.angle) < 0) {

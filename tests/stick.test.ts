@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { STICK_DEAD, STICK_GRIP, STICK_TAP_MS, STICK_THROW, anchorStick, quantizeStick, stickTapped } from '../src/ui/stick';
+import { STICK_DEAD, STICK_GRIP, STICK_TAP_FRAMES, STICK_TAP_MS, STICK_THROW, anchorStick, quantizeStick, stickTapped } from '../src/ui/stick';
 
 describe('the floating stick speaks crisp directions', () => {
   it('rests inside the dead zone', () => {
@@ -64,6 +64,19 @@ describe('a tap in the stick corner reaches the world', () => {
     assert.equal(stickTapped(false, STICK_DEAD, 90), false, 'it left the dead zone');
     assert.equal(stickTapped(false, 0, STICK_TAP_MS), false, 'a resting thumb');
   });
+
+  // r3: a busy phone at 7 frames a second reported a 60 ms tap's lift 480
+  // to 750 ms on, three frames later; every tap on the ground there died.
+  it('a quick tap that a slow phone reported late is still a tap', () => {
+    assert.equal(stickTapped(false, 0, 745, 3), true);
+    assert.equal(stickTapped(false, 0, 1439, 9), false, 'nine frames is a thumb resting');
+    assert.equal(stickTapped(false, 0, 600, STICK_TAP_FRAMES + 1), false);
+  });
+
+  it('a touch on someone drawn in the corner is theirs, however long it rests', () => {
+    assert.equal(stickTapped(false, 0, 10800, 60, true), true);
+    assert.equal(stickTapped(true, 30, 900, 60, true), false, 'a slide from on top of them still walks');
+  });
 });
 
 /**
@@ -112,17 +125,36 @@ describe('a tap in the stick corner is timed by the touch, not the handler', () 
     g.window = { innerWidth: 800, innerHeight: 400 };
     g.document = { createElement: () => root, elementFromPoint: () => ({ dispatchEvent: () => reached++ }) };
     g.PointerEvent = class { constructor(public type: string) {} };
+    // Frames are drawn by hand here: the stick counts them while a thumb is down.
+    let queued: (() => void)[] = [];
+    g.requestAnimationFrame = (f: () => void) => queued.push(f);
+    const draw = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const now = queued;
+        queued = [];
+        for (const f of now) f();
+      }
+    };
     makeStick(el() as unknown as HTMLElement, () => {}, () => {}, () => {});
     const at = { pointerId: 1, clientX: 60, clientY: 300, preventDefault() {} };
     handlers.pointerdown!({ ...at, type: 'pointerdown', timeStamp: 1000 });
     // Handled 700 ms of wall clock later, but touched 60 ms after the press.
     const t0 = Date.now();
     while (Date.now() - t0 < 700);
+    draw(1);
     handlers.pointerup!({ ...at, type: 'pointerup', timeStamp: 1060 });
     assert.equal(reached, 2, 'the world gets its pointerdown and pointerup');
     reached = 0;
+    // A thumb resting half a second on a phone drawing 60 frames a second.
     handlers.pointerdown!({ ...at, type: 'pointerdown', timeStamp: 5000 });
+    draw(30);
     handlers.pointerup!({ ...at, type: 'pointerup', timeStamp: 5000 + STICK_TAP_MS });
     assert.equal(reached, 0, 'a resting thumb is still not a tap');
+    // The same touch stamped 750 ms apart by a phone drawing 7 frames a second.
+    handlers.pointerdown!({ ...at, type: 'pointerdown', timeStamp: 9000 });
+    draw(3);
+    handlers.pointerup!({ ...at, type: 'pointerup', timeStamp: 9750 });
+    assert.equal(reached, 2, 'a quick tap on a slow phone is a tap');
+    delete g.requestAnimationFrame;
   });
 });

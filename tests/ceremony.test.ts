@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { BOWL, Ceremonies, LIFT, LIFT_COALESCE, SERVINGS, YES, bowlBody, bowlHeld, lineNaming, parseBowl, servingFor, type CeremonyHost } from '../src/ui/ceremony';
 import { seatOnto, SEAT_REACH } from '../src/engine/seat';
 import { THOUGHT, thoughtAt } from '../src/ui/thoughts';
-import { callPlace } from '../src/ui/call';
+import { callPlace, clampCall } from '../src/ui/call';
 import { syllablesOf } from '../src/engine/audio';
 import { Textbox } from '../src/ui/textbox';
 import { CHAPTERS, JOURNAL_BY_ID, NODES, NPCS } from '../src/content/world';
@@ -380,5 +380,17 @@ describe('Rosa calls from where she is', () => {
     assert.equal(below.edge, true);
     assert.equal(Math.round(below.y), 720 - 70);
     assert.ok(below.x > 500 && below.x < 640, 'on the line from the middle toward her');
+  });
+
+  // r3: upright, her call was placed by its middle 70 px in from the left,
+  // and half of "Rosa ¡Oye! ¡Sopa!" (170 px wide) was off the glass.
+  it('the whole bubble stays inside the safe room, clear of the pad', () => {
+    const room = { left: 8, top: 55, right: 382, bottom: 524 };
+    assert.deepEqual(clampCall(70, 459, 170, 36, room), [93, 459], 'held in from the left edge');
+    assert.deepEqual(clampCall(370, 300, 170, 36, room), [297, 300], 'and from the right');
+    assert.deepEqual(clampCall(200, 560, 170, 36, room), [200, 524], 'above the pad strip');
+    assert.deepEqual(clampCall(200, 60, 170, 36, room), [200, 91], 'below the notch');
+    assert.deepEqual(clampCall(200, 300, 170, 36, room), [200, 300], 'untouched where it fits');
+    assert.deepEqual(clampCall(10, 300, 400, 36, room), [195, 300], 'wider than the room: centred');
   });
 });

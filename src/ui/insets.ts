@@ -4,26 +4,36 @@
  * value is re-read whenever the window turns. Zero on every desk.
  */
 
+export type Insets = { top: number; right: number; bottom: number; left: number };
+
 let probe: HTMLElement | null = null;
-let bottom = -1;
+let inset: Insets | null = null;
 
 function measure(): void {
   if (!probe) return;
-  bottom = Number.parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+  const cs = getComputedStyle(probe);
+  const px = (v: string) => Number.parseFloat(v) || 0;
+  inset = { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+}
+
+/** All four safe-area insets in CSS px (the notch, the home indicator). */
+export function safeInsets(): Insets {
+  if (inset) return inset;
+  if (typeof document === 'undefined' || !document.body) return { top: 0, right: 0, bottom: 0, left: 0 };
+  probe = document.createElement('div');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText =
+    'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+    'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+  document.body.appendChild(probe);
+  measure();
+  window.addEventListener('resize', measure);
+  return inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
 }
 
 /** The bottom safe-area inset in CSS px (the home indicator's strip). */
 export function safeBottom(): number {
-  if (bottom >= 0) return bottom;
-  if (typeof document === 'undefined' || !document.body) return 0;
-  probe = document.createElement('div');
-  probe.setAttribute('aria-hidden', 'true');
-  probe.style.cssText =
-    'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
-  document.body.appendChild(probe);
-  measure();
-  window.addEventListener('resize', measure);
-  return bottom;
+  return safeInsets().bottom;
 }
 
 /**

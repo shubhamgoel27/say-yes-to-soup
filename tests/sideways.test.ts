@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { offerDue } from '../src/ui/responsive';
 
 /**
@@ -56,5 +56,64 @@ describe('the first upright tap is the player\'s', () => {
     const tab = body('ensureTab');
     assert.match(tab, /swallowGesture\(e\)/);
     assert.match(tab, /showOffer\(\)/);
+  });
+});
+
+/**
+ * r3: a minute into an upright session the full card still opened and took
+ * the taps meant for Rosa. Nothing escalated: the paper tab hung out over
+ * the ground south of the traveler, and taps walking toward her landed on
+ * it. Upright, the suggestion is only ever the small key in the pad's
+ * column; the card opens from the key, or from a sideways request the
+ * player made themselves (the card's own button, the pause menu).
+ */
+describe('upright, the card opens only when asked for', () => {
+  const src = readFileSync('src/ui/responsive.ts', 'utf8');
+  /** Names of the functions whose bodies call `call` (its definition aside). */
+  const callers = (call: string) => {
+    const out = new Set<string>();
+    for (let i = src.indexOf(call); i >= 0; i = src.indexOf(call, i + 1)) {
+      if (/function \w+\($/.test(src.slice(src.lastIndexOf('\n', i), i + call.indexOf('(') + 1))) continue;
+      const heads = [...src.slice(0, i).matchAll(/^(?:export )?(?:async )?function (\w+)/gm)];
+      out.add(heads[heads.length - 1]![1]!);
+    }
+    return [...out].sort();
+  };
+  const body = (name: string) => {
+    const at = src.indexOf(`function ${name}(`);
+    assert.ok(at >= 0, name);
+    return src.slice(at, src.indexOf('\n}\n', at));
+  };
+
+  it('every path to the card', () => {
+    assert.deepEqual(callers('showOffer()'), ['ensureTab'], 'the key');
+    assert.deepEqual(callers('ensureOffer('), ['enterFallback', 'showOffer']);
+    assert.deepEqual(callers('enterFallback()'), ['goSideways'], 'a lock that failed after the player asked');
+    assert.equal(src.match(/\.hidden = false/g)!.length, 3, 'the offer twice, the key once: no other way to show either');
+  });
+
+  it('goSideways answers only a request the player made', () => {
+    const uses: string[] = [];
+    for (const f of readdirSync('src', { recursive: true }) as string[]) {
+      if (!f.endsWith('.ts')) continue;
+      const text = readFileSync(`src/${f}`, 'utf8');
+      if (text.includes('goSideways()')) uses.push(f);
+    }
+    assert.deepEqual(uses.sort(), ['ui/pause.ts', 'ui/responsive.ts']);
+    // In the menu: the sideways row and the Fullscreen row, each a press.
+    assert.match(readFileSync('src/ui/pause.ts', 'utf8'), /act: \(\) => \{ this\.close\(\); sideways\.act\(\); \}/);
+  });
+
+  it('the key keeps to the pad column, and its line of ink takes no taps', () => {
+    const html = readFileSync('index.html', 'utf8');
+    const rule = (sel: string) => {
+      const at = html.indexOf(`${sel} {`);
+      assert.ok(at >= 0, sel);
+      return html.slice(at, html.indexOf('}', at));
+    };
+    assert.doesNotMatch(rule('#sidewaystab'), /right: calc\(100%/, 'no longer hung out over the ground');
+    assert.match(rule('.sw-tab-note'), /pointer-events: none/);
+    assert.match(src, /className = 'vp-b vp-small sw-tab'/, 'a round key like its neighbours');
+    assert.match(body('ensureTab'), /pinHost\.prepend\(tab\)/);
   });
 });
