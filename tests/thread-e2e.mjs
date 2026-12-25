@@ -104,6 +104,18 @@ async function load(s) {
   await page.waitForFunction(() => !!document.body.dataset.wfState && !!globalThis.soup, null, { timeout: BOOT_MS });
   await page.evaluate(() => globalThis.soup.tod(0.35));
   await sleep(900);
+  // A scene staged on load walks its people to their marks (Concetta from her
+  // door to the head of the Sunday table, the dusk ring gathering at the well).
+  // A player who asks mid-walk gets a loop on someone still moving; ask once
+  // they stand. Wanderers hold still while we look, then amble on.
+  await page.evaluate(() => (document.body.dataset.wfCmd = `freeze:1:${Date.now()}`));
+  for (let i = 0, prev = ''; i < 20; i++) {
+    const cur = JSON.stringify((await st()).npcs);
+    if (cur === prev) break;
+    prev = cur;
+    await sleep(400 * SLOW);
+  }
+  await page.evaluate(() => (document.body.dataset.wfCmd = `freeze:0:${Date.now()}`));
 }
 
 /** Stand on (x, y), turn toward `dir` with a one-frame tap, press Space; the scene that opens. */
@@ -250,11 +262,16 @@ await page.evaluate(() => globalThis.soup.go('delhi'));
 const quiet = async () => {
   for (let i = 0; i < 20 && (await st()).dialogue; i++) {
     await page.keyboard.press('Space');
-    await sleep(350);
+    await sleep(350 * SLOW);
   }
 };
-await sleep(2500);
-await quiet();
+/** A chapter's arrival narration opens a beat after the jump; wait for it, or a warp lands under it. */
+const arrive = async () => {
+  for (let i = 0; i < 50 && !(await st()).dialogue; i++) await sleep(400 * SLOW);
+  await quiet();
+};
+await sleep(2500 * SLOW);
+await arrive();
 for (const [m, px, py, tx, ty, kind, want] of [
   ['delhi-rooftop', 21, 4, 21, 5, 'pecking pigeons', 'walk'], // from floor: 21,6 is the parapet
   ['delhi-rooftop', 19, 9, 19, 8, 'the kite mast', 'read'],
@@ -263,7 +280,7 @@ for (const [m, px, py, tx, ty, kind, want] of [
   for (let i = 0; i < 5; i++) {
     await quiet();
     await warp(m, px, py);
-    await sleep(1500);
+    await sleep(1500 * SLOW);
     await quiet();
     const s = await st();
     if (s.map === m && s.tile[0] === px && s.tile[1] === py) break;
@@ -274,7 +291,7 @@ for (const [m, px, py, tx, ty, kind, want] of [
   // A tap where the textbox just closed is not a walk order for two seconds.
   await sleep(2200);
   await page.mouse.click(pt.x, pt.y);
-  await sleep(900);
+  await sleep(900 * SLOW);
   const after = await st();
   const walked = after.tile[0] === tx && after.tile[1] === ty && !after.dialogue;
   check(want === 'walk' ? walked : !!after.dialogue, `a click on ${kind} should ${want} (at ${after.tile}, ${after.dialogue ?? 'no scene'})`);
@@ -284,11 +301,17 @@ for (const [m, px, py, tx, ty, kind, want] of [
 // on them, wherever their feet are, and the walk talks to them on arrival.
 {
   await page.evaluate(() => globalThis.soup.go(1));
-  await sleep(3000);
-  await quiet();
-  await warp('village', 21, 18);
-  await sleep(1500);
-  await quiet();
+  await sleep(3000 * SLOW);
+  await arrive();
+  // The jump home holds its wipe a long while on a slow machine, and a warp
+  // asked mid-wipe is refused; ask until it lands, as for the roofs above.
+  for (let i = 0; i < 20; i++) {
+    await warp('village', 21, 18);
+    await sleep(1500 * SLOW);
+    await quiet();
+    const s = await st();
+    if (s.map === 'village' && s.tile[0] === 21 && s.tile[1] === 18) break;
+  }
   const s0 = await st();
   const who = Object.entries(s0.npcs).find(([, c]) => Math.abs(c[0] - 21) + Math.abs(c[1] - 18) >= 3 && Math.abs(c[0] - 21) <= 7 && Math.abs(c[1] - 18) <= 4);
   if (check(!!who, 'someone in sight to click on')) {
