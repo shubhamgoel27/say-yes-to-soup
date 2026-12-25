@@ -455,7 +455,7 @@ export function paintPassport(frames: PassFrame[], name: string | null, tall = f
   g.textBaseline = 'alphabetic';
   g.font = 'italic 20px Literata, Georgia, serif';
   g.fillStyle = '#6f5c40';
-  g.fillText(`${n} of ${frames.length} stamped`, W - 70, H - 90);
+  g.fillText(`${n} of ${frames.length} stamped`, W - 70, H - 58);
   paintFooter(g, W, H, false);
   return cv;
 }
