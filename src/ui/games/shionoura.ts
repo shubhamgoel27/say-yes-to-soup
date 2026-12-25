@@ -1290,7 +1290,7 @@ export class DashiPanel {
             this.phase = 'done';
             this.audio.served();
             this.scene.flash('#ffd9a0', 0.35);
-            platePop(this.scene, { name: 'onigiri', dish: paintOnigiri, petals: PETALS.shionoura, onWrite: () => this.audio.pen() });
+            platePop(this.scene, { name: 'onigiri', dish: paintOnigiri, plate: false, petals: PETALS.shionoura, onWrite: () => this.audio.pen() });
             this.hint =
               'Two onigiri, pressed firm and kind, a tuck of umeboshi in each heart. Fumi wraps them while the miso blooms in the dashi. Space.';
           } else {

@@ -751,9 +751,10 @@ export class HotteokPanel {
     return d / Math.max(0.05, this.speed);
   }
 
-  /** The batch goes out: the plate moment, the stack in the middle. */
+  /** The batch goes out: the plate moment, as many as went into the paper cup. */
   private plate() {
-    platePop(this.scene, { name: 'ssiat hotteok', dish: paintHotteok, petals: PETALS.busan, onWrite: () => this.audio.pen() });
+    const out = this.hard ? this.rounds - this.darks : this.rounds;
+    platePop(this.scene, { name: 'ssiat hotteok', dish: paintHotteok(out), plate: false, petals: PETALS.busan, onWrite: () => this.audio.pen() });
   }
 
   /**

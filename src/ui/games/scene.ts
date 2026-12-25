@@ -900,6 +900,11 @@ export type PlateSpec = {
   onWrite?: () => void;
   /** Size of the dish on its plate, 1 = as painted. */
   size?: number;
+  /** Where the dish lands, in scene units; the middle by default. A bowl
+   * handed across lands with the people it was for, not on its own pot. */
+  to?: readonly [number, number];
+  /** Skin of the two hands that carry the dish in and let it go. */
+  hands?: string;
 };
 
 const PLATE_DIM = 0.36;
@@ -918,8 +923,7 @@ const PLATE_PEN: readonly [number, number] = [1.2, 1.75];
  */
 export function platePop(scene: Scene, spec: PlateSpec): void {
   const still = calm();
-  const cx = scene.W / 2;
-  const cy = scene.H * 0.44;
+  const [cx, cy] = spec.to ?? [scene.W / 2, scene.H * 0.44];
   const [fx, fy] = spec.from ?? [cx, scene.H + 60];
   const size = spec.size ?? 1.2;
   let t = 0;
@@ -975,6 +979,35 @@ export function platePop(scene: Scene, spec: PlateSpec): void {
     const bw = (baked.width / DISH_SS) * size;
     const bh = (baked.height / DISH_SS) * size;
     squashed(g, x, y + 16 * size, sx, sy, (g2) => g2.drawImage(baked!, x - bw / 2, y - bh / 2, bw, bh));
+    if (spec.hands && !still) paintHands(g, x, y, size, t, spec.hands);
+  }
+
+  /** Two hands carry the bowl across, hold it a breath once it lands, and let go. */
+  function paintHands(g: CanvasRenderingContext2D, x: number, y: number, size: number, t: number, skin: string) {
+    const gone = clamp01((t - PLATE_SETTLE - 0.2) / 0.35);
+    if (gone >= 1) return;
+    g.save();
+    g.globalAlpha = 1 - gone;
+    for (const s of [-1, 1]) {
+      const hx = x + s * 50 * size;
+      const hy = y + 8 * size + gone * 36;
+      g.strokeStyle = '#e8dcc4';
+      g.lineWidth = 13;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(hx + s * 26, scene.H + 30);
+      g.quadraticCurveTo(hx + s * 22, hy + 40, hx + s * 4, hy + 9);
+      g.stroke();
+      g.fillStyle = skin;
+      g.beginPath();
+      g.ellipse(hx, hy, 9, 7, s * 0.4, 0, Math.PI * 2);
+      g.fill();
+      // The thumb over the rim, holding on.
+      g.beginPath();
+      g.ellipse(hx - s * 4, hy - 8, 4, 3, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
   }
 
   function paintName(g: CanvasRenderingContext2D, w: number, t: number) {
