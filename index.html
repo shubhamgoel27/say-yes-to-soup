@@ -355,6 +355,10 @@
         transition: opacity 0.4s ease, transform 0.4s ease;
       }
       .toast.in { opacity: 1; transform: translateX(0); }
+      /* The corner pen ("a page fills ✎") shares the toasts' corner: while it
+       * is up, the toasts step down under it instead of running beneath its
+       * round ✎ (r3), and climb back only after it has faded. */
+      #hud.quill-up #toasts { top: calc(54px + env(safe-area-inset-top, 0px)); transition: opacity 0.25s ease, top 0.3s ease; }
       .toast-glyph { font-style: normal; margin: 0 0.18em; }
       /* Journal whispers (a page fills, a margin note wakes) arrive with more
        * ceremony than plain toasts: an ink dot blooms beside the words and the
@@ -3393,7 +3397,7 @@
           right: calc(10px + env(safe-area-inset-right));
           max-width: none;
         }
-        #toasts {
+        #toasts, #hud.quill-up #toasts {
           top: calc(148px + env(safe-area-inset-top));
           right: calc(10px + env(safe-area-inset-right));
           left: calc(10px + env(safe-area-inset-left));

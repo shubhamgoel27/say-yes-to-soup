@@ -1021,6 +1021,8 @@ export class Ceremonies {
     this.quillLeft -= dt;
     const a = Math.min(1, this.quillT / 0.15) * (this.quillLeft > 0 ? 1 : Math.max(0, 1 + this.quillLeft / 0.4));
     this.quillEl.style.opacity = a.toFixed(3);
+    // The layer says when the pen is up, so the toasts in its corner step below it.
+    this.host.layer.classList.toggle('quill-up', a > 0);
     let pop = 1;
     if (this.popT >= 0) {
       this.popT += dt;

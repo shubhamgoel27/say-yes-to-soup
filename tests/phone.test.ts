@@ -197,3 +197,14 @@ describe('upright, people stand above the pad strip', () => {
   });
 });
 
+/** The corner pen and the toasts shared a corner, and a page toast ran under its ✎ (r3). */
+describe('the toasts step down under the corner pen', () => {
+  const html = readFileSync('index.html', 'utf8');
+  it('the pen raises a flag on its layer while it shows', () => {
+    assert.match(readFileSync('src/ui/ceremony.ts', 'utf8'), /layer\.classList\.toggle\('quill-up', a > 0\)/);
+  });
+  it('desk and lying down drop below the pen; upright stays under the chip', () => {
+    assert.match(html, /#hud\.quill-up #toasts \{ top: calc\(54px \+ env\(safe-area-inset-top, 0px\)\)/);
+    assert.match(html, /#toasts, #hud\.quill-up #toasts \{\s+top: calc\(148px/);
+  });
+});
